@@ -1,9 +1,12 @@
 flowchart TD
-    W["Warmup: 3 untimed iterations per path (E: 3 requests per engine)"] --> R["15 independent measured rounds; path order rotated per round"]
-    R --> AGG["Per-round value: mean of reps (A-D); median of 10 requests per engine (E: 20 requests per round total)"]
-    AGG --> PAR{"Parity gate (E): all 300 response bodies byte-identical?"}
-    PAR -- "mismatch" --> VOID["Run voided: no record"]
-    PAR -- "identical" --> REC["Raw exhibit + measurement record (schema v1.0.0)"]
-    REC --> VAL{"Schema validator"}
-    VAL -- "FAIL" --> DROP["Not used in analysis"]
-    VAL -- "PASS" --> LED["Evidence ledger: 16 columns, sha256 provenance"]
+    START(["Start: one measured run of one phase on one site"])
+    W["Warmup: 3 untimed iterations per path, so one-time costs are not charged to the first round"] --> R["15 measured rounds per path, with the path order rotated in every round"]
+    R --> AGG["Round value per engine: mean of repetitions in phases A to D, median of 10 requests in phase E"]
+    AGG --> PAR{"Phase E only: do the 300 response bodies from both engines match byte for byte?"}
+    PAR -- "mismatch" --> VOID["Run voided: no record is written"]
+    PAR -- "identical" --> REC["Raw exhibit and measurement record written in schema version 1.0.0"]
+    REC --> VAL{"Does the schema validator accept the record?"}
+    VAL -- "no" --> DROP["Record rejected and excluded from the analysis"]
+    VAL -- "yes" --> LED["Evidence ledger with 16 columns and sha256 provenance per cell"]
+    LED --> END(["End: one validated cell ready for inference"])
+    START --> W

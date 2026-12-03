@@ -12,8 +12,9 @@ Usage (from the repository root)::
 
 ``--scale`` is the device scale factor applied to the SVG intrinsic size.
 The AVITEC author guidelines ask for >1,000 dpi on line art; at the display
-widths used in ``build_docx.py`` (Figure 1: 6.10 in, Figure 2: 3.83 in,
-Figure 3: 6.10 in) a scale of 9 yields roughly 1,150-1,520 dpi.
+widths used in ``build_docx.py`` (the builder fits every figure to at most
+6.8 in of height, so the narrower diagrams are also scaled down in width)
+a scale of 9 yields roughly 1,280-1,760 dpi.
 
 The output is deterministic: rendering the same master with the same scale
 reproduces the PNG byte-for-byte, so the figures can be regenerated and
@@ -36,9 +37,9 @@ OUT_DIR = ROOT / "article" / "scripts" / "Grapher" / "diagram"
 
 # name -> (intrinsic width, intrinsic height) taken from the SVG root element
 DIAGRAMS = {
-    "fig1-boundaries": (1026, 449),
-    "fig2-measurement-protocol": (576, 1022),
-    "fig3-decision-flow": (792, 860),
+    "fig1-boundaries": (900, 797),
+    "fig2-measurement-protocol": (669, 1330),
+    "fig3-decision-flow": (761, 772),
 }
 
 CHROME_CANDIDATES = [

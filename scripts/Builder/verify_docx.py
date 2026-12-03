@@ -63,8 +63,12 @@ def main() -> int:
     checks.append(("no stale interpretation/placeholder in body",
                    not any(s in all_text for s in stale),
                    str([s for s in stale if s in all_text])))
+    # The corrected A-C interpretation reads "15-23x" (V8 faster), derived from
+    # S = 0.0428-0.0669 over the twelve phase-A cells (1/S = 23.4 ... 15.0).
+    # The literal "16-23" checked here previously was a stale expectation that
+    # predates the orientation fix; see drafts/final-audit/final-report-2026-11-25.md.
     checks.append(("corrected A–C interpretation present",
-                   "16–23" in all_text, "16–23 found"))
+                   "15–23×" in all_text, "15–23× found"))
     checks.append(("9 docx tables (info + 8)", len(doc.tables) == 9,
                    str(len(doc.tables))))
     checks.append(("template pristine", (ROOT / "article" / "article.docx"

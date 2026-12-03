@@ -48,3 +48,24 @@ Semua perubahan hanya pada artefak artikel turunan. Raw exhibit, record, korpus,
 ## 4. Ringkasan angka
 
 Nol nilai numerik diubah. 63/63 sel dari ledger terbukti identik dengan rekalkulasi independen dari raw exhibit. Perubahan bersifat interpretasi/teks, caption, note, dan perbaikan pipeline generasi artefak.
+
+## 5. Revisi bimbingan - 2026-12-04
+
+Branch `fix/article-supervision-revision` (basis `cb22c9c`). Rincian lengkap:
+`drafts/final-audit/supervision-revision-2026-12-04.md`.
+
+- Abstract ditulis ulang sebagai prosa 246 kata dengan kalimat judgement
+  bersitasi; Introduction paragraf 1 dan 3 menyatakan full materialization
+  sebagai biaya terdokumentasi (`[2]`, `[5]`, `[10]`, `[13]`).
+- Methods 2.3-2.4 mendapat paragraf justifikasi 15 round, justifikasi median
+  bersitasi, dan penjelasan CI 95% (percentile, B = 10.000, seed 20261117,
+  BCa sebagai sensitivitas).
+- Results & Discussion distrukturisasi per RQ: hasil `RQ1`/`RQ2`/`RQ3`, lalu
+  interpretasi per RQ dan dua subbagian cross-boundary.
+- Ketiga diagram Mermaid ditulis ulang: START/END `([...])`, label tegas,
+  evaluasi eksplisit terhadap V8 sebagai baseline, node timestamp dihapus.
+  Figure 1 memakai layout tiga kolom boundary paralel.
+- Caption figur dipangkas menjadi 38-49 kata (semua <= 50); tidak ada em dash
+  di badan naskah (2 tersisa hanya di judul referensi verbatim `[7]`, `[42]`).
+- `verify_docx.py` 14/14 PASS; `verify_final_manuscript.py` 19/19 PASS;
+  DOCX/PDF dibangun ulang (16 halaman).

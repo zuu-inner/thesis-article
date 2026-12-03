@@ -76,3 +76,25 @@ Tanggal: 2026-11-18 · HEAD `a1fad918a7fccb6464722ac35723c29800ba7849` · branch
 - **Riwayat perubahan**: `article/drafts/manuscript-change-log.md`
 - **Regen**: `python article/scripts/Ledger/build_ledger.py` → `audit_orientation.py` → `export_charter_raw.py` → `python article/scripts/Charter/main.py` → `python article/scripts/Builder/build_docx.py` → `verify_docx.py` → Word COM export → `python article/scripts/Builder/finalize_pdf.py`.
 - **Git**: tidak ada branch switch, reset, checkout, commit, push, atau merge.
+
+## H. Addendum - 2026-12-04 (revisi bimbingan)
+
+Bagian A-G di atas adalah snapshot 2026-11-18 (14 halaman, 28 referensi).
+Status terkini setelah revisi bimbingan dan build ulang:
+
+| Butir | Status 2026-12-04 |
+|---|---|
+| Halaman PDF | 16 (`drafts/qa-render/page-01..16.png`) |
+| Abstract | 246 kata, satu paragraf prosa, memuat kalimat judgement bersitasi |
+| Body | 7.566 kata inclusive (6.455 prosa); 42 referensi (41 DOI) |
+| Caption figur | 48/38/45/49/41/42 kata (semua <= 50) |
+| Em dash | 0 di badan naskah; 2 hanya di judul referensi verbatim [7], [42] |
+| `verify_docx.py` | 14/14 PASS |
+| `verify_final_manuscript.py` | 19/19 PASS, 0 failed (`validation-2026-12-04.json`) |
+| Figure 1 | layout tiga kolom boundary paralel; muat di halaman 4 bersama Table 1 |
+| Figure 3 | muat di halaman 7 bersama teks; tidak ada halaman khusus figur |
+
+Risiko yang masih terbuka: teks figur ~6-7 pt (AVITEC meminta 8-10 pt; masalah
+pra-eksisting), whitespace halaman 10-11 akibat Figure 5/6 tidak muat, dan
+pemeriksaan plagiarisme belum dijalankan. Rincian perubahan:
+`drafts/final-audit/supervision-revision-2026-12-04.md`.

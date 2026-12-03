@@ -1,16 +1,25 @@
 flowchart TB
-    subgraph SG1["Boundary A-C: access pattern (in-process JSON)"]
-        direction LR
-        A["A: full materialization"] --- B["B: partial projection (L2 project)"] --- C["C: selective traversal (L1)"]
+    START(["Start: one request path in the saq-report server"])
+    TOGGLE["Engine toggle: V8 JSON.parse or ZE on-demand parser"]
+    subgraph SG1["Boundary A to C: access pattern"]
+        direction TB
+        A["A full materialization: all fields read"] --- B["B partial projection: selected fields extracted"] --- C["C selective traversal: nested fields located"]
     end
-    subgraph SG2["Boundary D: repository (saq-report state stores)"]
-        direction LR
-        D1["V8: read(), then length"] --- D2["ZE: readCount() over canonical cached bytes"]
+    subgraph SG2["Boundary D: repository layer"]
+        direction TB
+        D1["D baseline V8: read file and count"] --- D2["D treatment ZE: count cached canonical bytes"]
     end
-    subgraph SG3["Boundary E: HTTP endpoint GET /rekap"]
-        direction LR
-        E1["middleware"] --- E2["handler: 4 repo calls"] --- E3["EJS render"] --- E4["response"]
+    subgraph SG3["Boundary E: HTTP endpoint"]
+        direction TB
+        E1["middleware and routing"] --- E2["handler reads four repositories"] --- E3["EJS template render and response body"]
     end
-    SG1 --> SG2
-    SG2 --> SG3
-    NOTE["Engine toggle: V8 JSON.parse vs ze_json (C++23 on-demand parser, wasm64 C-ABI) - byte-identical outputs"]
+    EVAL["Compare ZE against V8: S = T_V8 / T_ZE, V8 is the baseline"]
+    END(["End: one measured cell per boundary, site, and run"])
+    START --> TOGGLE
+    TOGGLE --> SG1
+    TOGGLE --> SG2
+    TOGGLE --> SG3
+    SG1 --> EVAL
+    SG2 --> EVAL
+    SG3 --> EVAL
+    EVAL --> END

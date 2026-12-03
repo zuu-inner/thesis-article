@@ -1,0 +1,192 @@
+{
+  "generated": "2026-12-04",
+  "source": {
+    "markdown": {
+      "path": "article\\drafts\\article-draft.md",
+      "sha256": "ca9763874dd5982814ced492edd2106be31e59aa634d6da8203742c8305fd065"
+    },
+    "docx": {
+      "path": "article\\drafts\\article-draft.docx",
+      "sha256": "555b38e74ff310f25750b52b9637899758e1ae222d750f3b16fde056c9ae012d",
+      "bytes": 4024213
+    },
+    "pdf": {
+      "path": "article\\drafts\\article-draft.pdf",
+      "sha256": "5c90742afdb4fe9c43c501b8e109075fd2eda927ac715085a5c0f5f1d6f7a1ef",
+      "bytes": 4428103
+    },
+    "bib": {
+      "path": "article\\data\\bib\\cites.bib",
+      "sha256": "e648f8d5e7e9e364af420489364824f116cb414e08d17c89f1d6ef9d0a453ca9"
+    }
+  },
+  "counts": {
+    "title_words": 11,
+    "abstract_words": 246,
+    "keywords": [
+      "JSON parsing",
+      "on-demand parsing",
+      "WebAssembly",
+      "Node.js",
+      "performance evaluation"
+    ],
+    "body_words_inclusive": 7566,
+    "body_words_prose": 6455,
+    "references": 42,
+    "doi_manuscript": 41,
+    "doi_bib": 41,
+    "doi_case_differences": [
+      "10.1109/ACCESS.2026.3732375"
+    ],
+    "citation_mentions": 80,
+    "citation_unique": 42,
+    "citations_after_punctuation": 0,
+    "figures": 12,
+    "tables": 19
+  },
+  "docx": {
+    "paragraphs": 141,
+    "reference_paragraphs": 42,
+    "tables": 9,
+    "images": [
+      {
+        "index": 1,
+        "pixels": [
+          8100,
+          7173
+        ],
+        "display_in": [
+          6.1,
+          5.402
+        ],
+        "dpi": [
+          1328,
+          1328
+        ],
+        "sha256": "533df9c5276c3fd8"
+      },
+      {
+        "index": 2,
+        "pixels": [
+          6021,
+          11970
+        ],
+        "display_in": [
+          3.42,
+          6.8
+        ],
+        "dpi": [
+          1760,
+          1760
+        ],
+        "sha256": "33b4ee5e43eb312f"
+      },
+      {
+        "index": 3,
+        "pixels": [
+          6849,
+          6948
+        ],
+        "display_in": [
+          6.1,
+          6.188
+        ],
+        "dpi": [
+          1123,
+          1123
+        ],
+        "sha256": "629f54255ea21071"
+      },
+      {
+        "index": 4,
+        "pixels": [
+          7292,
+          3816
+        ],
+        "display_in": [
+          6.1,
+          3.192
+        ],
+        "dpi": [
+          1195,
+          1195
+        ],
+        "sha256": "5ed1d255af103efd"
+      },
+      {
+        "index": 5,
+        "pixels": [
+          6901,
+          4276
+        ],
+        "display_in": [
+          6.1,
+          3.78
+        ],
+        "dpi": [
+          1131,
+          1131
+        ],
+        "sha256": "61592403b2507af4"
+      },
+      {
+        "index": 6,
+        "pixels": [
+          6901,
+          3656
+        ],
+        "display_in": [
+          6.1,
+          3.232
+        ],
+        "dpi": [
+          1131,
+          1131
+        ],
+        "sha256": "fb48ed187f618730"
+      }
+    ],
+    "core_properties": {
+      "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+      "author": "Rafi Indra Pramudhito Zuhayr",
+      "subject": "Original Research Article",
+      "keywords": "JSON parsing; on-demand parsing; WebAssembly; Node.js; performance evaluation"
+    }
+  },
+  "pdf": {
+    "pages": 16,
+    "metadata": {
+      "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+      "author": "Rafi Indra Pramudhito Zuhayr",
+      "subject": "Original Research Article",
+      "keywords": "JSON parsing; on-demand parsing; WebAssembly; Node.js; performance evaluation"
+    },
+    "has_all_references": true,
+    "has_figures": true,
+    "has_tables": true,
+    "has_ai_declaration": true,
+    "has_conflict_of_interest": true
+  },
+  "checks": {
+    "title_le_20_words": true,
+    "abstract_single_paragraph_250_words": true,
+    "keywords_3_to_7": true,
+    "body_5000_to_8000_words": true,
+    "references_contiguous_1_to_42": true,
+    "all_references_cited": true,
+    "citation_first_appearance_order": true,
+    "no_citation_after_punctuation": true,
+    "no_duplicate_doi": true,
+    "manuscript_doi_set_matches_bib": true,
+    "figures_1_to_6_in_order": true,
+    "tables_1_to_8_in_order": true,
+    "docx_reference_paragraphs_42": true,
+    "docx_tables_9": true,
+    "docx_images_6": true,
+    "figure_resolution_at_least_1000_dpi": true,
+    "pdf_has_all_references": true,
+    "pdf_has_figures_and_tables": true,
+    "pdf_has_ai_declaration": true
+  },
+  "failed_checks": []
+}
