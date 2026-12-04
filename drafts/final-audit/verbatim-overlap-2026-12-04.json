@@ -1,0 +1,9 @@
+{
+  "threshold_words": 10,
+  "manuscript": "article/drafts/article-draft.md",
+  "manuscript_sha256": "241aa8dfa632c9b79010ce0bad336e9c10fb96aae39e857152facfd77c675b58",
+  "manuscript_tokens": 7146,
+  "sources_scanned": 63,
+  "matches": [],
+  "limitations": "Local corpus only (out/rag/*.chunks.json); not a Turnitin/iThenticate or web-scale check. No match is not a plagiarism-free verdict."
+}

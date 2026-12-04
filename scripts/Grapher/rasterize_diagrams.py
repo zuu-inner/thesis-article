@@ -8,13 +8,14 @@ the masters are rasterized with headless Chrome.
 
 Usage (from the repository root)::
 
-    python article/scripts/Grapher/rasterize_diagrams.py --scale 9
+    python article/scripts/Grapher/rasterize_diagrams.py --scale 10
 
 ``--scale`` is the device scale factor applied to the SVG intrinsic size.
 The AVITEC author guidelines ask for >1,000 dpi on line art; at the display
 widths used in ``build_docx.py`` (the builder fits every figure to at most
 6.8 in of height, so the narrower diagrams are also scaled down in width)
-a scale of 9 yields roughly 1,280-1,760 dpi.
+a scale of 10 yields roughly 1,080-1,220 dpi for the current compact
+diagrams.
 
 The output is deterministic: rendering the same master with the same scale
 reproduces the PNG byte-for-byte, so the figures can be regenerated and
@@ -37,9 +38,9 @@ OUT_DIR = ROOT / "article" / "scripts" / "Grapher" / "diagram"
 
 # name -> (intrinsic width, intrinsic height) taken from the SVG root element
 DIAGRAMS = {
-    "fig1-boundaries": (900, 797),
-    "fig2-measurement-protocol": (669, 1330),
-    "fig3-decision-flow": (761, 772),
+    "fig1-boundaries": (722, 629),
+    "fig2-measurement-protocol": (526, 830),
+    "fig3-decision-flow": (660, 610),
 }
 
 CHROME_CANDIDATES = [
@@ -79,7 +80,7 @@ def rasterize(browser: str, svg: Path, width: int, height: int, scale: int, out:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scale", type=int, default=9, help="device scale factor (default: 9)")
+    parser.add_argument("--scale", type=int, default=10, help="device scale factor (default: 10)")
     parser.add_argument("--browser", default=None, help="path to Chrome/Edge executable")
     parser.add_argument("--out-dir", default=None, help="override the output directory")
     parser.add_argument("--dry-run", action="store_true", help="only report the planned output")

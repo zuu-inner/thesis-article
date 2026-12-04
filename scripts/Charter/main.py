@@ -75,17 +75,17 @@ def chart1(raw: Path, out: Path, dpi: int, formats: list[str]) -> None:
         ax.axhline(1.0, color="black", linewidth=1.0, linestyle="--")
         ax.set_yscale("log")
         ax.set_xticks(list(xs))
-        ax.set_xticklabels(DOC_ORDER, rotation=30, ha="right", fontsize=8)
-        ax.set_title(SITE_LABEL[site], fontsize=10)
-        ax.set_xlabel("document")
+        ax.set_xticklabels(DOC_ORDER, rotation=30, ha="right", fontsize=10)
+        ax.set_title(SITE_LABEL[site], fontsize=12)
+        ax.set_xlabel("document", fontsize=11)
         style_axes(ax)
-    axes[0].set_ylabel("speedup  S = T_V8 / T_ZE  (log scale)")
+    axes[0].set_ylabel("speedup  S = T_V8 / T_ZE  (log scale)", fontsize=11)
     axes[0].set_ylim(0.02, 3.5)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=8,
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=10,
                frameon=False, bbox_to_anchor=(0.5, -0.04))
     fig.suptitle("Access-pattern boundaries (A-C): per-document speedup",
-                 fontsize=11)
+                 fontsize=13)
     fig.tight_layout(rect=(0, 0.03, 1, 0.96))
     save(fig, out, "chart1-diagnostic-phase-speedup", dpi, formats)
 
@@ -102,12 +102,12 @@ def forest(rows: list[dict], labels: list[str], colors: list[str],
                     markersize=5.5, capthick=1.4)
         ax.annotate(f"{pt:.2f} [{lo:.2f}, {hi:.2f}]",
                     (hi, y), textcoords="offset points", xytext=(8, -3),
-                    fontsize=8)
+                    fontsize=10)
     ax.axvline(1.0, color="black", linewidth=1.0, linestyle="--")
     ax.set_yticks(ys)
-    ax.set_yticklabels(labels, fontsize=9)
-    ax.set_xlabel(xlabel)
-    ax.set_title(title, fontsize=11)
+    ax.set_yticklabels(labels, fontsize=11)
+    ax.set_xlabel(xlabel, fontsize=11)
+    ax.set_title(title, fontsize=13)
     ax.set_ylim(-0.6, len(rows) - 0.4)
     style_axes(ax)
     ax.grid(axis="x", alpha=0.25, linewidth=0.6)

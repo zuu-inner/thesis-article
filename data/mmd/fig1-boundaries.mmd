@@ -1,20 +1,21 @@
+%%{init: {"flowchart": {"nodeSpacing": 16, "rankSpacing": 30, "diagramPadding": 3, "padding": 4}}}%%
 flowchart TB
-    START(["Start: one request path in the saq-report server"])
-    TOGGLE["Engine toggle: V8 JSON.parse or ZE on-demand parser"]
-    subgraph SG1["Boundary A to C: access pattern"]
+    START(["Start: one request path"])
+    TOGGLE["Engine: V8 parse or ZE on-demand"]
+    subgraph SG1["A–C: access pattern"]
         direction TB
-        A["A full materialization: all fields read"] --- B["B partial projection: selected fields extracted"] --- C["C selective traversal: nested fields located"]
+        A["A: full materialization"] --- B["B: partial projection"] --- C["C: selective traversal"]
     end
-    subgraph SG2["Boundary D: repository layer"]
+    subgraph SG2["D: repository layer"]
         direction TB
-        D1["D baseline V8: read file and count"] --- D2["D treatment ZE: count cached canonical bytes"]
+        D1["D baseline: read and count"] --- D2["D ZE: count cached bytes"]
     end
-    subgraph SG3["Boundary E: HTTP endpoint"]
+    subgraph SG3["E: HTTP endpoint"]
         direction TB
-        E1["middleware and routing"] --- E2["handler reads four repositories"] --- E3["EJS template render and response body"]
+        E1["middleware, routing"] --- E2["read four repositories"] --- E3["render EJS, respond"]
     end
-    EVAL["Compare ZE against V8: S = T_V8 / T_ZE, V8 is the baseline"]
-    END(["End: one measured cell per boundary, site, and run"])
+    EVAL["Compare ZE vs V8; V8 is the baseline"]
+    END(["End: one cell per boundary, site, run"])
     START --> TOGGLE
     TOGGLE --> SG1
     TOGGLE --> SG2

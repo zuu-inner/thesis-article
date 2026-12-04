@@ -25,6 +25,11 @@ Catatan: diagram digenerate dengan bantuan agent (AI-assisted) — dicantumkan
 pada caption/declaration sesuai AI Policy. Sejak 2026-12-04 semua diagram
 memakai node START/END berbentuk `([...])` dan tidak memakai em dash.
 
+Ukuran final 2026-12-04 (kanvas CSS px, teks efektif pada ukuran tampil):
+Figure 1 722 x 629 (8,5 pt), Figure 2 526 x 830 (8,3 pt), Figure 3
+660 x 610 (9,3 pt); rasterisasi `--scale 10` menghasilkan 1.082-1.220 dpi.
+Chart Matplotlib memakai font dasar 10 pt dan tampil pada 8,4-8,8 pt.
+
 ## B. Chart (Matplotlib, bukan Seaborn) — `article/scripts/Charter/main.py`
 
 Deterministik: CLI `python main.py --raw article/scripts/Charter/raw --out

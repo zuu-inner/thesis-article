@@ -2,7 +2,8 @@
 
 Naskah: **"On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation"**
 Sumber keluhan: `data/bimbingan-tugas-akhir-transcribed.jsonl` (transkrip bimbingan).
-Branch: `fix/article-supervision-revision` (basis `cb22c9c`), belum di-commit saat catatan ini ditulis.
+Branch: `fix/article-supervision-revision` (basis `cb22c9c`). Revisi naskah masuk
+commit `e23fb88`; pass ukuran figur dan layout ini di-commit terpisah.
 
 Catatan ini menggambarkan status **terkini**. Laporan audit bertanggal
 (`final-report-2026-11-25.md`, `final-quality-review.md`, `manuscript-change-log.md`)
@@ -26,17 +27,24 @@ figur di dalamnya tidak lagi menggambarkan build 2026-12-04.
 
 ## 2. Perubahan figur
 
-| Figur | Perubahan | Ukuran kanvas (CSS px) | Tampil di DOCX |
-|---|---|---|---|
-| Figure 1 | Layout diubah dari rantai pipeline menjadi tiga kolom boundary paralel (A-C, D, E) karena kelima boundary adalah alternatif, bukan urutan; START/END ditambahkan; node evaluasi menyebut V8 sebagai baseline | 900 x 797 | 6,10 x 5,40 in, 1.328 dpi |
-| Figure 2 | START/END ditambahkan; label run/round/parity gate dipertegas; node timestamp dihapus | 669 x 1.330 | 3,42 x 6,80 in, 1.760 dpi |
-| Figure 3 | START/END ditambahkan; alur bootstrap dan tiga cabang interval dibuat eksplisit; label klaim dipertegas | 761 x 772 | 6,10 x 6,19 in, 1.123 dpi |
+| Figur | Perubahan | Ukuran kanvas (CSS px) | Tampil di DOCX | Teks efektif |
+|---|---|---|---|---|
+| Figure 1 | Layout tiga kolom boundary paralel (A-C, D, E) karena kelima boundary adalah alternatif, bukan urutan; label dipadatkan; START/END dan node evaluasi V8-sebagai-baseline | 722 x 629 | 6,10 x 5,31 in, 1.183 dpi | 8,5 pt |
+| Figure 2 | START/END; label run/round/parity gate dipadatkan; node timestamp dihapus; spacing Mermaid dirapatkan | 526 x 830 | 4,31 x 6,80 in, 1.220 dpi | 8,3 pt |
+| Figure 3 | Alur bootstrap dan tiga cabang interval eksplisit; label klaim dipadatkan; START/END | 660 x 610 | 6,10 x 5,64 in, 1.082 dpi | 9,3 pt |
 
-Figure 1 kini muat di halaman 4 bersama Table 1 dan paragrafnya. Figure 3 muat
-di halaman 7 bersama teks Methods, sehingga tidak ada lagi halaman yang hanya
-berisi figur. Halaman 10 dan 11 masih menyisakan whitespace (masing-masing
-sekitar 3,4 in dan 2 in) karena Figure 5 dan Figure 6 tidak muat di sisa
-halaman; tidak ada teks yang terpotong dan tidak ada halaman kosong.
+Teks efektif dihitung dari font Mermaid 14 px: `14 x 72 x lebar_tampil / lebar_SVG`
+(Figure 2 dibatasi tinggi 6,8 in, jadi memakai tinggi). Ketiga figur kini di atas
+ambang AVITEC 8-10 pt. Chart Matplotlib (Figure 4-6) memakai font dasar 10 pt
+pada kanvas 7,0-7,3 in; pada lebar tampil 6,1 in teks efektif 8,4-8,8 pt.
+
+Figure 1 muat di halaman 4 bersama Table 1 dan paragrafnya. Figure 2 memulai
+halaman 6, dan Figure 3 muat di halaman 7 bersama teks Methods. Tidak ada
+halaman yang hanya berisi figur. Halaman 10-11 kini padat (Table 4-6,
+Figure 5-6, dan teks), sehingga whitespace besar pada build sebelumnya hilang.
+Sisa whitespace wajar: sekitar 1,2 in di bawah halaman 5 karena Figure 2 pindah
+halaman, dan sekitar 2 in sebelum daftar referensi di halaman 13. Tidak ada
+teks yang terpotong dan tidak ada halaman kosong.
 
 ## 3. Verifikasi
 
@@ -45,10 +53,11 @@ halaman; tidak ada teks yang terpotong dan tidak ada halaman kosong.
 | `scripts/Builder/verify_docx.py` | **14/14 PASS** |
 | `scripts/FinalAudit/verify_final_manuscript.py` | **19/19 PASS**, 0 failed |
 | Laporan validasi | `drafts/final-audit/validation-2026-12-04.json` |
-| Halaman PDF | 16 |
-| QA render | `drafts/qa-render/page-01..16.png` |
-| DOCX | 4.024.213 B, SHA-256 `555b38e74ff310f2...` |
-| PDF | 4.428.103 B, SHA-256 `5c90742afdb4fe9c...` |
+| Halaman PDF | 15 |
+| QA render | `drafts/qa-render/page-01..15.png` |
+| Resolusi figur | 1.082-1.220 dpi (ambang 1.000) |
+| DOCX | 3.592.021 B, SHA-256 `11858c7a7c67ba77...` |
+| PDF | 3.946.443 B, SHA-256 `4d5c080931e84bef...` |
 | Template | `article/article.docx` 894.262 B, tidak berubah |
 
 Angka naskah: abstract 246 kata; body 7.566 kata inclusive (6.455 prosa);
@@ -57,11 +66,19 @@ tanda baca; urutan kemunculan sitasi 1-42.
 
 ## 4. Risiko tersisa
 
-1. **Ukuran teks figur.** AVITEC meminta teks figur minimal 8-10 pt; figur
-   Mermaid saat ini setara sekitar 6-7 pt pada ukuran tampil. Ini masalah
-   pra-eksisting dan belum diperbaiki; jangan diklaim sudah memenuhi.
-2. **Whitespace halaman 10-11** akibat penempatan Figure 5/6 yang tidak muat;
-   dapat dipadatkan dengan mengubah ukuran chart, tetapi belum dilakukan agar
-   data dan hash figur tidak berubah.
-3. **Pemeriksaan plagiarisme** belum dijalankan (tidak ada alat/akun).
+1. **Figure 2 tetap dibatasi tinggi.** Figure 2 tampil 4,31 x 6,80 in agar
+   tingginya tidak melewati batas halaman; teksnya 8,3 pt, jadi memenuhi
+   ambang, tetapi bila editor menuntut lebar satu kolom penuh, diagram perlu
+   layout dua kolom atau label lebih pendek.
+2. **Whitespace minor.** Halaman 5 menyisakan sekitar 1,2 in karena Figure 2
+   pindah halaman; halaman 13 menyisakan sekitar 2 in sebelum referensi. Tidak
+   ada halaman kosong atau teks terpotong, tetapi keduanya belum dihilangkan.
+3. **Pemeriksaan plagiarisme eksternal** belum dijalankan (tidak ada alat/akun
+   Turnitin atau iThenticate di lingkungan ini). Sebagai layar risiko lokal,
+   `scripts/FinalAudit/scan_verbatim_overlap.py` membandingkan badan naskah
+   dengan 63 paper di `out/rag/` pada ambang 10 kata: **0 kecocokan**. Satu
+   frasa 12 kata yang sebelumnya identik dengan abstrak JSON Tiles telah
+   diparafrasa. Laporan: `drafts/final-audit/verbatim-overlap-2026-12-04.json`.
+   Hasil ini bukan pengganti pemeriksaan Turnitin dan tidak boleh diklaim
+   sebagai verdict bebas plagiarisme.
 4. **Tanggal editorial** (Submitted/Revised/Accepted) masih placeholder.
