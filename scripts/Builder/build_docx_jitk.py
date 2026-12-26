@@ -46,7 +46,7 @@ except ModuleNotFoundError:  # Support invocation by file path.
 ROOT = Path(os.environ.get("THESIS_WORKSPACE_ROOT", Path(__file__).resolve().parents[3])).resolve()
 ART = ROOT / "article"
 TEMPLATE = ART / "Template_Jurnal_JITK_Nusa_Mandiri_V12.docx"
-DRAFT_MD = ART / "drafts" / "article-draft.md"
+DRAFT_MD = ART / "drafts" / "article-jitk.md"
 OUT_DOCX = ART / "drafts" / "article-jitk.docx"
 
 FONT = "Cambria"
@@ -348,11 +348,18 @@ def fill_front(doc, meta: dict[str, str], metadata: dict[str, Any]) -> None:
             history_paragraph = paragraph
             break
     if history_paragraph is not None:
-        set_paragraph_runs(history_paragraph, [(
-            "Submitted: [pending], Revised: [pending], Accepted: [pending], "
-            "Published: [pending].",
-            {"size": 9},
-        )])
+        history = meta.get("HISTORY", "").strip()
+        if not history:
+            timeline = metadata.get("history", {})
+            history = (
+                f"Submitted: {timeline.get('submitted', '[pending]')}, "
+                f"Revised: {timeline.get('revised', '[pending]')}, "
+                f"Accepted: {timeline.get('accepted', '[pending]')}, "
+                f"Published: {timeline.get('published', '[pending]')}."
+            )
+        elif not history.endswith("."):
+            history += "."
+        set_paragraph_runs(history_paragraph, [(history, {"size": 9})])
         history_paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     # Abstract paragraph: bold italic label + italic body.
@@ -438,8 +445,10 @@ def add_reference_paragraph(doc, text: str) -> None:
 
 
 # -------------------------------------------------------------------- figures
-def add_figure_block(doc, specs: SectionSpecs, path: str, caption: str) -> None:
-    add_section_break(doc, specs.two())
+def add_figure_block(doc, specs: SectionSpecs, path: str, caption: str,
+                     wrap: bool = True) -> None:
+    if wrap:
+        add_section_break(doc, specs.two())
     absolute_path = Path(path)
     if not absolute_path.is_absolute():
         absolute_path = ROOT / path
@@ -460,7 +469,8 @@ def add_figure_block(doc, specs: SectionSpecs, path: str, caption: str) -> None:
     format_paragraph(caption_paragraph, WD_ALIGN_PARAGRAPH.CENTER,
                      space_before=0, space_after=4)
     add_rich_text(caption_paragraph, caption, size=9)
-    add_section_break(doc, specs.single())
+    if wrap:
+        add_section_break(doc, specs.single())
 
 
 # --------------------------------------------------------------------- tables
@@ -516,8 +526,10 @@ def set_cell_borders(cell) -> None:
 
 
 def add_table_block(doc, specs: SectionSpecs, caption: str,
-                    rows: list[list[str]], note: str | None = None) -> None:
-    add_section_break(doc, specs.two())
+                    rows: list[list[str]], note: str | None = None,
+                    wrap: bool = True) -> None:
+    if wrap:
+        add_section_break(doc, specs.two())
     caption_paragraph = doc.add_paragraph()
     format_paragraph(caption_paragraph, WD_ALIGN_PARAGRAPH.CENTER,
                      space_before=4, space_after=2, keep_with_next=True)
@@ -587,16 +599,14 @@ def add_table_block(doc, specs: SectionSpecs, caption: str,
                          space_before=2, space_after=0)
         add_rich_text(note_paragraph, note, size=9, italic=True)
 
-    add_section_break(doc, specs.single())
+    if wrap:
+        add_section_break(doc, specs.single())
 
 
 # --------------------------------------------------------------------- body
 def build_body(doc, specs: SectionSpecs, blocks: list[tuple[str, Any]]) -> None:
     supps: dict[str, str] = {}
-    pending_caption: str | None = None
-    pending_note: str | None = None
     in_post = False
-
     index = 0
     while index < len(blocks):
         kind, payload = blocks[index]
@@ -636,21 +646,40 @@ def build_body(doc, specs: SectionSpecs, blocks: list[tuple[str, Any]]) -> None:
             add_heading(doc, payload, 3)
         elif kind == "para":
             add_body_paragraph(doc, payload)
-        elif kind == "figure":
-            add_figure_block(doc, specs, payload[0], payload[1])
-        elif kind == "tcap":
-            pending_caption = payload
-        elif kind == "table":
-            if index < len(blocks) and blocks[index][0] == "tnote":
-                pending_note = blocks[index][1]
-                index += 1
-            add_table_block(doc, specs, pending_caption or "", payload, pending_note)
-            pending_caption = None
-            pending_note = None
-        elif kind == "tnote":
-            paragraph = doc.add_paragraph()
-            format_paragraph(paragraph, WD_ALIGN_PARAGRAPH.JUSTIFY)
-            add_rich_text(paragraph, payload, size=9, italic=True)
+        elif kind in ("figure", "tcap", "table", "tnote"):
+            # Group adjacent wide blocks into one single-column section so
+            # consecutive figures/tables do not each force a column-balancing
+            # break that leaves half-empty columns.
+            end = index - 1
+            while end < len(blocks) and blocks[end][0] in ("figure", "tcap", "table", "tnote"):
+                end += 1
+            group = blocks[index - 1:end]
+            has_graphics = any(k in ("figure", "table") for k, _ in group)
+            if has_graphics:
+                add_section_break(doc, specs.two())
+            pending_caption: str | None = None
+            j = 0
+            while j < len(group):
+                gk, gp = group[j]
+                j += 1
+                if gk == "figure":
+                    add_figure_block(doc, specs, gp[0], gp[1], wrap=False)
+                elif gk == "tcap":
+                    pending_caption = gp
+                elif gk == "table":
+                    note: str | None = None
+                    if j < len(group) and group[j][0] == "tnote":
+                        note = group[j][1]
+                        j += 1
+                    add_table_block(doc, specs, pending_caption or "", gp, note, wrap=False)
+                    pending_caption = None
+                elif gk == "tnote":
+                    paragraph = doc.add_paragraph()
+                    format_paragraph(paragraph, WD_ALIGN_PARAGRAPH.JUSTIFY)
+                    add_rich_text(paragraph, gp, size=9, italic=True)
+            if has_graphics:
+                add_section_break(doc, specs.single())
+            index = end
         else:  # pragma: no cover
             raise ValueError(f"unexpected block: {kind}")
 

@@ -10,7 +10,8 @@ tetapi tetap dapat dipasang sebagai submodule pada path `article/` di workspace
 
 | Path | Peran |
 |---|---|
-| `drafts/article-draft.md` | Sumber kebenaran isi naskah |
+| `drafts/article-draft.md` | Sumber kebenaran isi naskah AVITEC (arsip penuh) |
+| `drafts/article-jitk.md` | Sumber naskah varian JITK ringkas (8 halaman) |
 | `drafts/final-audit/` | Audit editorial, statistik, literatur, dan artefak |
 | `scripts/Builder/` | Build DOCX, ekspor PDF, finalisasi, dan verifikasi |
 | `scripts/Ledger/` | Evidence ledger dan rekalkulasi statistik |
@@ -55,8 +56,10 @@ python scripts/FinalAudit/verify_final_manuscript.py
 ```
 
 Audit naskah terkini berada di
-`drafts/final-audit/final-report-2026-11-25.md`; provenance bibliografi
-terkini berada di `drafts/final-audit/bibliography-provenance-2026-11-26.md`.
+`drafts/final-audit/validation-2026-12-26.json` (AVITEC, 19/19 check PASS);
+provenance bibliografi terkini berada di
+`drafts/final-audit/bibliography-provenance-2026-11-26.md`. Laporan migrasi
+JITK ada di `drafts/jitk-migration-report.md`.
 
 ### Figur 1–2 dari PowerPoint (300 dpi)
 
@@ -81,8 +84,10 @@ python scripts/FinalAudit/verify_jitk_manuscript.py
 
 Template JITK pristine ada di `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`;
 output `drafts/article-jitk.docx/.pdf` tidak menimpa arsip AVITEC maupun
-template. Detail hasil dan keputusan tertunda (panjang halaman, kebaruan
-referensi) ada di `drafts/jitk-migration-report.md`.
+template. Varian ringkas bersumber dari `drafts/article-jitk.md` dan lolos
+`verify_jitk_manuscript.py` 18/18 check: 8 halaman A4, 4.852 kata, 1 gambar,
+4 tabel, 42 referensi seluruhnya bertahun 2022–2026. Detail ada di
+`drafts/jitk-migration-report.md`.
 
 ### Slide alur berpikir
 
@@ -99,7 +104,7 @@ Snapshot awal repo ini berasal dari working tree artikel pada 2026-11-25 dan
 mengacu pada workspace riset commit `a1fad918a7fccb6464722ac35723c29800ba7849`.
 Snapshot bibliografi aktif sekarang dibuat ulang sebagai filter terverifikasi
 dari registri kanonik root commit
-`5f2043a426e52ee5af193920bccaafcbb2dc1aab`.
+`1fbdbd434c95cd66d75c33f4606f27ce071c189d`.
 
 Template AVITEC `article.docx` harus mempertahankan SHA-256 awalnya; file
 tersebut adalah artefak pristine, bukan output build.
@@ -107,7 +112,7 @@ tersebut adalah artefak pristine, bukan output build.
 ## Bibliografi kanonik
 
 `data/bib/article-selection.json` adalah manifest eksplisit untuk 42 referensi
-artikel dan alasan terpilih/tidaknya terhadap 68 entri registri kanonik. File
+artikel dan alasan terpilih/tidaknya terhadap 86 entri registri kanonik. File
 `data/bib/cites.bib` adalah hasil filter, bukan sumber kebenaran; provenance
 lengkap ada di `data/bib/cites.bib.provenance.json`. Hash SHA-256 untuk artefak
 teks turunan dihitung setelah normalisasi EOL ke LF sehingga checkout Windows
@@ -118,11 +123,11 @@ Untuk checkout sebagai submodule, jalankan dari root workspace:
 
 ```powershell
 python article/scripts/Literature/build_matrix.py `
-  --source-commit 5f2043a426e52ee5af193920bccaafcbb2dc1aab
+  --source-commit 1fbdbd434c95cd66d75c33f4606f27ce071c189d
 python article/scripts/Literature/build_bibliography_snapshot.py `
-  --source-commit 5f2043a426e52ee5af193920bccaafcbb2dc1aab
+  --source-commit 1fbdbd434c95cd66d75c33f4606f27ce071c189d
 python article/scripts/FinalAudit/verify_bibliography_snapshot.py `
-  --source-commit 5f2043a426e52ee5af193920bccaafcbb2dc1aab
+  --source-commit 1fbdbd434c95cd66d75c33f4606f27ce071c189d
 ```
 
 Untuk checkout mandiri, set `THESIS_WORKSPACE_ROOT` lebih dahulu. Gunakan

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23",
+  "generated": "2026-12-26",
   "docx": "article\\drafts\\article-jitk.docx",
   "pdf": "article\\drafts\\article-jitk.pdf",
   "template_sha256": "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199",
@@ -29,25 +29,16 @@
     ],
     "required_sections_ok": true,
     "figures": [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6
+      1
     ],
     "tables": [
       1,
       2,
       3,
-      4,
-      5,
-      6,
-      7,
-      8
+      4
     ],
-    "source_lines": 14,
-    "equations_omml": 14,
+    "source_lines": 5,
+    "equations_omml": 10,
     "column_sections": [
       1,
       1,
@@ -61,28 +52,10 @@
       1,
       2,
       1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
-      2,
-      1,
       2
     ],
-    "two_column_sections": 15,
-    "inline_shapes": 7,
+    "two_column_sections": 6,
+    "inline_shapes": 2,
     "images": [
       {
         "width_in": 0.92,
@@ -101,87 +74,42 @@
           4321
         ],
         "effective_dpi": 1279.8
-      },
-      {
-        "width_in": 5.4,
-        "height_in": 7.2,
-        "pixels": [
-          5760,
-          7679
-        ],
-        "effective_dpi": 1066.5
-      },
-      {
-        "width_in": 6.0,
-        "height_in": 7.0,
-        "pixels": [
-          6320,
-          7370
-        ],
-        "effective_dpi": 1053.3
-      },
-      {
-        "width_in": 6.0,
-        "height_in": 3.13,
-        "pixels": [
-          7292,
-          3802
-        ],
-        "effective_dpi": 1215.3
-      },
-      {
-        "width_in": 6.0,
-        "height_in": 3.65,
-        "pixels": [
-          7034,
-          4274
-        ],
-        "effective_dpi": 1172.3
-      },
-      {
-        "width_in": 6.0,
-        "height_in": 3.14,
-        "pixels": [
-          6975,
-          3654
-        ],
-        "effective_dpi": 1162.5
       }
     ],
-    "min_effective_dpi": 1053.3,
+    "min_effective_dpi": 1279.8,
     "reference_count": 42,
-    "references_2022_plus": 25,
-    "references_2021_plus": 28,
-    "references_2022_plus_pct": 59.5,
-    "references_2021_plus_pct": 66.7,
+    "references_2022_plus": 42,
+    "references_2021_plus": 42,
+    "references_2022_plus_pct": 100.0,
+    "references_2021_plus_pct": 100.0,
     "reference_years": [
-      2017,
-      2024,
-      2019,
-      2017,
-      2018,
-      2022,
-      2019,
-      2020,
-      2017,
-      2021,
-      2025,
-      2023,
-      2025,
-      2019,
-      2025,
-      2025,
-      2020,
-      2019,
-      2023,
-      2023,
-      2021,
-      2021,
+      2026,
       2024,
       2025,
       2023,
+      2023,
       2022,
-      2020,
+      2023,
+      2023,
+      2023,
+      2025,
+      2025,
+      2023,
+      2025,
+      2024,
+      2025,
+      2025,
+      2024,
+      2022,
+      2023,
+      2023,
+      2023,
+      2026,
+      2024,
+      2025,
+      2023,
+      2022,
+      2026,
       2026,
       2026,
       2025,
@@ -192,9 +120,9 @@
       2022,
       2024,
       2026,
-      2015,
-      2019,
-      2020,
+      2022,
+      2022,
+      2023,
       2026,
       2025
     ],
@@ -205,8 +133,8 @@
     }
   },
   "pdf_info": {
-    "pages": 19,
-    "words": 9684,
+    "pages": 8,
+    "words": 4852,
     "has_all_references": true,
     "has_all_figures": true,
     "has_all_tables": true,
@@ -219,9 +147,9 @@
     "abstract_le_250_words": true,
     "keywords_at_least_5": true,
     "required_sections_in_order": true,
-    "figures_1_to_6": true,
-    "tables_1_to_8": true,
-    "source_lines_14": true,
+    "figures_complete_and_numbered": true,
+    "tables_complete_and_numbered": true,
+    "source_lines_match_graphics": true,
     "editable_equations_present": true,
     "two_column_body": true,
     "images_at_least_300_dpi": true,
@@ -229,11 +157,9 @@
     "pdf_figures_complete": true,
     "pdf_tables_complete": true,
     "pdf_ai_declaration": true,
-    "jitk_page_limit_6_to_8": false,
-    "jitk_recent_primary_80pct": false
+    "jitk_page_limit_6_to_8": true,
+    "jitk_min_3500_words": true,
+    "jitk_recent_primary_80pct": true
   },
-  "failed_checks": [
-    "jitk_page_limit_6_to_8",
-    "jitk_recent_primary_80pct"
-  ]
+  "failed_checks": []
 }

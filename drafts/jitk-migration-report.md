@@ -1,139 +1,174 @@
 # Laporan Migrasi Naskah ke Template JITK
 
-Tanggal: 23 Desember 2026
+Tanggal: 26 Desember 2026
 
-Sumber naskah: `drafts/article-draft.md`. Template pristine:
-`Template_Jurnal_JITK_Nusa_Mandiri_V12.docx` (SHA-256
+Sumber kebenaran isi AVITEC tetap `drafts/article-draft.md` (arsip penuh,
+17 halaman). Varian JITK ringkas bersumber dari `drafts/article-jitk.md`.
+Template pristine: `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx` (SHA-256
 `c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199`, tidak
 diubah). Arsip AVITEC `article.docx` dan `drafts/article-draft-template.docx`
 tidak disentuh.
 
-## 1. Pipeline dan output
+## 1. Keputusan dan hasil akhir
+
+Keputusan pemilik (26 Desember 2026): **Opsi A** untuk referensi JITK dan
+**Opsi 2** untuk panjang naskah.
+
+- **Opsi A — penggantian 17 referensi pra-2022.** Tujuh belas referensi
+  bertahun 2015–2021 diganti artikel primer 2022–2026 yang mendukung klaim
+  yang sama. Jumlah referensi tetap 42; seluruh sitasi tetap urut 1..42 pada
+  kemunculan pertama. Kesarjanaan referensi menjadi **42/42 (100%) bertahun
+  2022–2026** (39 artikel jurnal + 3 inproceedings), melampaui syarat minimal
+  80%.
+- **Opsi 2 — varian JITK ringkas terpisah.** Naskah AVITEC penuh dipertahankan
+  sebagai arsip (17 halaman, 19/19 check PASS). Varian JITK
+  `drafts/article-jitk.md` dipadatkan menjadi **8 halaman A4** (6–8 halaman
+  termasuk gambar, tabel, dan pustaka) dengan **4.852 kata** (≥3.500 kata).
+
+## 2. Pipeline dan output
 
 ```powershell
+cd article
 python scripts/Builder/build_docx_jitk.py
 pwsh -File scripts/Builder/export_pdf.ps1 `
-  -Docx article/drafts/article-jitk.docx `
-  -Pdf article/drafts/article-jitk.pdf
+  -Docx drafts/article-jitk.docx `
+  -Pdf drafts/article-jitk.pdf
 python scripts/FinalAudit/verify_jitk_manuscript.py
 ```
 
 Output:
 
+- `drafts/article-jitk.md` — sumber naskah JITK ringkas.
 - `drafts/article-jitk.docx` — naskah JITK dua kolom dari template resmi.
-- `drafts/article-jitk.pdf` — hasil ekspor Word COM.
-- `drafts/final-audit/validation-jitk.json` — laporan verifikasi.
+- `drafts/article-jitk.pdf` — hasil ekspor Word COM (8 halaman).
+- `drafts/final-audit/validation-jitk.json` — laporan verifikasi (18 check,
+  tanpa check gagal).
 
 Builder JITK menyalin template lalu mengisi: judul 14 pt bold, penulis dan
 afiliasi, lisensi CC BY-NC 4.0 dan banner jurnal (dari template), abstrak
-250 kata, 5 kata kunci, heading wajib, 6 gambar dan 8 tabel dengan caption
-`Figure N.`/`Table N.` serta 14 baris `Source: (Research Results, 2026)`,
-persamaan OMML Cambria Math 14 pt, bagian penutup, dan 42 referensi IEEE.
-Gambar dan tabel lebar ditempatkan pada section satu kolom sementara prose
-berada pada section dua kolom (mengikuti `w:cols` template: 4391+4391 twip).
+250 kata, 5 kata kunci, heading wajib, 1 gambar dan 4 tabel dengan caption
+`Figure N.`/`Table N.` serta 5 baris `Source: (Research Results, 2026)`,
+10 persamaan OMML Cambria Math 14 pt, bagian penutup, dan 42 referensi IEEE.
+Baris riwayat artikel dibaca dari `%%HISTORY` (fallback ke field `history` di
+`metadata.json`): `Submitted: 26 December 2026, Revised: —, Accepted: —,
+Published: —.` Bagian Author Contributions memuat kontribusi CRediT penulis
+tunggal (Conceptualization, Methodology, Software, Validation, Formal
+analysis, Investigation, Data curation, Writing – original draft, Writing –
+review & editing, Visualization).
 
 Catatan teknis: template JITK asli memiliki `w14:paraId` duplikat di
 `footer1.xml`/`footer2.xml`. Builder memperbaiki duplikasi itu pada salinan
-output tanpa mengubah file template.
+output tanpa mengubah file template. Blok gambar/tabel lebar yang berurutan
+dikelompokkan dalam satu section satu kolom agar tidak menyisakan kolom
+setengah kosong; prose tetap dua kolom. `export_pdf.ps1` mengubah path
+`-Docx`/`-Pdf` relatif menjadi absolut sebelum memanggil Word COM.
 
-## 2. Hasil verifikasi
+## 3. Struktur varian JITK ringkas
 
-Lulus:
+Varian ringkas mempertahankan abstrak 250 kata, seluruh 42 referensi, urutan
+bagian wajib, dan semua angka/klaim kunci sebagai naskah AVITEC. Yang berbeda
+hanya pemadatan dan pemilihan tampilan:
 
-- template pristine utuh; judul 11 kata (<= 14); abstrak 250 kata;
-  kata kunci 5 (>= 5);
-- urutan bagian wajib: INTRODUCTION, MATERIALS AND METHODS, RESULTS AND
-  DISCUSSION, CONCLUSION, DECLARATION OF AI USE, AUTHOR CONTRIBUTIONS,
-  FUNDING, CONFLICT OF INTEREST STATEMENT, REFERENCE;
-- Figure 1–6, Table 1–8, 14 baris Source, 14 objek OMML, body dua kolom;
-- resolusi efektif gambar naskah: 1066–1280 dpi (>= 300 dpi; logo CC dari
-  template tidak dihitung);
-- seluruh referensi, gambar, tabel, dan deklarasi AI ada di PDF.
+- **Prose**: body prose 2.417 kata (dari 6.693 kata naskah AVITEC), tetap
+  memuat 42 sitasi dan seluruh angka hasil utama.
+- **Gambar**: hanya Figure 1 (tiga batas eksekusi dan lima fase); chart
+  diagnostik fase A–C (Figure 2 AVITEC) dilepas dari varian ringkas karena
+  nilainya sudah tersaji lengkap di tabel.
+- **Tabel**: Table 1–4 = fase A (full materialization), fase B (partial
+  projection), fase C (selective traversal), dan fase D (repository); masing-
+  masing sel memuat speedup S dan 95% CI. Tabel fase E AVITEC dilepas; tiga
+  run fase E tetap dilaporkan lengkap di teks (S dan CI, termasuk catatan
+  rasio pooled-request legacy sebagai deskriptif).
+- **Bagian penutup**: Declaration of AI Use, Author Contributions, Data and
+  Supplementary Materials, Funding, Conflict of Interest Statement.
 
-Belum memenuhi pedoman JITK:
+## 4. Opsi A — 17 referensi pengganti
 
-1. **Panjang**: PDF saat ini **19 halaman** (ekstraksi teks ~9.684 kata,
-   body prose 6.530 kata + abstrak 250 + supplementary 232 + 42 referensi).
-   JITK meminta 6–8 halaman A4 termasuk gambar, tabel, dan pustaka.
-2. **Kebaruan referensi**: hanya **25 dari 42 (59,5%)** referensi terbit
-   2022–2026; dengan batas 2021 menjadi 28/42 (66,7%). Pedoman JITK meminta
-   minimal 80% sumber primer terbit dalam 5 tahun terakhir.
+| No. | Pengganti (DOI) | Tahun |
+|---:|---|---:|
+| [1] | 10.1145/3859866 | 2026 |
+| [3] | 10.1002/spe.3420 | 2025 |
+| [4] | 10.1145/3589323 | 2023 |
+| [5] | 10.1145/3589281 | 2023 |
+| [7] | 10.1016/j.is.2023.102183 | 2023 |
+| [8] | 10.1145/3626732 | 2023 |
+| [9] | 10.1007/s00778-023-00784-2 | 2023 |
+| [10] | 10.1145/3725329 | 2025 |
+| [14] | 10.1007/s10619-023-07433-1 | 2024 |
+| [17] | 10.3390/computers13040089 | 2024 |
+| [18] | 10.1016/j.bdr.2022.100352 | 2023 |
+| [21] | 10.1002/spe.3198 | 2023 |
+| [22] | 10.1002/spe.70079 | 2026 |
+| [27] | 10.1002/spe.70056 | 2026 |
+| [38] | 10.1007/s10664-022-10162-1 | 2022 |
+| [39] | 10.1016/j.jss.2022.111294 | 2022 |
+| [40] | 10.1007/s10664-022-10250-2 | 2023 |
 
-## 3. Audit referensi untuk aturan JITK
-
-Distribusi tahun 42 referensi:
+Distribusi tahun 42 referensi akhir:
 
 | Tahun | Jumlah |
 |---|---:|
-| 2026 | 5 |
-| 2025 | 9 |
-| 2024 | 3 |
-| 2023 | 5 |
-| 2022 | 3 |
-| 2021 | 3 |
-| 2020 | 4 |
-| 2019 | 5 |
-| 2018 | 1 |
-| 2017 | 3 |
-| 2015 | 1 |
+| 2026 | 8 |
+| 2025 | 11 |
+| 2024 | 5 |
+| 2023 | 12 |
+| 2022 | 6 |
 
-Referensi sebelum 2022 (17 entri):
+Bib kanonik `article/data/bib/cites.bib` (42 entri) dan snapshot provenance
+diregenerasi dari root commit `1fbdbd434c95cd66d75c33f4606f27ce071c189d`
+(`assets/bib/cites.bib`, 86 entri). Verifikasi
+`verify_bibliography_snapshot.py` lulus 16/16 check; sha256 snapshot
+`f32b73c722fd0babcc5a38a9324c28173f7d27e372143502ba1137b33b533e6d`.
+Registry Crossref mencatat 83 hasil untuk 41 DOI unik (ref [42] arXiv tidak
+punya DOI).
 
-- [1] 2017 — RFC 8259 (standar; bukan artikel riset primer)
-- [3] 2019 — simdjson
-- [4] 2017 — Mison
-- [5] 2018 — Sparser
-- [7] 2019 — parallel semi-structured processing
-- [8] 2020 — structural index construction
-- [9] 2017 — FAD.js
-- [10] 2021 — JSON Tiles
-- [14] 2019 — JSON data model and query languages
-- [17] 2020 — SJSON
-- [18] 2019 — CORES
-- [21] 2021 — number parsing
-- [22] 2021 — UTF-8 validation
-- [27] 2020 — Base64 SIMD
-- [38] 2015 — scientific benchmarking methodology (lebih tua dari 10 tahun)
-- [39] 2019 — software microbenchmarking
-- [40] 2020 — computer comparisons
+## 5. Hasil verifikasi JITK
 
-Pilihan penanganan (perlu keputusan pembimbing/penulis):
+`verify_jitk_manuscript.py`: **18 check PASS, 0 FAIL**
+(`drafts/final-audit/validation-jitk.json`).
 
-- **Opsi A — ganti 9 referensi lama**: ganti 9 referensi pra-2022 dengan
-  artikel primer 2022+ yang mendukung klaim yang sama (target 34/42 = 81%).
-  Kandidat baru perlu dicari dari `out/rag/`/`assets/bib/cites.bib`; entri
-  uncited yang tersedia saat ini kebanyakan topik WebAssembly, sehingga klaim
-  JSON klasik tetap butuh referensi pengganti yang relevan.
-- **Opsi B — ringkas daftar pustaka**: hilangkan 11 referensi pra-2022 yang
-  sitasinya dapat digabung/dihapus, sehingga 25/31 = 80,6% (klaim tetap
-  dipertahankan tanpa referensi lama yang terhapus).
-- **Opsi C — pertahankan** dan beri justifikasi referensi fondasional;
-  risiko ditolak editor karena aturan 80% tidak terpenuhi.
+- Template pristine utuh; judul 11 kata (≤14); abstrak 250 kata; 5 kata
+  kunci (≥5).
+- Urutan bagian wajib sesuai template.
+- `Figure 1`, `Table 1–4`, 5 baris Source, 10 objek OMML, body dua kolom.
+- Resolusi efektif Figure 1: 1.279,8 dpi (≥300 dpi; logo CC template tidak
+  dihitung).
+- PDF 8 halaman (6–8), 4.852 kata (≥3.500), memuat seluruh referensi
+  [1]..[42], gambar, tabel, dan deklarasi AI.
+- Kesarjanaan referensi 42/42 = 100% (≥80%).
 
-## 4. Opsi pemadatan panjang naskah
+Naskah AVITEC penuh tetap lolos `verify_final_manuscript.py` 19/19 check
+(17 halaman; laporan `drafts/final-audit/validation-2026-12-26.json`).
 
-Kenaikan halaman berasal dari prose dua kolom (~11 halaman), blok
-gambar/tabel full-width (~4–5 halaman), dan daftar pustaka (~3 halaman).
-Untuk mencapai 6–8 halaman diperlukan pemadatan editorial yang menyentuh isi
-dan tampilan, sehingga tidak dilakukan tanpa persetujuan:
+## 6. Chunking kordoc dan korpus `data/rag`
 
-- **Opsi 1 — padat penuh ke 6–8 halaman**: potong prose menjadi ~3.500–4.500
-  kata, gabungkan Tabel 3–5 (A–C) menjadi satu tabel, gabungkan Tabel 6–7,
-  jauhkan Figure 2/3 (protokol/alur inferensi) ke supplementary atau ganti
-  satu diagram ringkas, kurangi referensi ke ~25–30 entri.
-- **Opsi 2 — versi JITK ringkas terpisah**: pertahankan naskah AVITEC penuh
-  sebagai arsip dan buat varian JITK yang dipadatkan sesuai Opsi 1.
-- **Opsi 3 — kirim versi 19 halaman**: konten lengkap dan konsisten dengan
-  hasil, tetapi melanggar pedoman panjang 6–8 halaman.
+Penggantian 17 PDF di `assets/papers/` di-chunk memakai kordoc CLI 4.25.19
+(`--format chunks`) agar skema keluaran persis kompatibel dengan `out/rag`.
+`out/rag` kini memuat 90 file `*.chunks.json`; 17 file baru ditambahkan tanpa
+menimpa 81 file lama.
 
-## 5. Batasan dan keputusan tertunda
+`article/data/rag/` diregenerasi dalam mode ringan (hanya chunk JSON
+byte-identical, manifest, README; PDF tetap di `assets/papers/` dengan SHA-256
+di manifest):
 
-- Referensi jurnal di `article-jitk.docx` masih memakai gaya IEEE seperti
-  naskah AVITEC; entri yang sama tetapi tahun lama tetap gagal aturan
-  kebaruan JITK.
-- Penulis tunggal belum mengisi nomor/kategori kontribusi CRediT; teks
-  kontribusi dari naskah dipertahankan apa adanya.
-- Baris riwayat artikel masih berisi `[pending]` untuk Submitted/Revised/
-  Accepted/Published.
-- Meta data lolos verifikasi; tidak ada gambar tabel hasil crop; semua tabel
-  berupa tabel Word asli.
+- `selected/` — 42/42 chunk referensi aktif tersedia, byte-identical dengan
+  `out/rag`.
+- `candidates/` — 3 kandidat tidak terpakai: `10.1145/3715322`,
+  `10.1007/s13222-022-00425-y`, `10.1109/TSE.2024.3380836`.
+- `manifest.json` — counts `selected_total: 42`, `selected_chunk_available: 42`,
+  `selected_missing_source: 0`, `jitk_candidates: 3`,
+  `copied_chunk_files: 45`, `out_rag_total_chunks_files: 90`.
+
+Anomali yang dicatat: ref [18] di-chunk dari PDF `j.bdr.2022.100352_MANUSCRIPT.pdf`
+(versi manuskrip); ref [42] (arXiv) hanya ada di `out/rag` dan tidak
+diduplikasi ke `article/data/rag`.
+
+## 7. Sisa tindak lanjut
+
+- Tanggal Revised/Accepted/Published masih `—` dan akan diisi editor/OJS;
+  Submitted diisi 26 Desember 2026.
+- Pengiriman ke OJS JITK dan nomor artikel belum dilakukan.
+- Varian JITK ringkas tidak memuat Figure 2 (chart A–C) dan tabel fase E;
+  bukti lengkapnya tetap di naskah AVITEC arsip dan exhibit terarsip.
+- Tidak ada gambar/tabel hasil crop; semua tabel berupa tabel Word asli dan
+  semua persamaan berupa objek OMML.

@@ -28,6 +28,10 @@ REPORT = ART / "drafts" / "final-audit" / "validation-jitk.json"
 EXPECTED_TEMPLATE_SHA256 = (
     "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199"
 )
+FIGURE_COUNT = 1
+TABLE_COUNT = 4
+EXPECTED_SOURCE_LINES = FIGURE_COUNT + TABLE_COUNT
+MIN_PDF_WORDS = 3500
 REQUIRED_SECTIONS = [
     "INTRODUCTION",
     "MATERIALS AND METHODS",
@@ -162,8 +166,8 @@ def inspect_pdf(path: Path) -> dict:
         "pages": page_count,
         "words": len(text.split()),
         "has_all_references": all(f"[{n}]" in text for n in range(1, 43)),
-        "has_all_figures": all(f"Figure {n}." in text for n in range(1, 7)),
-        "has_all_tables": all(f"Table {n}." in text for n in range(1, 9)),
+        "has_all_figures": all(f"Figure {n}." in text for n in range(1, FIGURE_COUNT + 1)),
+        "has_all_tables": all(f"Table {n}." in text for n in range(1, TABLE_COUNT + 1)),
         "has_ai_declaration": "DECLARATION OF AI USE" in text,
         "has_journal_banner": "P-ISSN" in text and "JITK" in text,
     }
@@ -186,9 +190,9 @@ def main(argv: list[str] | None = None) -> int:
         "abstract_le_250_words": docx_info["abstract_words"] <= 250,
         "keywords_at_least_5": docx_info["keyword_count"] >= 5,
         "required_sections_in_order": docx_info["required_sections_ok"],
-        "figures_1_to_6": docx_info["figures"] == list(range(1, 7)),
-        "tables_1_to_8": docx_info["tables"] == list(range(1, 9)),
-        "source_lines_14": docx_info["source_lines"] == 14,
+        "figures_complete_and_numbered": docx_info["figures"] == list(range(1, FIGURE_COUNT + 1)),
+        "tables_complete_and_numbered": docx_info["tables"] == list(range(1, TABLE_COUNT + 1)),
+        "source_lines_match_graphics": docx_info["source_lines"] == EXPECTED_SOURCE_LINES,
         "editable_equations_present": docx_info["equations_omml"] > 0,
         "two_column_body": docx_info["two_column_sections"] >= 1,
         "images_at_least_300_dpi": (docx_info["min_effective_dpi"] or 0) >= 300,
@@ -197,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
         "pdf_tables_complete": pdf_info["has_all_tables"],
         "pdf_ai_declaration": pdf_info["has_ai_declaration"],
         "jitk_page_limit_6_to_8": 6 <= pdf_info["pages"] <= 8,
+        "jitk_min_3500_words": pdf_info["words"] >= MIN_PDF_WORDS,
         "jitk_recent_primary_80pct": docx_info["references_2022_plus_pct"] >= 80.0,
     }
     hard = [k for k, v in checks.items() if not v]

@@ -21,6 +21,14 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 if (-not $Docx) { $Docx = Join-Path $root "article\drafts\article-draft.docx" }
 if (-not $Pdf)  { $Pdf  = Join-Path $root "article\drafts\article-draft.pdf" }
+# Word COM resolves relative paths against the process directory rather than
+# the PowerShell location, so make both paths absolute before opening.
+if (-not [System.IO.Path]::IsPathRooted($Docx)) {
+    $Docx = Join-Path (Get-Location).Path $Docx
+}
+if (-not [System.IO.Path]::IsPathRooted($Pdf)) {
+    $Pdf = Join-Path (Get-Location).Path $Pdf
+}
 
 $word = $null
 $launcher = $null
