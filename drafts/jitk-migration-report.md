@@ -23,7 +23,7 @@ Keputusan pemilik (26 Desember 2026): **Opsi A** untuk referensi JITK dan
 - **Opsi 2 — varian JITK ringkas terpisah.** Naskah AVITEC penuh dipertahankan
   sebagai arsip (17 halaman, 19/19 check PASS). Varian JITK
   `drafts/article-jitk.md` dipadatkan menjadi **8 halaman A4** (6–8 halaman
-  termasuk gambar, tabel, dan pustaka) dengan **4.852 kata** (≥3.500 kata).
+  termasuk gambar, tabel, dan pustaka) dengan **4.885 kata** (≥3.500 kata).
 
 ## 2. Pipeline dan output
 
@@ -76,7 +76,9 @@ hanya pemadatan dan pemilihan tampilan:
   nilainya sudah tersaji lengkap di tabel.
 - **Tabel**: Table 1–4 = fase A (full materialization), fase B (partial
   projection), fase C (selective traversal), dan fase D (repository); masing-
-  masing sel memuat speedup S dan 95% CI. Tabel fase E AVITEC dilepas; tiga
+  masing sel memuat speedup S dan 95% CI. Caption tabel memakai uraian kata
+  (speedup ratio of V8 baseline time to ZE time; values above one favor ZE)
+  tanpa notasi rumus. Tabel fase E AVITEC dilepas; tiga
   run fase E tetap dilaporkan lengkap di teks (S dan CI, termasuk catatan
   rasio pooled-request legacy sebagai deskriptif).
 - **Bagian penutup**: Declaration of AI Use, Author Contributions, Data and
@@ -133,7 +135,7 @@ punya DOI).
 - `Figure 1`, `Table 1–4`, 5 baris Source, 10 objek OMML, body dua kolom.
 - Resolusi efektif Figure 1: 1.279,8 dpi (≥300 dpi; logo CC template tidak
   dihitung).
-- PDF 8 halaman (6–8), 4.852 kata (≥3.500), memuat seluruh referensi
+- PDF 8 halaman (6–8), 4.885 kata (≥3.500), memuat seluruh referensi
   [1]..[42], gambar, tabel, dan deklarasi AI.
 - Kesarjanaan referensi 42/42 = 100% (≥80%).
 

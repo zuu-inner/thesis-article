@@ -52,7 +52,7 @@ The dev device is an AMD Ryzen 5 5500U (12 threads, 7.4 GB RAM, Windows 10.0.262
 
 Phase A pays the eager strategy's full price on the baseline, and the on-demand path pays more still. Every phase-A ratio lies far below 1 (Table 1): S ranges from 0.0428 (lecturers) to 0.0613 (reports) on the dev device and from 0.0493 (courses) to 0.0669 (assistants) on the server. Because S = T_V8/T_ZE, V8's full parse plus materialization took roughly 15–23× less time; all twelve intervals lie entirely below 1, and dev and server intervals overlap for every document (for example, courses 0.0494 [0.0385, 0.0631] versus 0.0493 [0.0426, 0.0549]). V8's advantage is the least boundary-sensitive result.
 
-%%TCAP|Table 1. Phase A (full materialization): speedup S = T_V8/T_ZE per document and site, ratio of round-level medians with 95% paired-bootstrap CI (S < 1 favors V8; S > 1 favors the on-demand path).
+%%TCAP|Table 1. Phase A (full materialization): speedup ratio of V8 baseline time to ZE time per document and site, computed from round-level medians with 95% paired-bootstrap confidence intervals. Values above one favor ZE; values below one favor V8.
 | Document | Dev device S [CI] | SAQ server S [CI] |
 | courses | 0.0494 [0.0385, 0.0631] | 0.0493 [0.0426, 0.0549] |
 | assistants | 0.0544 [0.0356, 0.0620] | 0.0669 [0.0472, 0.0689] |
@@ -63,7 +63,7 @@ Phase A pays the eager strategy's full price on the baseline, and the on-demand 
 
 Phase B narrows the gap when the baseline parses first and projects a partial shape, but does not close it: the on-demand projection path is 6–13× slower across all cells (S = 0.08–0.16; Table 2), every interval lies entirely below 1 (largest upper bound 0.1716), and projection roughly halves the phase-A disadvantage; the largest cross-site difference in point estimates is about 0.016.
 
-%%TCAP|Table 2. Phase B (partial projection): speedup S = T_V8/T_ZE per document and site, ratio of round-level medians with 95% paired-bootstrap CI (S < 1 favors V8; S > 1 favors the on-demand path).
+%%TCAP|Table 2. Phase B (partial projection): speedup ratio of V8 baseline time to ZE time per document and site, computed from round-level medians with 95% paired-bootstrap confidence intervals. Values above one favor ZE; values below one favor V8.
 | Document | Dev device S [CI] | SAQ server S [CI] |
 | courses | 0.1229 [0.0763, 0.1361] | 0.1228 [0.1034, 0.1326] |
 | assistants | 0.1059 [0.0779, 0.1172] | 0.1130 [0.0692, 0.1170] |
@@ -74,7 +74,7 @@ Phase B narrows the gap when the baseline parses first and projects a partial sh
 
 Phase C stops favoring V8 uniformly (Table 3). V8 is clearly faster on the reports array (S = 0.29 [0.24, 0.32] dev; 0.31 [0.26, 0.33] server) and the 360-byte globalConfig object (S = 0.05 [0.04, 0.06] on both sites), where cursor setup dominates. The comparison is not distinguishable on courses (0.92 [0.75, 1.12] dev; 0.86 [0.75, 1.04] server) and dev lecturers (1.05 [0.87, 1.13]), while server lecturers slips below 1 (0.96 [0.91, 0.98]). ZE is faster on schedules (1.65 [1.51, 1.97] dev; 1.50 [1.09, 1.56] server) and server assistants (1.42 [1.23, 1.45]), with dev assistants still containing 1 (1.17 [0.93, 1.24]). This fits a cost model: V8 pays one full parse then cheap field access, whereas ZE avoids the parse but pays cursor navigation per accessed position; small objects and accesses touching much of the document leave ZE behind, while on larger schedules and assistants the cursor can win. Per-field access counts were not instrumented, so the mechanism is not proven.
 
-%%TCAP|Table 3. Phase C (selective traversal): speedup S = T_V8/T_ZE per document and site, ratio of round-level medians with 95% paired-bootstrap CI (S < 1 favors V8; S > 1 favors the on-demand path).
+%%TCAP|Table 3. Phase C (selective traversal): speedup ratio of V8 baseline time to ZE time per document and site, computed from round-level medians with 95% paired-bootstrap confidence intervals. Values above one favor ZE; values below one favor V8.
 | Document | Dev device S [CI] | SAQ server S [CI] |
 | courses | 0.9223 [0.7527, 1.1191] | 0.8561 [0.7492, 1.0427] |
 | assistants | 1.1680 [0.9287, 1.2401] | 1.4194 [1.2267, 1.4548] |
@@ -87,7 +87,7 @@ Phase C stops favoring V8 uniformly (Table 3). V8 is clearly faster on the repor
 
 Phase D measures the repository layer (Table 4). The warmed Mongo canonical-bytes path is 2.88 [2.57, 3.05] times faster on the dev device and 2.67 [2.51, 2.86] on the server, the largest on-demand advantage measured here, both intervals entirely above 1. The file-store path shows no advantage: 0.95 [0.77, 1.11] dev and 0.99 [0.97, 1.04] server, both intervals containing 1. Phase D compares repository designs, not parsers in isolation, combining cached canonical bytes with an on-demand count; it is warm-cache only, since building the cache first lies outside the measurement window. Supporting core-0.3.1 runs show the same shape.
 
-%%TCAP|Table 4. Phase D (repository): speedup S = T_V8/T_ZE per store path and site, ratio of round-level medians with 95% paired-bootstrap CI.
+%%TCAP|Table 4. Phase D (repository): speedup ratio of V8 baseline time to ZE time per store path and site, computed from round-level medians with 95% paired-bootstrap confidence intervals. Values above one favor ZE; values below one favor V8.
 | Store path | Dev device S [CI] | SAQ server S [CI] |
 | Mongo cache (warmed, canonical bytes) | 2.8802 [2.5724, 3.0451] | 2.6654 [2.5083, 2.8573] |
 | File store | 0.9526 [0.7673, 1.1093] | 0.9871 [0.9705, 1.0387] |

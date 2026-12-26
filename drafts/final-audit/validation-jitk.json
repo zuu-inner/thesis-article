@@ -38,7 +38,7 @@
       4
     ],
     "source_lines": 5,
-    "equations_omml": 10,
+    "equations_omml": 6,
     "column_sections": [
       1,
       1,
@@ -134,7 +134,7 @@
   },
   "pdf_info": {
     "pages": 8,
-    "words": 4852,
+    "words": 4885,
     "has_all_references": true,
     "has_all_figures": true,
     "has_all_tables": true,
