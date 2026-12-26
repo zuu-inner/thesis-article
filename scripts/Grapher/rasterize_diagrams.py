@@ -2,7 +2,7 @@
 """Rasterize the SVG diagram masters to PNG at publication resolution.
 
 The three workflow diagrams (Figures 1-3) are authored as SVG masters in
-``article/assets/images/*.mmd.svg`` (rendered by the ``pele`` renderer, see
+``article/assets/images/*.svg`` (rendered by the ``pele`` renderer, see
 ``src/renderer.ts``). Word cannot embed SVG through the current build path, so
 the masters are rasterized with headless Chrome.
 
@@ -25,23 +25,26 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import shutil
 import subprocess
 import sys
 import tempfile
 import os
+import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(os.environ.get("THESIS_WORKSPACE_ROOT", Path(__file__).resolve().parents[3])).resolve()
 IMAGES = ROOT / "article" / "assets" / "images"
 OUT_DIR = ROOT / "article" / "scripts" / "Grapher" / "diagram"
 
-# name -> (intrinsic width, intrinsic height) taken from the SVG root element
-DIAGRAMS = {
-    "fig1-boundaries": (722, 629),
-    "fig2-measurement-protocol": (526, 830),
-    "fig3-decision-flow": (660, 610),
-}
+# SVG master stems. Intrinsic dimensions are read from each SVG root element.
+DIAGRAMS = (
+    "fig1-boundaries",
+    "fig2-measurement-protocol",
+    "fig3-decision-flow",
+)
 
 CHROME_CANDIDATES = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -60,6 +63,45 @@ def find_browser(explicit: str | None) -> str:
     if not found:
         raise SystemExit("No Chromium browser found; pass --browser <path>.")
     return found
+
+
+def _svg_length(value: str | None) -> float | None:
+    if value is None:
+        return None
+    match = re.fullmatch(
+        r"\s*([0-9]+(?:\.[0-9]+)?)(?:px)?\s*",
+        value,
+    )
+    return float(match.group(1)) if match else None
+
+
+def read_svg_dimensions(svg: Path) -> tuple[int, int]:
+    """Read intrinsic dimensions from an SVG root element.
+
+    Prefer explicit ``width`` and ``height`` attributes. Fall back to the
+    third and fourth values of ``viewBox`` when either length is absent.
+    """
+
+    try:
+        root = ET.parse(svg).getroot()
+    except (ET.ParseError, OSError) as error:
+        raise SystemExit(f"unable to read SVG master {svg}: {error}") from error
+
+    width = _svg_length(root.get("width"))
+    height = _svg_length(root.get("height"))
+    if width is None or height is None:
+        view_box = root.get("viewBox")
+        if view_box:
+            values = re.split(r"[\s,]+", view_box.strip())
+            if len(values) == 4:
+                width = width if width is not None else _svg_length(values[2])
+                height = height if height is not None else _svg_length(values[3])
+
+    if width is None or height is None or width <= 0 or height <= 0:
+        raise SystemExit(
+            f"SVG master {svg} has no usable width/height or viewBox"
+        )
+    return math.ceil(width), math.ceil(height)
 
 
 def rasterize(browser: str, svg: Path, width: int, height: int, scale: int, out: Path) -> None:
@@ -91,10 +133,11 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
-        for name, (width, height) in DIAGRAMS.items():
-            svg = IMAGES / f"{name}.mmd.svg"
+        for name in DIAGRAMS:
+            svg = IMAGES / f"{name}.svg"
             if not svg.exists():
                 raise SystemExit(f"missing SVG master: {svg}")
+            width, height = read_svg_dimensions(svg)
             target = out_dir / f"{name}.png"
             if args.dry_run:
                 print(f"plan: {svg} -> {target} ({width * args.scale}x{height * args.scale} px)")

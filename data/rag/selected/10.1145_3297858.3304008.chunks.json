@@ -1,0 +1,1332 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "### Lin Jiang, Xiaofan Sun, Umar Farooq, and Zhijia Zhao",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "Lin Jiang, Xiaofan Sun, Umar Farooq, and Zhijia Zhao"
+    ],
+    "text": "University of California, Riverside ljian006@ucr.edu,xsun042@ucr.edu,ufaro001@ucr.edu,zhijia@cs.ucr.edu",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "### Abstract",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "Abstract"
+    ],
+    "text": "JSON (JavaScript Object Notation) and its derivatives are essential in the modern computing infrastructure. However, existing software often fails to process such types of data in a scalable way, mainly for two reasons: (i) the processing often requires to build a memory-consuming parse tree; (ii) there exist inherent dependences in processing the data stream, preventing any data-level parallelization.\n\nFacing the challenges, developers often have to construct ad-hoc pre-parsers to split the data stream in order to reduce the memory consumption and increase the data parallelism. However, this strategy requires more programming efforts. Moreover, the pre-parsing itself is non-trivial to parallelize, thus introducing a new serial bottleneck.\n\nTo solve the dilemma, this work introduces a scalable yet fully automatic solution – a compilation system, namely JPStream, that compiles standard JSONPath queries into parallel executables with bounded memory footprints. First, JPStream adopts a stream processing design that combines the querying and parsing into one pass, without generating any in-memory parse tree. To achieve this, JPStream uses a novel joint compilation technique that compiles the queries and the JSON syntax together into a single automaton.\n\nFurthermore, JPStream leverages the “enumerability” of automaton to break the dependences and reason about the transition rules to prune infeasible cases. It also features a module that learns data constraints from the input data to enhance the pruning. Evaluation on real-world JSON datasets with standard JSONPath queries shows that JPStream can reduce the memory consumption significantly, by up to 95%, meanwhile achieving near-linear speedup on multicore and manycore processors.\n\nPermission to make digital or hard copies of all or part of this work for\n\npersonal or classroom use is granted without fee provided that copies are not\n\nmade or distributed for profit or commercial advantage and that copies bear\n\nthis notice and the full citation on the first page. Copyrights for components\n\nof this work owned by others than ACM must be honored. Abstracting with\n\ncredit is permitted. To copy otherwise, or republish, to post on servers or to\n\nredistribute to lists, requires prior specific permission and/or a fee. Request\n\npermissions from permissions@acm.org.\n\nASPLOS ’19, April 13–17, 2019, Providence, RI, USA\n\n© 2019 Association for Computing Machinery.\n\nACM ISBN 978-1-4503-6240-5/19/04. . . \\$15.00\n\n[https://doi.org/10.1145/3297858.3304008](https://doi.org/10.1145/3297858.3304008)\n\nCCS Concepts • Information systems → Query lan- guages; Semi-structured data; • Theory of computation → Grammars and context-free languages; • Software and its engineering → Parsers; • Computer systems or- ganization → Multicore architectures.\n\nKeywords JSON, semi-structured data, querying, parsing, pushdown automata, parallelization, multicore",
+    "blockRange": [
+      4,
+      21
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## ACM Reference Format:",
+    "blockRange": [
+      22,
+      22
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:"
+    ],
+    "text": "Lin Jiang, Xiaofan Sun, Umar Farooq, and Zhijia Zhao. 2019. Scal- able Processing of Contemporary Semi-Structured Data on Com- modity Parallel Processors – A Compilation-based Approach. In 2019 Architectural Support for Programming Languages and Oper- ating Systems (ASPLOS ’19), April 13–17, 2019, Providence, RI, USA. ACM, New York, NY, USA, 14 pages. [https://doi.org/10.1145/3297858.](https://doi.org/10.1145/3297858.3304008) [3304008](https://doi.org/10.1145/3297858.3304008)",
+    "blockRange": [
+      23,
+      23
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:"
+    ],
+    "text": "### 1 Introduction",
+    "blockRange": [
+      24,
+      24
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "1 Introduction"
+    ],
+    "text": "JSON (JavaScript Object Notation) and its derivative data types (such as NetJSON [34], GeoJSON [33], JSON-LD [35], CoverageJSON [30], and etc.) form a family of contemporary semi-structured data (herein referred to as JSON-family data types or simply JSON). Together, they play a fundamental role in the modern computing infrastructure, ranging from cloud computing [24, 45] and microservice architectures [29, 61], to Internet of Things (IoT) [62] and NoSQL data stores [36, 43]. For example, major cloud providers, such as Azure [5], AWS [3], Firebase [31], and Oracle Cloud [25 ], all support JSON-based cloud services. Document data stores, such as MongoDB [49] and CouchDB [21], are built on JSON data.\n\nNot only the popularity, but also the volume of JSON data grows quickly in recent years. For instance, the NASA Earth Exchange (NEX) project yielded over 20 TB climate data that is accessible from Amazon servers via JSON APIs [46]. Twitter produces tweets as a JSON data stream at a rate of 600 million per day [17]. Public data sources, like data.gov [8], provide REST APIs to access a broad range of scientific data primarily in JSON format, with sizes quickly increasing.\n\nTo efficiently process large-volume text data, recent work proposes hardware-implemented automata, such as automata processor [28 ], cache automata [59], and in-SRAM pushdown automata [20]. Despite their promising results, they are not yet readily available to the developers.\n\nQuery: \\$.routes[\\*].steps[2].loc\n\nthread T1 {\"routes\": [\n\n{\"loc\": {\n\n\"lat\":35.11,\n\n\"lng\":-106.12 },\n\n\"steps\": [\n\n{\"loc\": {\n\n\"lat\":32.12,\n\n\"lng\":-107.69 }},\n\nthread T2\t{\"loc\": {\tmatch or not?\n\n\"lat\":31.27,\n\n\"lng\":-126.89}},\n\n…\n\nFigure 1. Challenge in Parallel JSON Data Processing1.\n\nIn comparison, this work focuses on the use of commodity multicore and manycore processors to accelerate JSON data processing, which, unfortunately, remains an open problem, due to the following two challenges.\n\nChallenge I - Preprocessing Costs. Traditional strategies for processing semi-structured data require a full parsing over the entire data stream before extracting information (substructures of interests). This often creates a high memory pressure for large data streams. For example, JSON-C [10], a popular JSON parser requires 8GB memory to process a 1GB JSON stream. Even worse, loading a JSON file with hundreds of megabytes can easily raise an out-of-memory exception on CouchDB [21 ]. In addition to the high-memory cost, preprocessing introduces significant yet unnecessary delay as the substructures out of interests are also processed anyway. These high costs of preprocessing greatly limit the scalability of semi-structured data processing.\n\nChallenge II - Inherent Dependences: Exposing effective parallelism is key to the scalable data processing on parallel computer architectures. Unfortunately, semi-structured data processing exposes limited parallelism due to its inherently nested structures. Figure 1 illustrates this challenge with a piece of Google route data. Suppose the user is interested in the location of the third step in each route, denoted as a path expression \\$.routes[\\*].steps[2].loc. Except for the first thread, all the other threads cannot determine if the key loc satisfies the path conditions or not, due to the lack of relevant contexts. In general, such nested structures of the data serialize the processing of the whole JSON stream. State of The Art. To cope with the preprocessing costs, stream programming paradigms, such as the SAX (Simple API for XML) model [38, 53], have been introduced. But, they simply provide callback APIs for handling the basic tokens, still requiring substantial programming efforts to design and implement a particular processing task. A more promising solution is to automatically generate deterministic automata to process the data in a streaming fashion [32]. However, so far, the automata are designed only for conventional XML. It remains an open question how to construct the automata for\n\n1Google route data is simplified and indented for better illustration.\n\nstream processing JSON data, which follows quite different syntactical structures (see Section 2).\n\nAs to parallelization, prior efforts propose to pre-scan the data to find “good” boundaries for partitioning [47, 48, 63]. However, this strategy has several limitations. First, it adds an extra pass over the entire data stream, which could be expensive for large data streams; Second, the pre-scan itself is a serial process; Third, despite the availability of “good” boundaries, they may not separate the data evenly, leading to potential load imbalance. At last, this strategy requires developers to write the pre-scanner for in a specific JSON structure, adding extra programming burden.\n\nRecent work [39, 51] has shown the possibility to partition an XML stream arbitrarily with aggressive parallelization techniques, thus avoiding the pre-scan. However, due to some unique features of JSON, these techniques suffer from the path explosion problem (see Sections 2 and 4), failing to bring performance benefits for parallel JSON processing.\n\nOverview of This Work. To solve these problems, this work proposes a compilation system, namely JPStream, that is particularly designed for JSON-family data processing. For a given set of JSONPath queries, JPStream can automatically generate automata-based parallel executables with bounded memory footprints for JSON data processing. We next briefly describe the major components of JPStream.\n\n• Streaming Compilation. The key to avoiding the expensive preprocessing is to adopt stream processing. However, this is non-trivial for JSON streams which are defined by Context-Free Grammars (CFG). The processing needs to perform both CFG parsing and query matching at the same time. JPStream achieves this with a joint compilation. It first compiles the queries (i.e., path expressions) and JSON syntax into two separate automata. Unlike conventional automata, these two automata are only partially defined. JPStream then “hooks” them together to form a new one, referred to as streaming automaton, which turns to be an unconventional pushdown automaton with double stacks. Encoded with both queries and JSON syntax, a streaming automaton performs parsing and querying simultaneously in a single pass (see Section 3).\n\n• Parallelizing Compilation. Unlike the sequential automata that only start from the beginning of an input stream, the automata generated by JPStream can start from an arbitrary position. This flexibility is enabled by a set of parallelization techniques customized for JSON, including state and stack element enumerations, query and syntax stack feasibility analyses, and automata resetting. Together, they eliminate the path explosion problem encountered by the existing parallelization (see Section 4).\n\n• Runtime Optimization. At last, JPStream also features a runtime that applies the hints (called data constraints) learned from the training input data to further reduce the costs of parallelization (see Section 5).",
+    "blockRange": [
+      25,
+      52
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "1 Introduction",
+      "• Runtime Optimization. At last, JPStream also features a runtime that applies the hints (called data constraints) learned from the training input data to further reduce the costs of parallelization (see Section 5)."
+    ],
+    "text": "object ::= {} \\| {members}\n\nmembers ::= pair \\| pair,members pair ::= key:value\n\narray ::= [] \\| [elements]\n\nelements ::= value \\| value,elements value := object \\| array \\| primitive\n\nFigure 2. BNF Grammar of JSON.\n\nWe prototyped JPStream in C language and used Pthreads for the generated code. Our evaluation using standard path expressions and a diverse set of JSON data has shown that JPStream-generated automata reduce the memory footprint by up to 95% comparing to preprocessing-based methods and scales with near-linear speedup on the commodity multicore and manycore processors (see Section 6).\n\nContributions. This work makes a four-fold contribution:",
+    "blockRange": [
+      53,
+      59
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "1 Introduction"
+    ],
+    "text": "• To our best knowledge, this work introduces the first automata-based stream processing model for JSON data, with a novel joint compilation technique.\n\n• It offers a set of parallelization techniques customized for JSON processing, making it possible to avoid the path explosion problem.\n\n• It designs a data constraints learning scheme that can improve the parallelization efficiency at runtime.\n\n• Finally, this work prototypes the proposed ideas and evaluates the system comprehensively.",
+    "blockRange": [
+      60,
+      63
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "1 Introduction",
+      "• Finally, this work prototypes the proposed ideas and evaluates the system comprehensively."
+    ],
+    "text": "Next, we provide the necessary background for this work.",
+    "blockRange": [
+      64,
+      64
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:"
+    ],
+    "text": "### 2 Background",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "2 Background"
+    ],
+    "text": "This section introduces the basic concepts of JSON and its processing, with a focus on its unique features comparing to XML, and how these features complicates the parallelization. Grammar-based JSON. Originated from JavaScript, JSON has evolved into a language-independent data representation with a formal context-free grammar (CFG) (see Figure 2). The grammar follows the conventions of C-family languages, making it an ideal data-exchange language cross platforms. Note that JSON grammar is fundamentally different from that of XML – a markup language based on tag pairs. Unlike JSON with a rich syntax, XML is almost “grammar-less” – as long as the tags are well paired, the data is considered to be valid 2 . As shown later, this “minimal grammar” feature makes the design of XML stream processing model easier. By contrast, CFG-based JSON requires a stream processing model that can cope with CFG, plus the querying. In fact, this needs a non-conventional automaton (an automaton with double stacks) to process. Next, we introduce the two major JSON structures: object and array and explain how they could complicate the design of data-level parallelization.\n\n2The XML grammar discussed here should not be confused with the user- defined grammar for a specific set of XML data, such as DTD or XSD.\n\nJSON Objects. A JSON object consists of zero or multiple key:value pairs, enclosed by a pair of curly parentheses (see Figure 2). For example, {\"lat\":35, \"lng\":-106} is a loc object with two key-value pairs (i.e., the attributes). This object-oriented design allows JSON to naturally fit with the data types in most object-oriented languages.\n\nComparing to XML tags, JSON objects are more efficient for encoding information. For example, XML needs a longer string to encode the same information in the prior example: \\<loc>\\<lat>35\\</lat>\\<lng>-106\\</lng>\\</loc>\n\nDespite its conciseness, the syntax of JSON objects makes an effective parallelization more challenging. Intuitively, when an XML stream is partitioned, a pair of tags might be broken into different chunks. However, an end tag, like \\</loc>, still carries some context information – it was inside a loc. By contrast, a JSON object ends anonymously, with simply a right curly bracket }. As shown later in Section 4, lacking the information of object names is a key reason causing path explosion, a problem that can result in significantly high parallelization overhead.\n\nJSON Arrays. The other major JSON component is array. A JSON array consists of an ordered list of values, embraced by a pair of square brackets (see Figure 2). For example, steps in Figure 1 is an array of loc objects.\n\nNote that arrays are a new syntactical feature comparing to tag-based XML. Moreover, JSON allows the elements in an array to be objects or even arrays, creating nested structures that are potentially interleaved. On one hand, these new features make JSON more expressive than XML; On the other hand, similar to the anonymous ending feature, they complicate the parallelization. For example, in a broken piece of JSON data, it might be hard to tell if an object is under an array or an object, both of which can encapsulate objects. This syntactical uncertainty is another important reason for the path explosion problem (see Section 4).\n\nIn sum, JSON’s unique features make it a promising data language that gradually replaces tag-based XML in many domains [18 , 58, 60]. Meanwhile, they also complicate the design of stream processing and the parallelization.\n\nQuerying JSON Data. In the processing of JSON data, the most basic queries are path expressions (a.k.a. JSONPath), which identify the substructures of interest 3 . JSONPath is the key building block of more advanced processing schemes (e.g., JSONiq [11]). As its name suggests, a path expression defines specific “paths” from the root element of the JSON data (an anonymous object or array) to the substructures of interest. For example, \\$.routes[1].steps specifies the steps object under the second element of routes array. The \\$ denotes the anonymous root element. Note that, unlike the path expressions for XML data, array indexes must be used in JSON path expressions for accessing array elements. More details about JSONPath syntax can be found in [37].\n\n3The counterpart for XML is XPath, which has the same expressiveness.\n\nquery\n\n.query\tautomaton\n\n{JSON} syntax\tparse\n\nautomaton\n\nFigure 3. Illustration of Joint Compilation.\n\nNext, we explain how JPStream uses path expressions and the JSON syntax for the purpose of stream processing.",
+    "blockRange": [
+      66,
+      81
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3 Streaming Compilation",
+    "blockRange": [
+      82,
+      82
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "ACM Reference Format:",
+      "3 Streaming Compilation"
+    ],
+    "text": "This section introduces the joint compilation technique that generates stream processing code for JSON.",
+    "blockRange": [
+      83,
+      83
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 3.1 Idea of Joint Compilation",
+    "blockRange": [
+      84,
+      84
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.1 Idea of Joint Compilation"
+    ],
+    "text": "The basic idea of joint compilation is illustrated in Figure 3. First, the queries and JSON syntax are compiled separately into two automata: (i) a query automaton for matching query results and (ii) a parsing automaton for recognizing the JSON syntactical structure. Note that, different from conventional automata, the query and parsing automata are only partially defined, with some transition rules missing. For example, the transition rules for handling an ending curly bracket } or an ending square bracket ] are undefined in the query automaton. On the other hand, there are no concrete states defined in the parsing automaton.\n\nThe partial definitions of both automata are designed on purpose to facilitate the next compilation step – automata hooking. Basically, the two partially defined automata are “hooked” together in a way that a deterministic and complete set of transition rules are created. The resulted automaton is referred to as streaming automaton, which is capable of performing parsing and querying simultaneously. Next, we elaborate the generations of query and parsing automata, and the automata hooking, respectively.",
+    "blockRange": [
+      85,
+      86
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 3.2 Path Expression Compilation",
+    "blockRange": [
+      87,
+      87
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation"
+    ],
+    "text": "Given a set of path expressions, JPStream compiles them into a single finite automaton with transitions partially defined. The basic idea is inspired by a seminal work that designs deterministic automata for XML querying [32]. We treat a path expression as a regular expression, where a key in the path expression is considered as a symbol in the regular expression. For path expressions with predicates or logical operators, we break them down into subqueries, then group them into a set of regular expressions (also used in [51]). For example, a query \\$.a[?(@.b\\|\\|@.c)].d is broken into four subqueries \\$.a, \\$.a.b, \\$.a.c and \\$.a.d, then grouped into a regular expression set {a,ab,ac,ad}. Following standard algorithms [19], a deterministic finite automaton (DFA) is generated for each regular expression. Then, the DFAs are connected to form a single DFA, which can recognize the matches for all the regular expressions. Formally, the resulted finite automaton Mquer y is a 5-tuple:",
+    "blockRange": [
+      88,
+      88
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation"
+    ],
+    "text": "| , | [ , |\n| --- | --- |\n| 4 | 5 |\n| [ 3 | 6 , |\n| 2 | 7 1 others 0 any 8 |\n| any | mismatch state |\n\n**Figure 4. Automaton for \\$.rountes[\\*].steps[2].loc.**",
+    "blockRange": [
+      89,
+      89
+    ],
+    "page": 4,
+    "table": {
+      "rows": 5,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation"
+    ],
+    "text": "Mquery = (Q, Σ, δ, s0, F )\t(1) where Q is the set of states, Σ is the input alphabet, δ is the set of transition rules, s0 is the initial state, and F is the set of accept states. When the finite automaton transitions into an accept state, a match for a subquery is found.\n\nTwo things worth to mention here:\n\n• The transition rule set δ is partially defined. In fact, it only handles three kinds of input symbols: a key, an open square bracket [, and a comma ,, despite the existence of other symbols. The last two symbols are used for handling array constraints, as we will explain shortly.\n\n• The DFA matches the results of the subqueries, which may still need to be merged and filtered to produce the final output. In the earlier example, a is finally outputted only if a match of b or c is found under a. Thus, there is another pass over the matches of subqueries.",
+    "blockRange": [
+      90,
+      93
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation",
+      "• The DFA matches the results of the subqueries, which may still need to be merged and filtered to produce the final output. In the earlier example, a is finally outputted only if a match of b or c is found under a. Thus, there is another pass over the matches of subqueries."
+    ],
+    "text": "Array Constraints Handling. Since JSON supports array, its path expressions must include array index constraints for accessing array elements, such as steps[2], steps[2:4], or steps[\\*]. To cope with these constraints, one option is to encode them into the automaton generation process. A trick for this is to reformat an array constraint with regular expressions of comma ,, which separates array elements:",
+    "blockRange": [
+      94,
+      94
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation"
+    ],
+    "text": "• A specific index range [m:n] 4 is reformatted to regular expression [,{m,n}, where {m,n} indicates the comma needs to be repeated m to n times.\n\n• Similarly, the whole index range [\\*] is reformatted to regular expression [,\\*, where \\* indicates comma can be repeated any number of times.",
+    "blockRange": [
+      95,
+      96
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.2 Path Expression Compilation",
+      "• Similarly, the whole index range [*] is reformatted to regular expression [,*, where * indicates comma can be repeated any number of times."
+    ],
+    "text": "Figure 4 shows the automaton generated for JSONPath \\$.routes[\\*].steps[2].loc. The states with shadows are the states used for handling array indexes.\n\nIn practice, we can also augment the automaton with a set of counters, each for an array index constraint appeared in the path expressions. This solution adds extra condition checks to the execution, but reduce the number of states.",
+    "blockRange": [
+      97,
+      98
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 3.3 JSON Syntax Compilation",
+    "blockRange": [
+      99,
+      99
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.3 JSON Syntax Compilation"
+    ],
+    "text": "To match the query results, it is required to recognize the syntactical structures of JSON streams. As JSON is CFL, the recognition requires a pushdown automaton.\n\n4Negative indexes like [-5:] are not supported (requires backtracking).\n\n\n![image](images/10.1145_3297858.3304008/image_001.png)\n\n\n![image](images/10.1145_3297858.3304008/image_002.png)\n\n[Obj-S] ∆({, ∗) → {\t[Ary-S] ∆([, ∗) → [ [Key] ∆(key, ∗) → key\t[Obj-E] ∆(}, ε : {) → ε [Val-Obj-E] ∆(}, key:{) → ε [Elt-Obj-E] ∆(}, [:{) → [ [Ary-E] ∆(], ε : [) → ε\t[Val-Ary-E] ∆(], key:[) → ε [Elt-Ary-E] ∆(], [:[) → [\t[Key-Val] ∆(,, {) → { [Elt-Pmt] ∆(primitive, [) → [\t[Elt] ∆(,, [) → [ [Val-Pmt] ∆(primitive, key) → ε\n\nFigure 5. Transition Rules of Parsing Automaton.\n\nStateless Parsing. Unlike the conventional CFG parsing that tracks a parsing state to build the parse tree, our pushdown automaton only needs to recognize the syntactical structures (e.g., object, array, and key-value), without connecting them into a tree. This critical difference makes a stateless automaton sufficient for our purpose. Later, we will see this “statelessness” is also important for the automata hooking.\n\nA stateless pushdown automaton Mpar sinд is a 3-tuple:\n\nMpar sinд = (Σ, Γ, ∆)\t(2) where Σ = { {, }, [ ], ,, prim, and key } is the input alphabet, Γ = { {, [, and key } is the stack alphabet, and ∆ is the transition rule set (listed in Figure 5). Each rule follows a format of ∆(c, s) → s′, where c, c ∈ Σ is the current input symbol, and s is the stack content, which contains an ordered list of symbols from the stack alphabet Γ. Symbols in s are separated by comma :. Note that, for conciseness, the rules in Figure 5 show at most two top elements in the stack. The arrow → indicates a transition that changes the stack by performing pop or push operations. In general, the transitions rules are not difficult to follow. One detail worth to mention is that the colon : in a key-value pair is treated as part of a key token. For example, \"steps\": is recognized as a key.\n\nSo far, we have introduced the generations of both query and parsing automata. Next, we explain how to hook them.",
+    "blockRange": [
+      100,
+      109
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 3.4 Automata Hooking",
+    "blockRange": [
+      110,
+      110
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "The basic idea is to use the parsing automaton to drive the execution of query automaton, so that they can coordinate to accomplish the parsing and querying tasks.\n\nTransitions Rule Embedding. When parsing automaton recognizes some JSON syntactical structures relevant to the queries (i.e., key, [, and ,), it will feed them to the query automaton to trigger state transitions. For this purpose, we embed the transition rules of query automaton δ into three transition rules of the parsing automaton: [Ary-S], [Key], and [Elt], which handle the alphabet of query automaton. Query State Recording. Note that the progress of query matching may be lost when the processing moves to a lower JSON structural level. For example, after a steps[] array is processed, the automaton (see Figure 4) needs to return to the state before it encounters the steps[]. However, the query automaton itself is unable to memorize these older states. We solve this by introducing another stack – query stack. When the processing moves to a lower level (e.g., reading\n\n[Obj-S] ∆(q, {, ∗, ∗) → (q, ∗, {)\n\n[Ary-S] ∆(q, [, ∗, ∗) → (δ (q, [), q, [)\n\n[Key] ∆(q, key, ∗, ∗) → (δ (q, key), q, key) [Obj-E] ∆(q, }, ε, ε : {) → (q, ε, ε )\n\n[Val-Obj-E] ∆(q, }, q′, key:{) → (q′, ε, ε )\n\n[Elt-Obj-E] ∆(q, }, ∗, [:{) → (q, ∗, [)\n\n[Ary-E] ∆(q, ], q′, ε : [) → (q′, ε, ε )\n\n[Val-Ary-E] ∆(q, ], q′ : ∗, key:[) → (q′, ε, ε ) [Elt-Ary-E] ∆(q, ], q′, [:[) → (q′, ε, [)\n\n[Val-Pmt] ∆(q, primitive, q′, key) → (q′, ε, ε ) [Elt-Pmt] ∆(q, primitive, ∗, [) → (q, ∗, [) [Key-Val] ∆(q, ,, ∗, {) → (q, ∗, {)\n\n[Elt] ∆(q, ,, ∗, [) → (δ (q, ,), ∗, [)\n\nFigure 6. Transition Rules of Streaming Automaton.\n\na [), the current query automaton state is pushed onto the query stack. Correspondingly, a state is popped out of the query stack and to serve as the current query state when the processing returns to a higher level of JSON structure.\n\nIn this way, the parsing automaton coordinates with the query automaton, executing like a single automaton. Here, we refer to the hooked automaton as streaming automaton. Formally, a streaming automaton is an 8-tuple:\n\nMst r eaminд = (Σ, Γq , Γs , ∆, δ , Q, s0, F )\t(3) where the input alphabet Σ and syntax stack alphabet Γs are from the parsing automaton, the query stack alphabet Γq , along with Q, s0, and F are from the query automaton, and ∆ is the transition rule set, embedded with the ones δ from the query automaton. Figure 6 lists the rules in the format:\n\n∆(s, c, qs, ss ) → (s′, qs ′, ss ′)\t(4)\n\nsaying when the automaton is in state s, after reading the symbol c, it will transition to state s′, meanwhile, the query and syntax stacks qs and ss will be changed to qs ′ and ss′ with pop/push operations, respectively.\n\nExample. Figure 7 shows a streaming automaton execution. The input is from Figure 1 and the query automaton is given in Figure 4. For space limit, some transitions are omitted.\n\nInitially, the automaton is in State 1 with both stacks empty. After reading the first symbol {, rule [Obj-S] pushes { onto the syntax stack without changing the state. For the next symbol \"routes\":, rule [Key] pushes K and State 1 onto the query and syntax stacks, respectively, then changes the state to 2 (see Figure 4 for state transitions). Next, after reading symbol [, rule [Ary-S] pushes the symbol and the current state to the stacks again, then updates the state to 3. By following the transition rules, this automaton processes the remaining input symbols in a similar way. Once it reaches state 8, an accept state, a match to the query is found. Finally, after finishing the last symbol }, the automaton halts with the query and syntax stacks both empty again.\n\nHowever, the execution of a streaming automaton remains sequential. Next, we explain the ways to parallelize it.\n\n: query stack\n\ntoken\n\nstate\n\n1\n\nstate transition\n\n{ “routes”: [\n\n1 2 3\n\nstack operation qs",
+    "blockRange": [
+      111,
+      138
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0030",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "| { | “steps”: | [ | …… |\n| --- | --- | --- | --- |\n| 3 | 4 | 5 | …… |",
+    "blockRange": [
+      139,
+      139
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0031",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "<table>\n<tr><th>[</th></tr>\n<tr><td>K</td></tr>\n<tr><td>4 {</td></tr>\n<tr><td>3 [</td></tr>\n<tr><td>2 K<br>{</td></tr>\n</table>",
+    "blockRange": [
+      140,
+      140
+    ],
+    "page": 6,
+    "table": {
+      "rows": 5,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0032",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "|  |  |  |  |  |  |  |  |  |  | K |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n|  |  |  |  |  |  |  |  | { |  | { |\n|  |  |  |  |  |  | [ |  | [ | 3 | [ |\n|  |  |  |  | K | 2 | K | 2 | K | 2 | K |\n|  |  | { | 1 | { | 1 | { | 1 | { | 1 | { |",
+    "blockRange": [
+      141,
+      141
+    ],
+    "page": 6,
+    "table": {
+      "rows": 5,
+      "cols": 11
+    }
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "stack\n\n……\n\n1\n\nqs ss qs ss qs ss qs ss qs ss qs ss qs ss",
+    "blockRange": [
+      142,
+      145
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0034",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "<table>\n<tr><th>ss: syntax stack</th><th>* : matched state</th><th>K: key</th></tr>\n<tr><td>, …… , …… “loc”: …… ] } ] }</td><td></td><td></td></tr>\n<tr><td>6 …… 7 …… 8* …… 3 3 1 1</td><td></td><td></td></tr>\n<tr><td colspan=\"3\">{</td></tr>\n</table>",
+    "blockRange": [
+      146,
+      146
+    ],
+    "page": 6,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "……\t……\t……\n\n[\n\n2 K\n\n1\t1 { {\n\nqs ss qs ss qs ss qs ss qs ss qs ss qs ss",
+    "blockRange": [
+      147,
+      151
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0036",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "<table>\n<tr><th>{</th></tr>\n<tr><td>[</td></tr>\n<tr><td>2 K</td></tr>\n<tr><td>1 {</td></tr>\n<tr><td>[</td></tr>\n<tr><td>K</td></tr>\n<tr><td>4 {</td></tr>\n<tr><td>3 [</td></tr>\n<tr><td>2 K</td></tr>\n<tr><td>1 {</td></tr>\n<tr><td>[</td></tr>\n<tr><td>K</td></tr>\n<tr><td>4 {</td></tr>\n<tr><td>3 [</td></tr>\n<tr><td>2 K</td></tr>\n<tr><td>1 {</td></tr>\n<tr><td>[</td></tr>\n<tr><td>7 K</td></tr>\n<tr><td>4 {</td></tr>\n<tr><td>3 [</td></tr>\n<tr><td>2 K<br>{</td></tr>\n</table>",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 6,
+    "table": {
+      "rows": 21,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "Figure 7. An Example of Streaming Automaton Execution (input and query automaton are from Figures 1 and 4).\n\nchunk 1 chunk 2 chunk 3 …\n\nPhase I\n\n(parallel processing)\n\nenumerated enumerated enum. Phase II\t… (results merging)\n\nfinal outputs\n\nFigure 8. Two-Phase Parallelization.\n\n…\n\nwill discuss the techniques for breaking the dependences,",
+    "blockRange": [
+      153,
+      161
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking"
+    ],
+    "text": "### 4 Parallelizing Compilation",
+    "blockRange": [
+      162,
+      162
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "3.4 Automata Hooking",
+      "4 Parallelizing Compilation"
+    ],
+    "text": "At a high level, the parallelization of a streaming automaton execution follows two phases: (i) parallel processing and (ii) results merging, as illustrated in Figure 8.\n\nFirst, the data stream is partitioned into chunks (almost) evenly 5 , with each chunk processed by a thread (running a streaming automaton). After all threads finish, the results are merged to form the final outputs. The main challenge comes from the data dependences across the partitioned chunks where some JSON structures (e.g., a JSON object or array) might be broken into different chunks. In the following, we\n\nanalyze their costs, and more importantly, reduce the costs.",
+    "blockRange": [
+      163,
+      165
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 4.1 Breaking Dependences",
+    "blockRange": [
+      166,
+      166
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences"
+    ],
+    "text": "As Figure 7 shows, the execution of a streaming automaton involves a series of transitions, each of which depends on the prior state and stacks. This can be symbolically reflected by the transition rule structure in Equation 4. Formally, we define state dependence and stack dependence as follows:\n\nDefinition 1. In a streaming automaton execution, suppose Ti and Tj (i < j) are two arbitrary transitions. Based on the transition rule structure in Equation 4, Ti writes to state s before Tj reads from it, thus indicating a true dependence (i.e., read-after-write) between the two transitions. We refer to this dependence as state dependence. Similarly, there also exist true dependences on the two stacks qs and ss between the two transitions, which we refer to as query stack dependence and syntax stack dependence, respectively.\n\n5The lexer is adjusted to avoid breaking a token.\n\nThese three kinds of dependences serialize the execution of a streaming automaton from the beginning to the end. Next, we show how these dependences can be broken by leveraging some “enumerability” properties of automata.\n\n• Breaking State Dependences. Based on the definitions, the number of states in a streaming automaton is finite. Ths, we can enumerate all the states when the state is unknown. For example, by enumerating all the 9 states in Figure 4, we ensure the correct state is always covered.\n\n• Breaking Stack Dependences. Unlike state dependences, it is much harder to break stack dependences as the stacks can grow arbitrarily deep. Fortunately, we do not have to know all the contents of the stacks at once. According to the transition rules (see Figure 6), at most the top two elements of the stacks are accessed when the automaton reads a symbol. This property allows us to gradually enumerate the stack contents on-demand. When a transition needs to access an empty stack (due to the partitioning), we enumerate symbols in the stack alphabet (i.e., Γq or Γs ).",
+    "blockRange": [
+      167,
+      172
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Breaking Stack Dependences. Unlike state dependences, it is much harder to break stack dependences as the stacks can grow arbitrarily deep. Fortunately, we do not have to know all the contents of the stacks at once. According to the transition rules (see Figure 6), at most the top two elements of the stacks are accessed when the automaton reads a symbol. This property allows us to gradually enumerate the stack contents on-demand. When a transition needs to access an empty stack (due to the partitioning), we enumerate symbols in the stack alphabet (i.e., Γq or Γs )."
+    ],
+    "text": "For each enumerated case, we fork a new execution path. That is, an enumeration causes an execution path to diverge into multiple. If path divergence occurs frequently, the path maintaining overhead may outweigh parallelization benefits. We next show how fast the number of paths can grow.\n\nPath Complexity Analysis. Suppose thread ti is assigned to process chunk i and the number of paths is denoted as P. At the beginning of chunk i, without knowing the state, thread ti enumerates all the states. Thus the number of paths becomes P = \\|Q\\|, where Q is the state set. Then, thread ti\n\nreads the first symbol c. Based on the transition rules (see Figure 6), if c is {, [, or key (i.e., the first three rules), then all the execution paths would proceed as normal. If c is }, then there are three potential rules (i.e., the 4th-6th rules) applicable. Which one is the actual depends on the stacks. Unfortunately, the stacks are all empty at this moment. Thus, thread ti needs to enumerate all the three cases, with the assumptions that corresponding elements are in the stacks. Furthermore, the 5th rule [Val-Obj-E] needs to reset the current state with the top element of the query stack. Since the query stack is empty, thread ti has to enumerate the",
+    "blockRange": [
+      173,
+      175
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0043",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Breaking Stack Dependences. Unlike state dependences, it is much harder to break stack dependences as the stacks can grow arbitrarily deep. Fortunately, we do not have to know all the contents of the stacks at once. According to the transition rules (see Figure 6), at most the top two elements of the stacks are accessed when the automaton reads a symbol. This property allows us to gradually enumerate the stack contents on-demand. When a transition needs to access an empty stack (due to the partitioning), we enumerate symbols in the stack alphabet (i.e., Γq or Γs )."
+    ],
+    "text": "| 4 3 2 any others | XML unmatched tag \\</loc> state prior state | JSON unmatched symbol } state | prior state |\n| --- | --- | --- | --- |\n| 1 0 | 1 - | 1 | - |\n| any |  |  |  |\n|  | 2 - | 2 | 1 |\n| mismatch state | 3 - | 3 | 2 |\n| \\$.routes.steps.loc | 4 3 | 4 | 3 |\n|  | 0 {0,1,2,4} | 0 | {0,1,2,3,4} |",
+    "blockRange": [
+      176,
+      176
+    ],
+    "page": 7,
+    "table": {
+      "rows": 7,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Breaking Stack Dependences. Unlike state dependences, it is much harder to break stack dependences as the stacks can grow arbitrarily deep. Fortunately, we do not have to know all the contents of the stacks at once. According to the transition rules (see Figure 6), at most the top two elements of the stacks are accessed when the automaton reads a symbol. This property allows us to gradually enumerate the stack contents on-demand. When a transition needs to access an empty stack (due to the partitioning), we enumerate symbols in the stack alphabet (i.e., Γq or Γs )."
+    ],
+    "text": "(a)\t(b)\t(c)\nFigure 9. Query Stack Feasibility Inference: XML vs. JSON query stack alphabet Γq (i.e., \\|Γq \\| paths). Putting it together,\nwhen c is }, each of the existing paths diverges into \\|Γq \\| + 2\npaths. Thus, we have P = \\|Q \\| · (\\|Γq \\| + 2). Similarly, we can\nanalyze the numbers of paths when c equals other input\nsymbols. In fact, the worst case happens to the symbol ],\nwhere the number of paths P = \\|Q \\| · 3\\|Γq \\|, because the query\nstack is accessed in all the three potential rules. If this worst situation keeps happening in the following processing of this\nchunk, the number of paths would become P = \\|Q \\| · (3\\|Γq \\|)k ,\nwhere k is the number of unmatched the following conclusion: Theorem 1. The worst-case path complexity in a parallel streaming automaton execution is: ] . As Γq = Q , we have\nO (3k · \\| Q\\| · \\|Γq \\|k) = O (3k · \\|Q \\|k+1) (5)\nwhere Q and Γq are the input and query stack alphabets, and\nk is the number of unmatched ].\nThere are two factors in Equation 5: O (3k) and O (\\|Q\\|k+1).\nBoth are caused by data partitioning. The first factor is due to the syntactical uncertainty (needed elements missing in the syntax stack) and the second factor is due to the state uncertainty (needed elements missing in the query stack). Hereinafter, we refer to the two uncertainties as complexity and state complexity Both complexities can cause the number of execution paths to increase exponentially, which may cause the path maintenance costs to surpass the parallelization benefits and even run out of the main memory for a relatively small piece of chunk. We refer to this issue as 4.2 Feasible Paths Inference In this section, we discuss a couple of solutions that could help alleviate the path explosion problem by addressing the state and syntactical complexities, respectively. , respectively. path explosion problem syntactical .\nQuery Stack Feasibility Inference . Recent work [ 39, 51]\nhas shown the possibility to leverage the state transitions\nof query automaton to infer the (top) elements in the query\nstack, for parallelizing XML’s automaton execution.\nThe basic idea of the inference is illustrated in Figures 9-(a)\nand (b) using a simple query. When an unmatched end tag is\nmet (e.g., \\</loc>), we can infer the top element in the query\nstack for each enumerated state. In fact, the top element is\n\nthe state before meeting the open tag \\<loc>. Based on the structure of the query automaton, we can find all the possible states that transition to an enumerated state after reading \\<loc>. For example, only State 3 transitions to State 4 after reading \\<loc>. After the inference, we can find there are five execution paths left – the same as the number of states. In fact, it is provable that the number of paths is bounded by a constant (i.e., \\|Q\\|) with the query stack feasibility inference. However, this approach fails to work effectively for the parallelization of JSON data processing for two reasons:",
+    "blockRange": [
+      177,
+      178
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences"
+    ],
+    "text": "• Syntactical Complexity. First, in the case of JSON, there are two complexities causing exponential path growth: state complexity and syntactical complexity. Query stack feasibility inference might help address the first, but not the second, which is not directly relevant to the states. Thus, the path explosion problem remains unsolved.\n\n• Anonymous Ending Symbol. Even for state complexity, the above inference cannot reduce the complexity to the linear level as in the case of XML. Because, unlike XML where an end tag (e.g., \\</loc>) carries the tag name, a JSON ending symbol (e.g., }) is anonymous, as shown in Figure 9-(c). Without the key name, there would be more states possibly serving as the prior state. For example, State 2 could transition to State 3 and State 1 could transition to State 2 (see Figure 9-(c)). Despite they correspond to different input symbols, they all have to be considered to ensure the correctness. Consequently, the number of execution paths increases from 5 to 8. This increase could be accumulated as more unmatched symbols are met.",
+    "blockRange": [
+      179,
+      180
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Anonymous Ending Symbol. Even for state complexity, the above inference cannot reduce the complexity to the linear level as in the case of XML. Because, unlike XML where an end tag (e.g., </loc>) carries the tag name, a JSON ending symbol (e.g., }) is anonymous, as shown in Figure 9-(c). Without the key name, there would be more states possibly serving as the prior state. For example, State 2 could transition to State 3 and State 1 could transition to State 2 (see Figure 9-(c)). Despite they correspond to different input symbols, they all have to be considered to ensure the correctness. Consequently, the number of execution paths increases from 5 to 8. This increase could be accumulated as more unmatched symbols are met."
+    ],
+    "text": "In sum, due to the special features of JSON, query stack feasibility inference itself is insufficient for reducing the costs of parallelization. Next, we present a JSON-customized feasibility inference for the syntactical complexity.\n\nSyntax Stack Feasibility Inference. With the partitioning, the syntax stack may lack needed element(s) to determine the next transition rule after reading a symbol. To address this syntactical uncertainty, our idea is to infer the syntax stack by looking ahead more input symbols. In fact, we have: Theorem 2. By looking forward at most two input symbols, the transition rule of a streaming automaton can be uniquely determined without the knowledge of the syntax stack.\n\nTheorem 2 can be proved with a brute-force enumeration. For each symbol that may cause syntactical uncertainties (4 such symbols), we enumerate all the possible combinations of its following two symbols, including the empty symbol ε (7 ∗ 7 + 7 + 1 = 57 cases). Thus, there are 4 ∗ 57 = 228 cases overall. For each case, we run the streaming automaton on the three symbols. If the automaton halts before finishing, the case is infeasible; Otherwise, we record the correspondence between the input symbols and the first transition rule to the table. By exhaustively searching the correspondence space, we ensure the coverage of all the feasible situations.",
+    "blockRange": [
+      181,
+      183
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Anonymous Ending Symbol. Even for state complexity, the above inference cannot reduce the complexity to the linear level as in the case of XML. Because, unlike XML where an end tag (e.g., </loc>) carries the tag name, a JSON ending symbol (e.g., }) is anonymous, as shown in Figure 9-(c). Without the key name, there would be more states possibly serving as the prior state. For example, State 2 could transition to State 3 and State 1 could transition to State 2 (see Figure 9-(c)). Despite they correspond to different input symbols, they all have to be considered to ensure the correctness. Consequently, the number of execution paths increases from 5 to 8. This increase could be accumulated as more unmatched symbols are met."
+    ],
+    "text": "|  |  | Table 1. Syntax Stack Feasibility Inference (\\* means any symbol). |  |\n| --- | --- | --- | --- |\n|  | Input Following Two Symbols Syntax Stack | } }\\* or ,key \\*:key:{ [Val-Obj-E] | Rule |\n| } | ,[ or ,{ or ]\\* or ,prim | \\*:[:{ | [Elt-Obj-E] |\n| } | ε or {\\* | ε :{ ] }\\* or ,key \\*:key:[ [Val-Ary-E] | [Obj-E] |\n| ] | ,[ or ,{ or ]\\* or ,prim | \\*:[:[ | [Elt-Ary-E] |\n| ] | ε or [\\* | ε :[ prim }\\* or ,key \\*:key [Val-Pmt] | [Ary-E] |\n| prim | ,[ or ,{ or ]\\* or ,prim | \\*:[ | [Elt-Pmt] |\n| , | key\\* | \\*:{ | [Key-Val] |\n| , | [\\* or {\\* or prim\\* | \\*:[ | [Elt] |",
+    "blockRange": [
+      184,
+      184
+    ],
+    "page": 8,
+    "table": {
+      "rows": 9,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.1 Breaking Dependences",
+      "• Anonymous Ending Symbol. Even for state complexity, the above inference cannot reduce the complexity to the linear level as in the case of XML. Because, unlike XML where an end tag (e.g., </loc>) carries the tag name, a JSON ending symbol (e.g., }) is anonymous, as shown in Figure 9-(c). Without the key name, there would be more states possibly serving as the prior state. For example, State 2 could transition to State 3 and State 1 could transition to State 2 (see Figure 9-(c)). Despite they correspond to different input symbols, they all have to be considered to ensure the correctness. Consequently, the number of execution paths increases from 5 to 8. This increase could be accumulated as more unmatched symbols are met."
+    ],
+    "text": "Table 1 shows our findings. The first two columns list the input symbols that may cause syntactical uncertainty and the potential following two symbols, respectively. The last two columns show the contents that should be in the syntax stack (instead of being empty) and the corresponding transition rule that should be applied. With this technique, we reduce the syntactical complexity from O(3k ) to O (1).",
+    "blockRange": [
+      185,
+      185
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 4.3 Towards a Bounded Number of Paths",
+    "blockRange": [
+      186,
+      186
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.3 Towards a Bounded Number of Paths"
+    ],
+    "text": "Though the syntactical complexity has been addressed in Section 4.2, the number of paths may still grow exponentially due to the state complexity, for which, the existing query stack feasibility inference fails due to the anonymous ending symbol property of JSON (Section 4.2). In this section, we discuss a new strategy to bound the number of paths.\n\nOn-demand Automata Resetting. The basic strategy is to reset a parallel streaming automaton once it fails to uniquely determine the next possible transition.\n\nRecall the reason that an enumerated execution path may diverge is the lack of needed elements from the query and/or syntax stack(s) when reading certain input symbol. Here, we refer to such a symbol as an unmatched symbol. When an unmatched symbol is met, we can apply the query and syntax stack feasibility inferences from Section 4.2. If they fail to uniquely determine the next transition, we will first skip the symbol, then reset the streaming automaton, which includes re-enumerating all the states as the current and emptying the stacks, just like processing a fresh new chunk. This strategy may leave some unmatched symbols unprocessed, for which the processing is postponed to the results merging phase. We refer to this scheme as on-demand automata resetting. As an execution path never diverge, on-demand automata resetting bounds the number of execution paths by the number of states \\|Q \\|, that is, P = O (\\|Q\\|).\n\nData Units. Essentially, automata resetting further breaks the input chunks into even smaller pieces. To distinguish them from the original partitioning, we refer to these smaller pieces within a chunk as data units.\n\nDuring the merging phase, the results of data units will be merged, with the unmatched symbols in-between processed. This may add extra costs to the merging phase, depending\n\non the number of data units. According to our evaluation, the number of data units in a chunk is quite manageable, resulting in only marginal merging costs.",
+    "blockRange": [
+      187,
+      192
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 4.4 Results Merging",
+    "blockRange": [
+      193,
+      193
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging"
+    ],
+    "text": "First, during the parallel processing, for each data unit i, there is a mapping maintained:\n\nMi (Msj ) = Mej\t(6) where Ms is a possible starting configuration of unit i’s\n\nj\n\nstreaming automaton and Mej is the corresponding ending configuration. The temporarily matched results are recorded separately for each starting configuration. After the parallel processing, the correct starting configuration of each unit can be identified one by one. For example, with the (always correct) ending configuration of the first data unit, a (serial) streaming automaton can further process the unmatched symbols between the first and second data units (if any). After that, the configuration of the automaton would be the correct starting configuration for the second data unit. In this way, we merge all the data units (along with unmatched symbols). During the units merging, the matched results on the correct path are separated as the actual matches of subqueries. Finally, the matches of subqueries are merged and filtered to produce the final outputs (see Section 3.2).\n\nInput Errors. Sometimes, a JSON data stream may contain syntactical errors, which may alter the transitions of parallel streaming automata. However, since the merging of results is performed sequentially, we can still ensure the detections of all syntactical errors during the merging phase.",
+    "blockRange": [
+      194,
+      198
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging"
+    ],
+    "text": "### 5 Runtime Optimization",
+    "blockRange": [
+      199,
+      199
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging",
+      "5 Runtime Optimization"
+    ],
+    "text": "The prior section leverages the transition rules and local input symbols to reduce the number of enumerated paths. In this section, we exploit the data properties to further prune paths 6. The intuition is that the elements in JSON data streams often follow some patterns. For instance, in Figure 1, steps is always under routes, while loc could be under routes or steps. We refer to these casual relations among JSON objects and arrays as data constraints.\n\nKnowing the data constraints may help further prune the paths. Consider the serial automaton execution in Figure 7 (w/ input in Figure 1). We can record the correspondence between the current state and the next input symbol. As shown in Table 2, there is only a subset of states actually happened to encounter a specific key or a [. For example, the second row says when the automaton meets steps, it is always at State 3. By feeding such information to the query stack feasibility inference, the enumerated paths could be further pruned. Note that, only key and [ appear in Table 2, because, with automata resetting, the path enumeration can only happen before key, [, or {, so other symbols are not\n\n6Similar properties are also exploited in XML data [39].\n\nTable 2. Example Data Constraints Hash Table\n\nInput Symbol Feasible States (Paths)",
+    "blockRange": [
+      200,
+      204
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0055",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging",
+      "5 Runtime Optimization"
+    ],
+    "text": "| \"routes\": | {1} |\n| --- | --- |\n| \"steps\": | {3} |\n| \"loc\": | {5,6,7} |\n| \"lat\": | {0} |\n| \"lng\": | {0} |\n| [ | {2,4} |",
+    "blockRange": [
+      205,
+      205
+    ],
+    "page": 9,
+    "table": {
+      "rows": 6,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging",
+      "5 Runtime Optimization"
+    ],
+    "text": "recorded. Symbol { is removed from the table as every state might meet it, failing to provide any useful constraints.\n\nHowever, this observation-based optimization is not safe when the actual input does not follow the same “pattern\" as the one used for collecting the data constraints. As a result, the correct path may be pruned. For example, suppose in the actual input, lat and lng appear under the routes, then using the feasible State 0 in Table 2 could be incorrect. Therefore, to ensure the correctness, we also need some correctness checking and reprocessing mechanisms.\n\nBased on the above discussion, we provide JPStream an offline data constraint learner and an online component for constraint integration. The learner takes training inputs from the users to build symbol-state correspondences, which are then exported as a hash table. The integration part tracks the uses of query stack feasibility inference and automaton resetting events during a parallel automaton execution. Once observed, the integration component uses the current symbol to query the hash table to get the feasible states. Then, it takes an intersection between the returned states and the existing state set. Later, in the results merging phase, the integration component verifies if the correct state was covered. If not, it will reprocess the incorrectly interpreted unit, but never go beyond a unit, thanks to the automaton resetting.",
+    "blockRange": [
+      206,
+      208
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging"
+    ],
+    "text": "### 6 Evaluation",
+    "blockRange": [
+      209,
+      209
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "4.4 Results Merging",
+      "6 Evaluation"
+    ],
+    "text": "This section evaluates the automata generated by JPStream.",
+    "blockRange": [
+      210,
+      210
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 6.1 Implementation",
+    "blockRange": [
+      211,
+      211
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.1 Implementation"
+    ],
+    "text": "We prototyped JPStream in C language and used Pthread for the parallel implementation of streaming automata. JPStream supports the standard JSONPath queries [37].\n\nGiven a JSONPath query, JPStream first parses it into an abstract syntax tree (AST) that facilitates the generation of the query automaton. For less number of states, JPStream uses counters for handling array index constraints instead of state transitions (see Section 3.2). JPStream then hooks the query automaton to the pre-compiled parsing automaton to form a serial streaming automaton. For the parallelizing compilation, JPStream adopts a double-tree data structure to reduce the path maintenance costs [39, 51]. It implements the syntax stack feasibility inference (Section 4.2) and supports the on-demand automata resetting scheme (Section 4.3). In addition, JPStream also features an offline data constraint learner that takes additional training inputs to learn the data\n\nconstraints, and a runtime integration module to apply the constraints (Section 5). To provide a bounded the memory footprint, JPStream uses a threshold to limit the maximum size of data loaded each time. When a data stream is larger than the threshold, JPStream performs multiple load-process cycles. The default value of this threshold is set to 250MB.",
+    "blockRange": [
+      212,
+      214
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0061",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 6.2 Methodology",
+    "blockRange": [
+      215,
+      215
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "We compare the automata generated by JPStream with the state-of-the-art methods for parallel semi-structured data processing and also a group of state-of-the-practice JSON tools, in terms of performance and memory usage.\n\nTable 3. Methods in Evaluation.\n\nAbbr. Methods\n\nXMLStream An adoption from parallel XML processor [39, 51]\n\nJsonSurfer A manually crafted tool for streaming JsonPath [15]\n\nJSON-C An open-source JSON parser in C [10]\n\nJackson-JSON An open-source JSON parser in Java [12]\n\nRapidJSON A JSON parser in C++ from Tencent [14]\n\nFastJSON A parsing-based JSON tool in Java from Alibaba [4]",
+    "blockRange": [
+      216,
+      224
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0063",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "| JPStreamNR | Non-restartable JPStream automata |\n| --- | --- |\n| JPStreamR | Restartable JPStream automata |\n| JPStreamR+ | JPStreamR with data constraints learning |",
+    "blockRange": [
+      225,
+      225
+    ],
+    "page": 9,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "Methods. Table 3 lists the methods used in our evaluation. XMLStream [39, 51 ] is a parallelization solution recently developed for XML data processing. Note that this solution cannot be directly applied to JSON data due to the syntax differences (see Section 2). Here, we ported their ideas to the JSON data processing. JsonSurfer [15], as far as we know, is the only stream processing implementation for JSONPath querying. Note that it is not based on automata. As it is Java implemented, for a fair comparison with our C-based automata, we also rewrote JsonSurfer in C. For parsing-based JSON processing, many tools exist. We pick JSON-C [10], Jackson-JSON [12], RapidJSON [14], and FastJSON [4] for their popularities and industrial supports. For Jackson-JSON and FastJSON, since they are implemented in Java, we first warmed up the JVM before measuring their performance, for their best results. As to our methods, we evaluated three versions of JPStream: (i) the one with automata resetting disabled; (ii) the one with automata resetting; and (iii) the one with both automata resetting and data constraints learning. Platforms. All experiments run on two servers. The first one is a 16-core machine equipped with two Intel 2.10 GHz Xeon EE5-2620 v4 processors and 64 GB of RAM. The second server is a 64-core machine equipped with Intel Xeon Phi 7210 processors and 96 GB of RAM. Both servers run on CentOS 7 and are installed with GCC 4.8.5. In the following, we refer to the two servers as Xeon and Xeon-Phi. All programs are compiled with O3 optimization. The timing results reported are the average of 10 repetitive runs. All CPUs are warmed up before evaluation. We do not report 95% confidence interval of the average when the variation is not significant.",
+    "blockRange": [
+      226,
+      226
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0065",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "|  |  | Table 4. JSONPath queries. #sub shows the number of sub-queries in each query structure. Query Data Query structure #sub #matches Query Data Query structure #sub #matches BB1 BB \\$.pd.shl[1:5].sel[1:2] 1 95 TT2 TT \\$[\\*].qs.en.um.[\\*].nm 1 9,580 |  |  |\n| --- | --- | --- | --- | --- |\n|  |  | BB3 BB \\$..p..st TT1 TT \\$[\\*].ur..is 1 312,460 UHD1 UHD \\$.dt[10:1000][:] 1 19,820 | 1 0 NSPL2 NSPL \\$.dt[20:200:2][:] 1 3,913 |  |\n|  | Query Data | Query structure |  | #sub # matches |\n| BB2 | BB | \\$.pd[?(@.s\\|\\|@.pid\\|\\|@.nm\\|\\|@.sr\\|\\|@.tp\\|\\|@.sd\\|\\|@.nw)].cp[1:2].id | 9 | 459,333 |\n| TT3 | TT |  | \\$[\\*].qs.\\*.me[?(@.id&&@.ids&&@.idc&&@.mu&&@.mh&&@.ud&&@.url&&(@.eu\\|\\|@.tp))].sz.lg.w 9 | 32,750 |\n|  |  | NSPL1 NSPL \\$.mt.\\*.co[?(@.id\\|\\|@.fg\\|\\|@.dtn\\|\\|@.cc.lg)]..nm | 6 | 44 |\n| AIL1 | AIL | \\$.fe[?(@.tp&&(@.id\\|\\|@.gn)].pp.nm | 5 | 21,546 |\n| AIL2 | AIL | \\$.fe[1:7].fm.cd[:][:][10:20][:] | 1 | 2,088 |\n|  |  | GMD1 GMD \\$[-15:].rt[?@.cr].bd.\\*.lt | 4 | 28 |\n|  |  | GMD2 GMD \\$[\\*].rt[?(@.bd\\|\\|@.cr].le[?@.sa].st[0:3].dt.vl | 6 | 17,147 |\n|  |  | UHD2 UHD \\$.mt.vi.co[?(@.id&&@.nm&&@.dtn)].cc.tp[1:120].it | 6 | 169 |",
+    "blockRange": [
+      227,
+      227
+    ],
+    "page": 10,
+    "table": {
+      "rows": 11,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0066",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "**Table 5. Dataset Statistics.**\n\n| Data | #objects | #arrays | #key-value | #primitive | depth |\n| --- | --- | --- | --- | --- | --- |\n| BB | 1,916,574 | 4,882,921 | 40,763,630 | 35,880,709 | 4 |\n| TT | 2,898,910 | 4,197,990 | 31,472,660 | 30,910,730 | 7 |\n| NSPL | 613 | 3,509,815 | 1,669 | 84,235,938 | 7 |\n| AIL | 64,675 | 46,858,734 | 905,058 | 93,395,898 | 3 |\n| GMD | 10,357,445 | 43,943 | 29,034,886 | 21,051,619 | 9 |",
+    "blockRange": [
+      228,
+      228
+    ],
+    "page": 10,
+    "table": {
+      "rows": 6,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.2 Methodology"
+    ],
+    "text": "UHD 262 1,511,234 719 30,224,745 8\n\nFigure 10. Performance of Streaming-based Methods\\*.\n\nJPStreamR (T=16) JPStreamR (T=1) JsonSurfer XMLStream (T=16)\n\nOOM\n\n24\n\n(s) 21\t13.7\n\n18\n\n1215\t9.2\n\n9\n\n6\n\n3\t0.8\n\nExecution Time\n\n0\n\nBB1 TT1 NSPL1 AIL1 GMD1 UHD1 Geo\n\n\\*The original JsonSurfer only supports a subset of queries. For the supported ones, its performance is 1-1.45X faster than JPStreamR (T=1), after the JVM warmup.\n\n40\n\nQuerying\n\n30\n\n20\n\n10\n\nExecution Time(s) 0\n\nTT BB TT BB TT BB\n\nRapidJN Jackson JSON-C\n\nFigure 11. Comparison with Parsing-based Methods (Time).\n\nDatasets. Table 5 summarizes the statistics of JSON datasets used in our evaluation, including Best Buy product dataset [2], Twitter global tweet stream [16], National Statistics Post Code Lookup (NSPL) dataset for the United Kingdom [13], Indigenous Land Use Agreements dataset [9], Google Maps Directions dataset [6], and Washington State Department of Health dataset [7]. The training datasets for JPStreamR+ are extracted from the first 1% of the testing inputs.\n\nQuery Sets. Table 4 shows our evaluated queries. It covers all the basic types of JSONPath queries that are commonly used [37]. The rightmost two columns record the numbers of subqueries and matches in each query, respectively.",
+    "blockRange": [
+      229,
+      254
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 6.3 Comparison with Existing Methods",
+    "blockRange": [
+      255,
+      255
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.3 Comparison with Existing Methods"
+    ],
+    "text": "Note that, due to the inherent dependences, all the existing methods only execute sequentially, except for XMLStream. This set of experiments were executed on Xeon. Comparison with Streaming Methods. Figure 10 reports the execution time of stream processing methods. First, we notice XMLStream runs out of memory for all the queries. Because it does not address the syntactical complexity (see Section 4.2), leading to exponential path growth that quickly consumes all the machine memory (64GB).\n\nJsonSurfer successfully processed all the queries, but its performance is limited by the serial execution. Single-thread JPStreamR outperforms JsonSurfer, thanks to its use of a query automaton. By contrast, JsonSurfer uses the parsing stack to match queries, which may examine deeper in the stack for a complete comparison. This is especially inefficient for queries with .. wildcard, such as TT1 and NSPL1. As indicated by Figure 10, the gaps in these two cases are even larger. On top of that, when using all the 16 cores, JPStreamR outperforms JsonSurfer by an order of magnitude.",
+    "blockRange": [
+      256,
+      257
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0070",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.3 Comparison with Existing Methods"
+    ],
+    "text": "<table>\n<tr><th></th><th rowspan=\"3\">BB(20) JPStrmR (1)</th><th></th><th></th><th rowspan=\"3\">BB(20) JPStrmR(16)</th><th></th><th>Parsing</th><th rowspan=\"3\">BB(20) FastJSON</th><th></th></tr>\n<tr><td rowspan=\"2\">TT(20)</td><td></td><td rowspan=\"2\">TT(20)</td><td></td><td rowspan=\"2\">TT(20)</td><td></td></tr>\n<tr><td>BB3</td><td>BB3</td><td>BB3</td></tr>\n</table>",
+    "blockRange": [
+      258,
+      258
+    ],
+    "page": 10,
+    "table": {
+      "rows": 3,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.3 Comparison with Existing Methods"
+    ],
+    "text": "Comparison with Parsing-based Methods. In Figure 11, JPStreamR is compared against four parsing-based methods. TT(20) and BB(20) are two query sets, each with 20 queries. For JSON tools without querying supports, we simply report their parsing time. Most parsers finish the parsing of our datasets within 10 secs, except for JSON-C (took over 30 secs). In comparison, single-threaded JPStreamR spent a little more than 10 secs, comparable to other JSON tools. On top of that, JPStreamR also finishes the querying at the same time, while FastJSON needs two separate phases. The total processing time of FastJSON surpasses JPStreamR in our evaluated cases. When all the 16 threads are used, JPStreamR outperforms all the evaluated parsing-based methods significantly.\n\nBesides performance, JPStreamR also shows advantages in the memory footprint, as indicated in Figure 12. Thanks to its stream processing model, JPStreamR saves up to 95% of memory consumption. In fact, unlike the other JSON tools that consume more memory for larger inputs, the memory footprint of JPStreamR is bounded.\n\n\n![image](images/10.1145_3297858.3304008/image_003.png)\n\n\n![image](images/10.1145_3297858.3304008/image_004.png)\n\n\n![image](images/10.1145_3297858.3304008/image_005.png)\n\n\n![image](images/10.1145_3297858.3304008/image_006.png)\n\nFigure 12. Comparison with Parsing-based (Memory).\n\n10K\n\n4K\n\n2K\n\nMemory (MB) 0\n\nTT BB TT BB TT BB\n\nRapidJN Jackson JSON-C",
+    "blockRange": [
+      259,
+      271
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.3 Comparison with Existing Methods"
+    ],
+    "text": "<table>\n<tr><th></th><th rowspan=\"3\">BB(20) JPStrmR (1)</th><th></th><th></th><th rowspan=\"3\">BB(20) JPStrmR(16)</th><th></th><th></th><th rowspan=\"3\">BB(20) FastJSON</th><th></th></tr>\n<tr><td rowspan=\"2\">TT(20)</td><td></td><td rowspan=\"2\">TT(20)</td><td></td><td rowspan=\"2\">TT(20)</td><td></td></tr>\n<tr><td>BB3</td><td>BB3</td><td>BB3</td></tr>\n</table>",
+    "blockRange": [
+      272,
+      272
+    ],
+    "page": 11,
+    "table": {
+      "rows": 3,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.3 Comparison with Existing Methods"
+    ],
+    "text": "8K\n\nMemory Footprint\n\n6K",
+    "blockRange": [
+      273,
+      275
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 6.4 Performance of Parallel Execution",
+    "blockRange": [
+      276,
+      276
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "Since the only other parallel method, XMLStream, runs out of memory in all the tested cases, we mainly focus on the three versions of JPStream-generated automata in this section.\n\nSpeedup. Figure 13 reports the speedups of parallel automata executions over the serial one. Among the three versions, JPStreamR+ yields the best speedup for all evaluated queries, thanks to its data constraint learning. On average, it achieves 12.1X on 16-core Xeon and 53.1X on 64-core Xeon Phi. For the other two versions, JPStreamR performs better in general, for its on-demand automata resetting scheme.\n\nTo get deeper insights, we also examined the number of execution paths, the costs of results merging, and the costs of using the data constraint integration.\n\nNumber of Execution Paths. The more paths a parallel streaming automaton needs to maintain, the less benefits it brings. Table 6 reports the statistics about the number of execution paths. The “avg.” columns show the average number of paths to maintain by a streaming automaton. As the last row (i.e., “Geo”) shows, JPStreamNR maintains 2.29 paths on average across all the tested cases. In comparison, JPStreamR maintains 1.88 paths and JPStreamR+ maintains only 1.15 paths. These statistics largely echo the performance differences among the three versions of JPStream. The “max” columns show the maximum number of paths to maintain. We can see JPStreamNR maintains up to 119 paths. For the same case, JPStreamR+ only maintain 3 paths, due to the path pruning enabled by data constraint integration.\n\nTable 6. Number of Execution Paths (Xeon Phi)\n\nQuery $\\frac{JPStreamNR JPStreamR JPStreamR+}{avg. max avg. max avg. max}$",
+    "blockRange": [
+      277,
+      282
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0076",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "| BB1 | 6.02 | 16.0 | 3.70 | 8.0 | 1.01 | 2.0 |\n| --- | --- | --- | --- | --- | --- | --- |\n| BB2 | 11.46 | 37.0 | 6.45 | 15.0 | 1.01 | 3.0 |\n| TT1 | 4.45 | 119.0 | 2.53 | 7.0 | 1.41 | 3.0 |\n| TT2 | 3.76 | 42.0 | 1.89 | 7.0 | 1.16 | 4.0 |\n| NSPL1 | 1.15 | 6.0 | 1.15 | 6.0 | 1.11 | 4.0 |\n| NSPL2 | 1.35 | 15.0 | 1.35 | 15.0 | 1.07 | 3.0 |\n| AIL1 | 1.75 | 25.0 | 1.74 | 10.0 | 1.19 | 3.0 |\n| AIL2 | 2.26 | 28.0 | 2.25 | 11.0 | 1.65 | 5.0 |\n| GMD1 | 1.07 | 23.0 | 1.06 | 10.0 | 1.01 | 2.0 |\n| GMD2 | 1.27 | 44.0 | 1.24 | 15.0 | 1.01 | 2.0 |\n| UHD1 | 1.26 | 6.0 | 1.26 | 6.0 | 1.13 | 3.0 |\n| UHD2 | 1.70 | 15.0 | 1.70 | 15.0 | 1.17 | 3.0 |",
+    "blockRange": [
+      283,
+      283
+    ],
+    "page": 11,
+    "table": {
+      "rows": 12,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "Geo 2.29 22.5 1.88 9.8 1.15 3.0",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0078",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "|  |  | Table 7. Costs of Results Merging |  |  |\n| --- | --- | --- | --- | --- |\n| Dataset |  |  | #Chunks #Units Chunk Chunk+Unit |  |\n| BB | 64 | 146 | 0.004% | 0.004% |\n| TT | 64 | 176 | 0.005% | 0.006% |\n| NSPL | 64 | 116 | 0.001% | 0.001% |\n| AIL | 64 | 292 | 0.003% | 0.004% |\n| Xeon-Phi GMD | 64 | 317 | 0.001% | 0.002% |\n| UHD | 64 | 64 | 0.002% | 0.002% |\n| Geo | 64 | 185 | 0.002% | 0.003% |",
+    "blockRange": [
+      285,
+      285
+    ],
+    "page": 11,
+    "table": {
+      "rows": 9,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0079",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "**Table 8. Path Coverage Accuracy and Reprocessing Cost**\n\n| Query | Acc. | Cost | Query | Acc. Cost |\n| --- | --- | --- | --- | --- |\n|  | BB1 97.62% 0.13% |  |  | BB1 95.21% 0.52% |\n|  | BB2 97.62% 0.08% |  |  | BB2 97.26% 0.26% |\n|  | TT1 92.86% 0.14% | Xeon TT2 95.24% 0.13% TT2 97.73% 0.56% Xeon-Phi |  | TT1 96.59% 0.55% |\n|  | TT3 92.86% 0.13% |  |  | TT3 95.45% 0.79% |",
+    "blockRange": [
+      286,
+      286
+    ],
+    "page": 11,
+    "table": {
+      "rows": 5,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "Results Merging Costs. Table 7 reports the merging costs. First, the costs are consistently less than 0.001% in all the tested cases. Second, units merging does not add extra costs significantly comparing to the chunk merging, thanks to the relatively small number of units (3rd column).\n\nCosts of Online Constraints Integration. In principle, the online data constraints integration is a double-edged sword, as it may eliminate a correct path due to the discrepancy between the training and testing inputs. For this reason, we examine the accuracy of covering the correct execution path and the cost of reprocessing if the correct one is missed. The results are reported in Table 8. The queries that are not shown have 100% accuracies. The results indicate, by using the first 1% of the testing inputs as the training ones, for most test cases, JPStreamR+ successfully covered the correct paths. For the ones that it misses, the accuracy is beyond 90%, with reprocessing costs consistently less than 1%.",
+    "blockRange": [
+      287,
+      288
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0081",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.4 Performance of Parallel Execution"
+    ],
+    "text": "|  |  | Table 9. Scalability over Data Size on Xeon Data Size Exe. Time (1 core) Exe. Time (16 cores) Speedup |  |\n| --- | --- | --- | --- |\n| 250 MB | 3.022 s | 0.245 s | 12.335 |\n| 1 GB | 11.371 s | 0.900 s | 12.636 |\n| 4 GB | 46.573 s | 3.619 s | 12.868 |\n| 16 GB | 192.829 s | 14.829 s | 13.003 |",
+    "blockRange": [
+      289,
+      289
+    ],
+    "page": 11,
+    "table": {
+      "rows": 5,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0082",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach"
+    ],
+    "text": "## 6.5 Scalability",
+    "blockRange": [
+      290,
+      290
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "Scalability over Number of Cores. Figure 14 presents the speedup curves of JPStream on Xeon-Phi. In general, all three versions exhibit linear speedup increase up to 64 cores, with different increasing rates. For JPStreamNR, the curve is less smooth, because the number of execution paths could vary significantly under different partitions. For the other two, the automaton resetting largely limits the maximal number of execution paths, yielding smoother curves.\n\nScalability over Input Sizes. Table 9 reports the speedup of JPStreamR+ with different data-size thresholds on Xeon. The results indicate that, in general, there is a tradeoff between the memory footprint and the performance gain.\n\nJPStreamNR JPStreamR JPStreamR+\t12.1\tJPStreamNR JPStreamR JPStreamR+ 16\t43.2 53.1\n\n10.4\t60\n\n1214\t9.7\t50\t35.1",
+    "blockRange": [
+      291,
+      295
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0084",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "| cores) | 10 | cores) | 40 |\n| --- | --- | --- | --- |\n| (20 | 8 | (64 | 30 |",
+    "blockRange": [
+      296,
+      296
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "46\t20\n\n2\t10\n\nSpeedup 0\tSpeedup 0\n\n1 2 1 2 1 2 1 2 1 2 1 2\t1 2 1 2 1 2 1 2 1 2 1 2\n\nBB TT NSPL AIL GMD UHD Geo\tBB TT NSPL AIL GMD UHD Geo\n\nXeon (16 cores)\tXeon Phi (64 cores)\n\nFigure 13. Speedups of JPStream-generated Automata on Xeon and Xeon Phi Servers.\n\nParallel Finite Automata. Finite automata (a.k.a. FSMs) are difficult to parallelize. A traditional parallelization is to use prefix-sum [41], which is also based state enumeration. An implementation of this method [50] has been optimized for SIMD instructions. Speculative parallelization of FSMs has also been exploited [56, 57, 64, 65] by breaking the transition dependences with state predictions. Though providing useful insights, the above work cannot be directly applied to the parallelization of semi-structured data processing, which essentially requires the use of stack-based automata.\n\nFigure 14. Scalability over Number of Cores on Xeon-Phi\n\nSome recent work introduces parallel pushdown automata for processing XML data, such as PP-Transducer [51] and",
+    "blockRange": [
+      297,
+      306
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0086",
+    "type": "table",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "| 7 | Related Work | GAP [39]. They share some high-level ideas with JPStream. |\n| --- | --- | --- |\n|  | Semi-structured Data Processing. A large body of prior | However, they suffer from the path explosion problem when |\n|  | work focuses on the expressiveness of semi-structured data | ported to JSON. AT-GIS [52] is a recent work for parallel |\n|  | querying and the efficiency of executing concurrent queries, | processing GeoJSON, a derivative of JSON. However, its |\n|  | especially for XML data. For evaluating XML path queries, | applicability to the generic JSON remains unclear. |",
+    "blockRange": [
+      307,
+      307
+    ],
+    "page": 12,
+    "table": {
+      "rows": 5,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "representative methods include automata-based [32, 63],\n\narray-based [40], and stack-based algorithms [26]. Among\n\nthem, a seminal idea by Green and others is to combine a set 8 Conclusion\n\nof XPath expressions into a DFA to improve the evaluation This work addresses the challenges in scalable JSON-family efficiency [32], which influences many others, including two data processing with a compilation system, called JPStream. widely used XML tools, Y-filter [27], XMLTK [22], as well as JPStream automatically generates parallel executables with JPStream, though ours is for JSON data processing.\tlow-memory footprints for JSON data processing. At its core Unlike XML with well-developed streaming computation is the design of a streaming computation model and a set of models, most JSON tools [4, 10, 12, 14] rely on parsing the customized parallelization techniques. The model is enabled whole data stream to extract information. JsonSurfer [15] by a joint compilation idea that combines the queries and is the only stream processing tool for JSON that we are JSON syntax into a unified automaton. The parallelization aware of, but it runs less efficiently for the lack of automata. leverages a syntactical feasibility inference, an on-demand Barenghi and others [23] use operator precedence grammars automaton resetting scheme, and a data constraint learner (OPG) for parallel JSON parsing, without querying support. to address the path explosion raised by the unique features Unlike others, MISON [42] exploits bitwise parallelism with of JSON. Finally, evaluation confirms the effectiveness of SIMD supports. It pre-constructs structural indexes for JSON JPStream in generating highly scalable automata executables data to speed up the querying. But the index construction can with bounded memory footprints, showing superiority over only execute sequentially due to dependences, thus cannot the state-of-the-art methods and existing JSON solutions in scale on multicore machines. Parabix [44] also uses bitwise terms of performance and memory consumption. parallelism to accelerate XML parsing, but not querying.\n\nPalkar and others apply filters [54] on the raw JSON byte\n\nstream before querying the data to accelerate the processing. Acknowledgments\n\nPavlopoulou and others [55] rewrite JSONiq queries into The authors would like to thank the anonymous reviewers XQuery to leverage an existing XML framework (Apache for their time and comments. This material is based upon the VXQuery [1]) to support parallel processing of multiple JSON work supported in part by National Science Foundation (NSF) data streams, rather than a single stream.\tGrants No. 1565928 and 1751392, and Hellman Foundation.\n\nJPStreamNR JPStreamR JPStreamR+\n\n60\n\n50\n\n40\n\n30\n\n20\n\nSpeedup(64 cores) 10\n\n0\n\n0 10 20 30 40 50 60 Number of Cores\n\n\n![image](images/10.1145_3297858.3304008/image_007.png)\n\n\n![image](images/10.1145_3297858.3304008/image_008.png)\n\n\n![image](images/10.1145_3297858.3304008/image_009.png)\n\n\n![image](images/10.1145_3297858.3304008/image_010.png)\n\n\n![image](images/10.1145_3297858.3304008/image_011.png)\n\n\n![image](images/10.1145_3297858.3304008/image_012.png)",
+    "blockRange": [
+      308,
+      329
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0088",
+    "type": "heading",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability"
+    ],
+    "text": "### References",
+    "blockRange": [
+      330,
+      330
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0089",
+    "type": "text",
+    "breadcrumb": [
+      "Scalable Processing of Contemporary Semi-Structured Data on Commodity Parallel Processors – A Compilation-based Approach",
+      "6.5 Scalability",
+      "References"
+    ],
+    "text": "[1] Apache VXQuery. [https://vxquery.apache.org/.](https://vxquery.apache.org/)\n\n[2] Best Buy developer API. [https://bestbuyapis.github.io/api-](https://bestbuyapis.github.io/api-documentation/) [documentation/](https://bestbuyapis.github.io/api-documentation/). Retrieved: 2018-07-01.\n\n[3] Best practices for reading JSON data. [https://docs.aws.amazon.com/](https://docs.aws.amazon.com/athena/latest/ug/)\n\n[athena/latest/ug/](https://docs.aws.amazon.com/athena/latest/ug/). Retrieved: 2018-07-01.\n\n[4] A fast JSON parser/generator for Java. [https://github.com/alibaba/](https://github.com/alibaba/fastjson/) [fastjson/](https://github.com/alibaba/fastjson/). Retrieved: 2018-07-01.\n\n[5] Getting started with JSON features in Azure SQL database. [https://docs.microsoft.com/en-us/azure/sql-database/sql-database-](https://docs.microsoft.com/en-us/azure/sql-database/sql-database-json-features)\n\n[json-features](https://docs.microsoft.com/en-us/azure/sql-database/sql-database-json-features). Retrieved: 2018-07-01.\n\n[6] Google Map directions API. [https://developers.google.com/maps/](https://developers.google.com/maps/documentation/directions/start/)\n\n[documentation/directions/start/](https://developers.google.com/maps/documentation/directions/start/). Retrieved: 2018-07-01.\n\n[7] Health care provider credential data. [https://data.wa.gov/api/views/](https://data.wa.gov/api/views/qxh8-f4bd/)\n\n[qxh8-f4bd/](https://data.wa.gov/api/views/qxh8-f4bd/). Retrieved: 2018-07-01.\n\n[8] The home of the U.S. government’s open data. [https://www.data.gov/](https://www.data.gov/). Retrieved: 2018-07-01.\n\n[9] Indigenous land use agreements. [https://data.gov.au/dataset/](https://data.gov.au/dataset/indigenous-land-use-agreements-registered-or-in-notification/) [indigenous-land-use-agreements-registered-or-in-notification/](https://data.gov.au/dataset/indigenous-land-use-agreements-registered-or-in-notification/). Re- trieved: 2018-07-01.\n\n[10] JSON-C - a JSON implementation in C. [https://github.com/json-c/](https://github.com/json-c/json-c)\n\n[json-c](https://github.com/json-c/json-c). Retrieved: 2018-07-01.\n\n[11] JSONiq: The JSON query language. [http://jsoniq.org/](http://jsoniq.org/). Retrieved: 2018-07-01.\n\n[12] Main portal page for the Jackson project. [https://github.com/](https://github.com/FasterXML/jackson/)\n\n[FasterXML/jackson/](https://github.com/FasterXML/jackson/). Retrieved: 2018-07-01.\n\n[13] National statistics postcode lookup UK. [https://data.gov.uk/dataset/](https://data.gov.uk/dataset/national-statistics-postcode-lookup-uk/)\n\n[national-statistics-postcode-lookup-uk/](https://data.gov.uk/dataset/national-statistics-postcode-lookup-uk/). Retrieved: 2018-07-01.\n\n[14] RapidJSON. [http://rapidjson.org/](http://rapidjson.org/). Retrieved: 2018-07-01.\n\n[15] A streaming JsonPath processor in Java. [https://github.com/jsurfer/](https://github.com/jsurfer/JsonSurfer/)\n\n[JsonSurfer/](https://github.com/jsurfer/JsonSurfer/). Retrieved: 2018-07-01.\n\n[16] Twitter developer API. [https://developer.twitter.com/en/docs/](https://developer.twitter.com/en/docs/). Re- trieved: 2018-07-01.\n\n[17] Twitter usage statistics. [http://www.internetlivestats.com/twitter-](http://www.internetlivestats.com/twitter-statistics/) [statistics/](http://www.internetlivestats.com/twitter-statistics/). Retrieved: 2018-07-01.\n\n[18] Why JSON will continue to push XML out of the picture. [https://www.ctl.io/developers/blog/post/why-json-will-continue-to-](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture) [push-xml-out-of-the-picture](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture). Retrieved: 2018-07-01.\n\n[19] Alfred V Aho. Compilers: principles, techniques and tools (for Anna\n\nUniversity), 2/e. Pearson Education India, 2003.\n\n[20] Kevin Angstadt, Arun Subramaniyan, Elaheh Sadredini, Reza Rahimi, Kevin Skadron, Westley Weimer, and Reetuparna Das. ASPEN: A scal- able In-SRAM architecture for pushdown automata. In Proceedings of the 51th Annual IEEE/ACM International Symposium on Microarchitec- ture. ACM, 2018.\n\n[21] Apache Fundation. Apache CouchDB. [http://couchdb.apache.org/.](http://couchdb.apache.org/) Retrieved: 2018-07-01.\n\n[22] Iliana Avila-Campillo, Todd J Green, Ashish Gupta, Makoto Onizuka, Demian Raven, and Dan Suciu. Xmltk: An xml toolkit for scalable xml\n\nstream processing. 2002.\n\n[23] Alessandro Barenghi, Stefano Crespi-Reghizzi, Dino Mandrioli, Feder- ica Panella, and Matteo Pradella. Parallel parsing made practical. Sci. Comput. Program., 112:195–226, 2015.\n\n[24] Roy H. Campbell and Reza Farivar. Cloud computing applications, part 1: Cloud systems and infrastructure. [https://www.coursera.org/](https://www.coursera.org/learn/cloud-applications-part1)\n\n[learn/cloud-applications-part1](https://www.coursera.org/learn/cloud-applications-part1). Retrieved: 2018-07-01.\n\n[25] Arijit Chakraborty. An introduction to REST and JSON. [https://blogs.](https://blogs.oracle.com/cloud-platform/an-introduction-to-rest-and-json)[oracle.com/cloud-platform/an-introduction-to-rest-and-json](https://blogs.oracle.com/cloud-platform/an-introduction-to-rest-and-json) . Re- trieved: 2018-07-01.\n\n[26] Songting Chen, Hua-Gang Li, Jun’ichi Tatemura, Wang-Pin Hsiung, Divyakant Agrawal, and K. Selçuk Candan. Twig2stack: Bottom-up\n\nprocessing of generalized-tree-pattern queries over XML documents. In Proceedings of the 32nd International Conference on Very Large Data\n\nBases, Seoul, Korea, September 12-15, 2006, pages 283–294, 2006.\n\n[27] Yanlei Diao, Peter M. Fischer, Michael J. Franklin, and Raymond To. Yfilter: Efficient and scalable filtering of XML documents. In Proceed- ings of the 18th International Conference on Data Engineering, San Jose, CA, USA, February 26 - March 1, 2002, pages 341–342, 2002.\n\n[28] Paul Dlugosch, Dave Brown, Paul Glendenning, Michael Leventhal, and Harold Noyes. An efficient and scalable semiconductor architec- ture for parallel automata processing. IEEE Transactions on Parallel and Distributed Systems, 25(12):3088–3098, 2014.\n\n[29] Nicola Dragoni, Saverio Giallorenzo, Alberto Lluch Lafuente, Manuel Mazzara, Fabrizio Montesi, Ruslan Mustafin, and Larisa Safina. Mi- croservices: yesterday, today, and tomorrow. In Present and Ulterior Software Engineering, pages 195–216. Springer, 2017.\n\n[30] W3C Editor. Overview of the CoverageJSON format. [https://w3c.](https://w3c.github.io/sdw/coverage-json/) [github.io/sdw/coverage-json/](https://w3c.github.io/sdw/coverage-json/). Retrieved: 2018-07-01.\n\n[31] Chris Esplin. Firebase data modeling. [https://howtofirebase.com/](https://howtofirebase.com/firebase-data-modeling-939585ade7f4) [firebase-data-modeling-939585ade7f4](https://howtofirebase.com/firebase-data-modeling-939585ade7f4). Retrieved: 2018-07-01.\n\n[32] Todd J Green, Gerome Miklau, Makoto Onizuka, and Dan Suciu. Pro- cessing xml streams with deterministic automata. In International Conference on Database Theory, pages 173–189. Springer, 2003.\n\n[33] GeoJSON Working Group. The GeoJSON specification (RFC 7946). [http://geojson.org/](http://geojson.org/). Retrieved: 2018-07-01.\n\n[34] Netork Working Group. NetJSON: data interchange format for net- works. [http://netjson.org/rfc.html](http://netjson.org/rfc.html). Retrieved: 2018-07-01.\n\n[35] W3C JSON-LD Community Group. JSON for linking data. [https:](https://json-ld.org/) [//json-ld.org/](https://json-ld.org/). Retrieved: 2018-07-01.\n\n[36] Venkat N Gudivada, Dhana Rao, and Vijay V Raghavan. NoSQL sys- tems for big data management. In Services (SERVICES), 2014 IEEE World Congress on, pages 190–197. IEEE, 2014.\n\n[37] Stefan Gössner. JSONPath - XPath for JSON. [http://goessner.net/](http://goessner.net/articles/JsonPath/) [articles/JsonPath/](http://goessner.net/articles/JsonPath/). Retrieved: 2018-07-01.\n\n[38] IBM. XML-SAX (parse an XML document). [https://www.ibm.com/](https://www.ibm.com/support/knowledgecenter/en/ssw_ibm_i_73/rzasd/zzxmlsa.htm) [support/knowledgecenter/en/ssw_ibm_i_73/rzasd/zzxmlsa.htm](https://www.ibm.com/support/knowledgecenter/en/ssw_ibm_i_73/rzasd/zzxmlsa.htm). Re- trieved: 2018-07-01.\n\n[39] Lin Jiang and Zhijia Zhao. Grammar-aware parallelization for scalable XPath querying. In Proceedings of the 22Nd ACM SIGPLAN Symposium on Principles and Practice of Parallel Programming, PPoPP ’17, pages 371–383. ACM, 2017.\n\n[40] Vanja Josifovski, Marcus Fontoura, and Attila Barta. Querying XML streams. VLDB J., 14(2):197–210, 2005.\n\n[41] Richard E. Ladner and Michael J. Fischer. Parallel prefix computation. J. ACM, 27(4):831–838, 1980.\n\n[42] Yinan Li, Nikos R. Katsipoulakis, Badrish Chandramouli, Jonathan Goldstein, and Donald Kossmann. Mison: A fast JSON parser for data analytics. PVLDB, 10(10):1118–1129, 2017.\n\n[43] Yishan Li and Sathiamoorthy Manoharan. A performance comparison of SQL and NoSQL databases. In Communications, computers and signal processing (PACRIM), 2013 IEEE pacific rim conference on, pages 15–19. IEEE, 2013.\n\n[44] Dan Lin, Nigel Medforth, Kenneth S. Herdy, Arrvindh Shriraman, and Robert D. Cameron. Parabix: Boosting the efficiency of text processing on commodity processors. In 18th IEEE International Symposium on High Performance Computer Architecture, HPCA 2012, New Orleans, LA, USA, 25-29 February, 2012, pages 373–384, 2012.\n\n[45] Logicworks. The future of AWS’ cloud: Infrastructure as an applica- tion. [https://www.cloudcomputing-news.net/news/2016/jun/02/the-](https://www.cloudcomputing-news.net/news/2016/jun/02/the-future-of-aws-cloud-infrastructure-as-an-application/) [future-of-aws-cloud-infrastructure-as-an-application/.](https://www.cloudcomputing-news.net/news/2016/jun/02/the-future-of-aws-cloud-infrastructure-as-an-application/) Retrieved: 2018-07-01.\n\n[46] Isaac Lopez. Amazon hosting 20 TB of climate data. [https://www.datanami.com/2013/11/12/amazon_hosting_20\\_](https://www.datanami.com/2013/11/12/amazon_hosting_20_tb_of_open_climate_data/) [tb_of_open_climate_data/](https://www.datanami.com/2013/11/12/amazon_hosting_20_tb_of_open_climate_data/). Retrieved: 2018-07-01.\n\n[47] Wei Lu, Kenneth Chiu, and Yinfei Pan. A parallel approach to XML parsing. In 7th IEEE/ACM International Conference on Grid Computing (GRID 2006), September 28-29, 2006, Barcelona, Spain, Proceedings, pages 223–230, 2006.\n\n[48] Wei Lu and Dennis Gannon. Parallel XML processing by work steal- ing. In Proceedings of the 2007 workshop on Service-oriented computing performance: aspects, issues, and approaches, pages 31–38. ACM, 2007.[49] MongoDB. MongoDB extended JSON. [https://docs.mongodb.com/](https://docs.mongodb.com/manual/reference/mongodb-extended-json/) [manual/reference/mongodb-extended-json/](https://docs.mongodb.com/manual/reference/mongodb-extended-json/). Retrieved: 2018-07-01.\n\n[50] Todd Mytkowicz, Madanlal Musuvathi, and Wolfram Schulte. Data- parallel finite-state machines. In Architectural Support for Programming Languages and Operating Systems, ASPLOS ’14, Salt Lake City, UT, USA, March 1-5, 2014, pages 529–542, 2014.\n\n[51] Peter Ogden, David Thomas, and Peter Pietzuch. Scalable XML query processing using parallel pushdown transducers. Proceedings of the VLDB Endowment, 6(14):1738–1749, 2013.\n\n[52] Peter Ogden, David B. Thomas, and Peter R. Pietzuch. AT-GIS: highly parallel spatial query processing with associative transducers. In Proceedings of the 2016 International Conference on Management of Data, SIGMOD Conference 2016, San Francisco, CA, USA, June 26 - July 01,2016, pages 1041–1054, 2016.\n\n[53] Oracle. Parsing an XML file using SAX. [https://docs.oracle.com/javase/](https://docs.oracle.com/javase/tutorial/jaxp/sax/parsing.html) [tutorial/jaxp/sax/parsing.html](https://docs.oracle.com/javase/tutorial/jaxp/sax/parsing.html). Retrieved: 2018-07-01.\n\n[54] Shoumik Palkar, Firas Abuzaid, Peter Bailis, and Matei Zaharia. Filter before you parse: Faster analytics on raw data with sparser. Proceedings of the VLDB Endowment, 11(11):1576–1589, 2018.\n\n[55] Christina Pavlopoulou, E. Preston Carman Jr., Till Westmann, Michael J. Carey, and Vassilis J. Tsotras. A parallel and scalable processor for JSON data. In Proceedings of the 21th International Conference on Extending Database Technology, EDBT 2018, Vienna, Austria, March 26-29,2018., pages 576–587, 2018.\n\n[56] Junqiao Qiu, Zhijia Zhao, and Bin Ren. Microspec: Speculation-centric fine-grained parallelization for fsm computations. In Parallel Architec- ture and Compilation Techniques (PACT), 2016 International Conference on, pages 221–233. IEEE, 2016.\n\n[57] Junqiao Qiu, Zhijia Zhao, Bo Wu, Abhinav Vishnu, and Shuaiwen Leon Song. Enabling scalability-sensitive speculative parallelization for\n\nfsm computations. In Proceedings of the International Conference on Supercomputing, page 2. ACM, 2017.\n\n[58] Sqlizer. A brief history of JSON. [https://blog.sqlizer.io/posts/json-](https://blog.sqlizer.io/posts/json-history/) [history/](https://blog.sqlizer.io/posts/json-history/). Retrieved: 2018-07-01.\n\n[59] Arun Subramaniyan, Jingcheng Wang, Ezhil RM Balasubramanian, David Blaauw, Dennis Sylvester, and Reetuparna Das. Cache automa- ton. In Proceedings of the 50th Annual IEEE/ACM International Sympo- sium on Microarchitecture, pages 259–272. ACM, 2017.\n\n[60] TwoBitHistory. The rise and rise of JSON. [https://twobithistory.org/](https://twobithistory.org/2017/09/21/the-rise-and-rise-of-json.html) [2017/09/21/the-rise-and-rise-of-json.html](https://twobithistory.org/2017/09/21/the-rise-and-rise-of-json.html). Retrieved: 2018-07-01.\n\n[61] Mario Villamizar, Oscar Garcés, Harold Castro, Mauricio Verano, Lorena Salamanca, Rubby Casallas, and Santiago Gil. Evaluating the monolithic and the microservice architecture pattern to deploy web applications in the cloud. In Computing Colombian Conference (10CCC), 2015 10th, pages 583–590. IEEE, 2015.\n\n[62] Philipp Wehner, Christina Piberger, and Diana Gohringer. Using JSON to manage communication between services in the internet of things. In Reconfigurable and Communication-Centric Systems-on- Chip (ReCoSoC), 2014 9th International Symposium on, pages 1–4. IEEE, 2014.\n\n[63] Ying Zhang, Yinfei Pan, and Kenneth Chiu. A parallel xpath engine based on concurrent NFA execution. In 16th IEEE International Con- ference on Parallel and Distributed Systems, ICPADS 2010, Shanghai, China, December 8-10, 2010, pages 314–321, 2010.\n\n[64] Zhijia Zhao and Xipeng Shen. On-the-fly principled speculation for FSM parallelization. In Proceedings of the Twentieth International Con- ference on Architectural Support for Programming Languages and Oper- ating Systems, ASPLOS ’15, Istanbul, Turkey, March 14-18, 2015, pages 619–630, 2015.\n\n[65] Zhijia Zhao, Bo Wu, and Xipeng Shen. Challenging the embarrass- ingly sequential: parallelizing finite state machine-based computations through principled speculation. In ACM SIGARCH Computer Architec- ture News, volume 42, pages 543–558. ACM, 2014.",
+    "blockRange": [
+      331,
+      408
+    ],
+    "page": 13
+  }
+]

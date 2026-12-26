@@ -1,0 +1,1454 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "16",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## CORES: Towards Scan-Optimized Columnar Storage for Nested Records",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## WEIDONG WEN, YANG LI, WENHAI LI, LINGFENG DENG, and YANXIANG HE,",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "WEIDONG WEN, YANG LI, WENHAI LI, LINGFENG DENG, and YANXIANG HE,"
+    ],
+    "text": "School of Computer, Wuhan University, PR China\n\nThe relatively high cost of record deserialization is increasingly becoming the bottleneck of column-based storage systems in tree-structured applications [58]. Due to record transformation in the storage layer, un- necessary processing costs derived from fields and rows irrelevant to queries may be very heavy in nested schemas, significantly wasting the computational resources in large-scale analytical workloads. This leads to the question of how to reduce both the deserialization and IO costs of queries with highly selective filters following arbitrary paths in a nested schema.\n\nWe present CORES (Column-Oriented Regeneration Embedding Scheme) to push highly selective filters down into column-based storage engines, where each filter consists of several filtering conditions on a field. By applying highly selective filters in the storage layer, we demonstrate that both the deserialization and IO costs could be significantly reduced. We show how to introduce fine-grained composition on filtering results. We generalize this technique by two pair-wise operations, rollup and drilldown, such that a series of conjunc- tive filters can effectively deliver their payloads in nested schema. The proposed methods are implemented on an open-source platform. For practical purposes, we highlight how to build a column storage engine and how to drive a query efficiently based on a cost model. We apply this design to the nested relational model especially when hierarchical entities are frequently required by ad hoc queries. The experiments, including a real workload and the modified TPCH benchmark, demonstrate that CORES improves the performance by 0.7×–26.9× compared to state-of-the-art platforms in scan-intensive workloads.\n\nCCS Concepts: • Information systems → Information storage systems; Record storage systems; Column based storage; Storage management; Hierarchical storage management;\n\nAdditional Key Words and Phrases: Columnar storage, nested schema, filtering-pushdown, sequential scan, skipping scheme, bitset composition",
+    "blockRange": [
+      3,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference format:",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference format:"
+    ],
+    "text": "Weidong Wen, Yang Li, Wenhai Li, Lingfeng Deng, and Yanxiang He. 2019. CORES: Towards Scan-Optimized Columnar Storage for Nested Records. ACM Trans. Storage 15, 3, Article 16 (June 2019), 46 pages. [https://doi.org/10.1145/3321704](https://doi.org/10.1145/3321704)\n\nThis submission is a revision of a FAST 2018 submission.\n\nThis research was sponsored by the National High Technology Research and Development Program of China, grant 2017YFC08038 and 2013AA12A301, and the National Science Foundation of China, grant 61572373, 61472290, and 60903035. Authors’ addresses: W. Wen, Y. Li, W. Li (corresponding author), L. Deng, and Y. He, School of Computer, Wuhan Uni- versity, 229 Bayi Rd, Wuhan, Hubei, 430072, PR China; emails: {wwd, liyang, lwh}@whu.edu.cn, lingfengdeng@163.com, yxhe@whu.edu.cn.\n\nPermission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee provided that copies are not made or distributed for profit or commercial advantage and that copies bear this notice and the full citation on the first page. Copyrights for components of this work owned by others than ACM must be honored. Abstracting with credit is permitted. To copy otherwise, or republish, to post on servers or to redistribute to lists, requires prior specific permission and/or a fee. Request permissions from permissions@acm.org.\n\n© 2019 Association for Computing Machinery.\n\n1553-3077/2019/06-ART16 \\$15.00\n\n[https://doi.org/10.1145/3321704](https://doi.org/10.1145/3321704)",
+    "blockRange": [
+      9,
+      15
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 INTRODUCTION",
+    "blockRange": [
+      16,
+      16
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "1 INTRODUCTION"
+    ],
+    "text": "Many applications need to extract records from storage systems. Depending on the application domains, a record can be a tuple in a relational database [46], a hierarchical entity of an XML document [19], or a message of a self-descriptive JSON object [22]. Given a collection of records, it is important to support analytical workloads efficiently on top of storage systems. To produce useful results in such workloads, we will remove some records in terms of filtering condition, and then extract part of the fields in each satisfiable record based on user interests. If we assemble the records followed by filtering and extraction, then it may produce unnecessary costs in the storage layer. Let us take some examples to demonstrate the problem.\n\nIn the application of publication retrieval [10], a schema with more than 100 fields is built to describe all the details of each publication, such as title, created time, authors, and so on. Gener- ally, people could be interested in an author with his/her publication titles including several user- defined keywords. Similarly, Twitter [31] has a schema consisting of a dozen fields, e.g., createtime, text, and geotag (a geometry tag denoting where a tweet was published), and so on. We can sum- marize a topic based on the tweets that were published by the users of a state in a certain period of time. A common pattern of both queries is to search a few of fields based on several filtering conditions, e.g., an author name and title words (in publications), or a state’s geotag, createtime, and topic word (in Twitter tweets). It should be mentioned that an author name or a topic word can prune the vast majority of the records, which would produce considerable overhead in the storage layer.\n\nThe method also fits well in the classical OLAP application, e.g., TPCH [6], where a fact table LineItem has all its commercial events following a collection of Orders. Based on this dependency, we can define a nested schema Orders→LineItem for both tables, where the foreign key of LineItem refers to the primary key of Orders. Therefore, the common queries on both tables can be equally translated to sequential scan based on the nested schema without costly joins between them. No- tice that the queries of TPCH generally carry some filtering conditions, which can be used to prune a certain percentage of records.\n\nDue to filtering aspects of these analytical workloads, the satisfiable records (the records satisfy- ing filtering conditions) will decrease with the filtering conditions progressively applied. It could be more efficient to evaluate filtering and extraction in the storage layer. For example, in the pub- lication applications, if we assemble the titles and created time fields based on the filtering results of a given author name, we can focus on only two fields of less than 1% of the records, which will significantly reduce the assembly overhead.\n\nThere are increasing efforts [2, 8, 11, 13, 19, 41, 48, 58] to express complex entities with tree-structured schemas built on row or column storage engines. Given a query, we match its paths against a tree-based schema [48, 58] to generate the related fields in the storage layer. Thus, we can remove irrelevant fields in advance. Moreover, if we evaluate filtering before record as- sembly, we can remarkably reduce assembly cost [58]. In a relational database, to accelerate the selection-projection-join (SPJ) paradigm [34], many data-intensive applications conduct pipelining relational operators (e.g., hybrid hash join [21] and aggregation [63]) based on efficient filtering techniques. Afrati et al. [11] address how to support these operators on top of tree-structured stor- age engines. To benefit from filtering [34] in the storage layer, Wang et al. [58] propose to execute a group of operations on a simple path consisting of at most one repeated field. It is of great interest to support general analytical workloads in which the filtering conditions are related to arbitrary nodes in a nested schema.\n\nIn collaborative retrieval [50], a lot of users cooperate with each other for extracting domain- specific information. The fine-grained analytical requirements of different users may result in costly filtering conditions. Besides primitive filtering conditions [34], we have witnessed prosper- ous information-retrieval applications that depend on costly computation, such as the set-based filtering in textual retrieval [57], the spatial relationship filtering in geo-information science [27], and context-based multimedia retrieval [62]. In these applications, a query might contain several costly filtering conditions that are related to arbitrary nodes in a nested schema. These special- purpose conditions make the filtering costs linear to the comparison complexity of the given predicates.\n\nFor example, a spatial filtering condition can be used to verify whether a two-dimensional object (e.g., point, line, polygon in a spatial field) satisfies a spatial predicate (e.g., contained by, overlap- ping, etc.) w.r.t. a user-defined region. In this case, a predicate might include a complex region (e.g., the polygon of a county), and some complex objects might be composed of a lot of points. Thus, the filtering cost could be significantly larger than the primitive filters. The costly predicates also widely exist in textual and multimedia retrieval, of which both the field lengths and the matching complexity are much larger than the traditional applications. If we are to evaluate a user-defined query based on these predicates, then we need to consider different filtering costs of the filtering conditions on different fields.\n\nIn the examples discussed above, it could be more efficient to evaluate the costly predicates based on the results that have been pruned by some primitive filtering conditions. To provide flex- ible support for multiple filtering conditions, we propose CORES (Column-Oriented Regeneration Embedding Scheme). The main contributions of this article are as follows:\n\n• A general model is presented to support multiple filtering in column-based storage (Sec- tion 3.1). Its main idea is to maintain global counters for field values, such that the values can be directly located across its sequential data blocks. We outline this model in a nested schema by effectively correlating cross-level nodes (Section 3.2) and show how to exploit the mapping structures to remove unnecessary values based on an efficient skipping scheme (Section 3.3).\n\n• A novel strategy can be used to accelerate multiple filters based on logical connective AND. We show how to support multiple filters efficiently based on a bitset (Section 4.1). By consec- utively delivering payloads with bit operations, we highlight how to generalize this strategy in the context of conjunctive filters (Section 4.2). To the best of our knowledge, this is the first study that addresses how to push filtering operations down into columnar storage, where the filters are related to arbitrary nodes in a nested schema.\n\n• The storage model has been implemented in an open-source platform especially for append- only databases. It makes use of batch-import (Section 5.1.2) to load large-scale datasets with limited memory. We show how to evaluate a query efficiently based on a cost model (Sec- tion 5.2) and how to drive the platform in case of nested relations (Section 5.3). We highlight how to support multiple frequent-join relations, of which the schemas do not have explicit referencing relationships.\n\n• The micro-benchmark of sequential scan (Section 6.4.1) demonstrates why the proposed skipping scheme is competitive in the cases of using external storage. A de facto database benchmark and a real publication retrieval workload are evaluated on different platforms. Based on the experiments, we compare the proposed methods with state-of-the-art systems with different configurations.",
+    "blockRange": [
+      17,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "1 INTRODUCTION",
+      "• The micro-benchmark of sequential scan (Section 6.4.1) demonstrates why the proposed skipping scheme is competitive in the cases of using external storage. A de facto database benchmark and a real publication retrieval workload are evaluated on different platforms. Based on the experiments, we compare the proposed methods with state-of-the-art systems with different configurations."
+    ],
+    "text": "The rest of this article is organized as follows: In Section 2, we introduce the background and our motivations. We outline the framework and mapping techniques of CORES in Section 3. Sec- tions 4 and 5 present the generalization details and the practical techniques, respectively. Extensive experiments on both synthetic and real workloads are conducted in Section 6. The last two sections are related works and conclusions of this article.",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 BACKGROUNDS AND MOTIVATIONS",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "2 BACKGROUNDS AND MOTIVATIONS"
+    ],
+    "text": "This section highlights the superiority and difficulties of columnar storage. Concentrating on an- alytical workloads, it decomposes the filter-and-fetch costs based on nested schema.",
+    "blockRange": [
+      31,
+      31
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0012",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 Preliminaries",
+    "blockRange": [
+      32,
+      32
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Preliminaries"
+    ],
+    "text": "To extract useful information based on storage systems, users generally build a logical model for an application domain. In the model, we define a schema with several fields to describe an entity set. Thus, a collection of records with the same structure can be efficiently maintained based on a file system. To provide transparent and efficient service for analytical applications, a software system called storage engines can be used to manage the schema information and all of the records. The sum total of the storage engine, the records of all the entities and the underlying storage devices, can be referred to as a storage system.\n\nGiven an entity set, the records can be abstracted by a pre-defined schema with several fields each including a name and a type. Depending on the application domains, a schema can be defined as a flat table, a graph, or a hierarchical structure [41]. In the latter case, a field of each record may have more than one child field, such that users can easily obtain the values of a parent field and its child fields along a path. We denote a nested schema by a collection of fields that is organized by a hierarchical structure (schema tree) to differentiate it from a flat schema. For example, given two records in Figure 1, an article may have more than one author each, including a first name, a last name, and a contact. Users generally want to obtain an article and its authors. If we separate the authors from each article, then we need to maintain their relationship, which will introduce correlation costs.\n\nThere is increasing demand for flexible schema management and efficient data layout. Many industrial systems maintain records based on a series of data blocks, in which the structural infor- mation is specified by a storage engine [2, 8]. To access records based on a given schema, there are two main storage models [12] in the literature:\n\n• Row-based storage models organize data blocks based on record order, such that record val- ues will be stored in file system in their entirety. When we require a record, we can locate its data block and then translate the binary block to in-memory object. We call this translation deserialization. Next, we create a record object and encapsulate the record object based on a pre-defined schema.\n\n• Column-based storage models divide records by fields and organize values based on each field. They maintain the data of each column consecutively in a series of data blocks. Thus, we can focus on only part of the fields that are related to a user-defined query. We read the related data blocks and then deserialize them to encapsulate records. We call both the deserialization and encapsulation processes record assembly.",
+    "blockRange": [
+      33,
+      37
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Preliminaries",
+      "• Column-based storage models divide records by fields and organize values based on each field. They maintain the data of each column consecutively in a series of data blocks. Thus, we can focus on only part of the fields that are related to a user-defined query. We read the related data blocks and then deserialize them to encapsulate records. We call both the deserialization and encapsulation processes record assembly."
+    ],
+    "text": "Given a collection of records, both models will maintain a schema structure and a two-dimensional array to describe block layout. We denote the schema structure and the array as Meta- data. In Metadata, the hierarchy of a nested schema can be maintained as JSON string in the very beginning of a data file. The data blocks are generally described by a concise block descriptor (we will detail block descriptor of CORES in Section 3.1). In a column-based storage model, block de- scriptors are organized based on a field, each including value number and file position of a block. We maintain block descriptors after schema structure in the data file, such that the following data blocks can be accessed based on their descriptors.\n\nFig. 1. Two records with nested schema, each including values in the hierarchical fields of “publications.” The bold nodes denote four filtering fields. The dashed nodes are two additional fetching fields.\n\nFig. 2. Illustration of row-based and column-based storage models. Both maintain a series of blocks based on a file system. In (a) the row-based storage model, the blocks are organized using the order of records, such that the two records will be assembled one-by-one; whereas (b) the column-based storage model organizes the columns separately in the data blocks, and we will assemble the two records column-by-column.\n\nFor the two records in Figure 1, Figure 2 illustrates how to organize data blocks based on the models. Let us focus on authors to demonstrate the assembly process. To generate record P1 based on the row-based storage model, as shown in Figure 2(a), we first read block #1 and deserialize all of its string objects {Jim, Gray, Ber.., Mike, Carey, UCI..}. Next, we insert these objects into the authors field of record P1 (of which the structure is given in Figure 1). We continue this process, and will generate P1 after we deal with block #3. Similarly, record P2 will be generated after we completely process blocks #4–#6.\n\nIn the column-based storage model, as shown in Figure 2(b), after we create the structures of P1, P2, we sequentially read blocks #1–#9 followed by block-wise deserialization, and then insert the objects into the structures of P1, P2. For example, after we deserialize block #1, we insert its four objects {Jim, Mike, Mike, Samuel} into the field authors.fname of P1 and P2, respectively. We continue the process to insert each field of the two records.\n\n\n![image](images/10.1145_3321704/image_001.png)\n\n\n![image](images/10.1145_3321704/image_002.png)\n\nIn the figure, we have six blocks in Figure 2(a) and nine blocks in Figure 2(b), which did not mean row-based storage is better than column-based storage. Clearly, the total size of both storages are the same. Moreover, in the process of column-based record assembly, we can remove some fields based on a query. For example, if a query includes only keywords and cdate. We could focus on blocks #4–#6 for the query, instead of reading all of the blocks. In contrast, in the row-based storage model, we must read all six blocks even if the query only includes two fields, e.g., keywords and cdate.\n\nBy conducting nested schema on top of a column-based storage model (generally denoted as columnar storage, in short), we can focus on the necessary fields of a user-defined query in the storage layer such that record assembly could be more efficient. Next, we formally introduce the related notations.",
+    "blockRange": [
+      38,
+      46
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 Notations of Scan-Intensive Workloads on Nested Schema",
+    "blockRange": [
+      47,
+      47
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Notations of Scan-Intensive Workloads on Nested Schema"
+    ],
+    "text": "We exemplify a nested schema followed by the key concepts of hierarchical elements and scan-intensive queries.\n\n2.2.1 Nested Schema. In general, a nested schema can be defined as a tree-structured data model with all of its fields following a common root. By abstracting its hierarchical features as an iterative record type [58], a nested schema can be iteratively defined as following:\n\nTvalue = Tr ecor d \\|Tar r ay \\| Tpr imit ive ,\n\nTr ecor d = {key1 : Tvalue1,..., keyn : Tvaluen },\n\nTar r ay = [Tvalue ,...,Tvalue ],\n\nTpr imit ive = strinд\\|number \\|boolean\\|null,\n\nkeyi i ∈ [1, n] = strinд,\n\nTr oot = Tr ecor d .\n\nIn this definition, a record type has a unique root. It is composed of a collection of fields, each identified by a field name and a pre-defined type. A field in a record can be defined as one of the primitive types, such as string, number, Boolean, and null. Alternatively, it can be hierarchically defined as another record or array type, in which each descendant is denoted as a child embedded in its parent field. If a node might contain zero instance, then we denote it as an optional field and associate a null with its node type. Especially if the parent is array-typed, there exists a list (of child instances with the same type) embedded in a common parent instance. We denote it as a one-to-many relationship. In this case, for each instance of a parent node, there may exist more than one instance in its child node.\n\nDepending on the application domains, a nested record can be a structural message to be dese- rialized for use in communications protocols (e.g., Protocol Buffers [5]), a tuple instance with its format explicitly declared as a schema in a columnar storage engine (e.g., Parquet [2] and Trevni [8], etc.), or an object that has its schema information implied by the self-descriptive data (e.g., JSON). In all of the field types formalized above, only the units of primitive type and the mapping information of array have instances in storage systems. A record type maintains the hierarchy of its primitive fields, whereas an array offers the one-to-many mapping information from a parent field to its children.\n\n2.2.2 Basic Notations. Let us consider an example with billions of text-rich publication records, each composed of multiple authors and keywords as well as a created date, accepted date, abstract, and title. Their data structure can be expressed in the following JSON-based data schema [8]:",
+    "blockRange": [
+      48,
+      58
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## {\"name\":\"publications,\" \"type\":\"record,\" \"fields\":[",
+    "blockRange": [
+      59,
+      59
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "{\"name\":\"publications,\" \"type\":\"record,\" \"fields\":["
+    ],
+    "text": "{\"name\":\"authors,\" \"type\":{\"type\":\"array,\"\n\n\"items\":{\"name\":\"author,\" \"type\":\"record,\" \"fields\":[\n\n{\"name\":\"fname,\" \"type\":\"string\"},\n\n{\"name\":\"lname,\" \"type\":\"string\"},\n\n{\"name\":\"contact,\" \"type\":\"string\"}]}}},\n\n{\"name\":\"keywords,\" \"type\":{\"type\":\"array,\"\n\n\"items\":{\"name\":\"word,\" \"type\":[\"null,\" \"string\"]}}},\n\n{\"name\":\"cdate,\" \"type\":\"fixed,\" \"size\":10},\n\n{\"name\":\"adate,\" \"type\":\"fixed,\" \"size\":10},\n\n{\"name\":\"abstract,\" \"type\":[\"null,\" \"string\"]},\n\n{\"name\":\"title,\" \"type\":\"string\"}]}\n\nBesides four primitive fields cdate, adate, abstract, title, it also contains two array-typed fields (authors and keywords). Based on this schema, we exemplify key concepts as follows:\n\n• field: A field is either an inner node or a leaf in a schema tree. It is defined by a pair of “name” and “type.” For example, an inner node authors includes three leaves: fname, lname, and contact. (We embed the record author in authors and ignore it in this article.)\n\n• node pair: A node pair includes two consecutive nodes along a path in a schema tree. For example, given a path publications → authors → fname, we have two node pairs 〈publications, authors〉, 〈authors, fname〉. Given a schema, we have a set of node pairs.\n\n• hierarchy: The hierarchy of a schema is determined by the inner nodes that are defined as “record” or “array” type. As shown on the top of Figure 1, the schema is structured by three inner nodes (i.e., publications, authors, and keywords) and eight primitive nodes.\n\n• cross-level nodes: If the nodes of two fields come from different parents in a schema, then we call them cross-level nodes. For example, authors and fname are cross-level nodes, but fname and lname are not. Moreover, fname and word are also cross-level nodes.\n\n• record: A record (or tuple) is defined as an instance of a given schema. It contains all field values based on the schema. In Figure 1, both P1 and P2 hierarchically include all the values of eight primitive fields and two array-typed fields.\n\n• unit: A unit is the value of a primitive or array-typed field in a record. As given above, the fixed value “1991-01-01” is the unit of the field cdate in P1. Similarly, “Jim” is the unit of field fname. It is the first of the two units embedded in authors (of P1).\n\n• mapping: By default, a parent node is one-to-one mapping to its children. If there is an array in a parent, then it will be one-to-many mapping to its children. For example, P1 has an instance of authors. It has two units in each of its children {fname, lname, contact}. Par- ticularly, if some parent values might be one-to-zero mapping to a child node, we can add symbol “null” in the child’s field type. In the example schema, a publication without an abstract can be supported by the union type, i.e., [“null,” “string”].",
+    "blockRange": [
+      60,
+      78
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "{\"name\":\"publications,\" \"type\":\"record,\" \"fields\":[",
+      "• mapping: By default, a parent node is one-to-one mapping to its children. If there is an array in a parent, then it will be one-to-many mapping to its children. For example, P1 has an instance of authors. It has two units in each of its children {fname, lname, contact}. Par- ticularly, if some parent values might be one-to-zero mapping to a child node, we can add symbol “null” in the child’s field type. In the example schema, a publication without an abstract can be supported by the union type, i.e., [“null,” “string”]."
+    ],
+    "text": "2.2.3 Scan-Intensive Query. A query may have the following SQL-like form, where the prefix “any:” in an array-typed field implies that at least one of its units comes true w.r.t. a given predicate [22].\n\nSELECT p.authors, p.abstract, p.cdate, p.title\n\nFROM publications AS p\n\nWHERE p.cdate <= \"1995-10-12\"\n\nAND EDITDISTANCE(p.authors.any:author.fname, \"Mike\") <= 1\n\nAND p.keywords.any:word IN {\"storage\"}\n\nAND CONTAINS(p.abstract, {\"columnar\"}, \"any\")\n\nThis query only includes filter-and-fetch operations (including only filtering and fetching op- erations) on the nested records, where a filter has several filtering conditions on one field, e.g., p.cdate <= “1995-10-12.” For each filter, its selectivity is associated with the predicates of this filter to measure the faction [25] of the records that the predicates match. We call a highly selective filter a filter that has its selectivity less than a certain degree, e.g., 10%. In this case, as we will show in the experiments, the unsatisfiable records with respect to a filter (denoted by unsatisfied records) will significantly impact the efficiency of record assembly in the storage layer. When we consider multiple filters, as shown in the example query, we define conjunctive filters as a series of filters based on logical connective AND [58]. Thus, the selectivity of conjunctive filters can be defined as the total selectivity of these filters.\n\nThe fields declared in a query must follow their paths in the data schema. Depending on the user-defined query, the fields in a data schema can be divided into three categories:",
+    "blockRange": [
+      79,
+      87
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "{\"name\":\"publications,\" \"type\":\"record,\" \"fields\":["
+    ],
+    "text": "• filtering field: A filtering field is defined as a leaf node that is relevant to at least one filter. In the example query, we have four filtering fields due to the four filters in the WHERE clause, each denoted by a filtering operation.\n\n• fetching field: Fetching fields include all of the fields declared in the fetching operations in the SELECT clause of a query. For example, the example query contains four fetching fields. Notice that, unlike the filtering field, a fetching field can be defined as an inner node to SELECT all of its children by the query, e.g., authors. Especially, both a filter and a fetching operation can refer to a same leaf node.\n\n• irrelevant field: The fields that are irrelevant to the filters and not covered by the fetching operations are denoted as irrelevant fields. For example, adate in the data schema is an irrelevant field. As inner nodes will not produce IO overhead, we focus on how to remove irrelevant leaf nodes in the storage layer.",
+    "blockRange": [
+      88,
+      90
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "{\"name\":\"publications,\" \"type\":\"record,\" \"fields\":[",
+      "• irrelevant field: The fields that are irrelevant to the filters and not covered by the fetching operations are denoted as irrelevant fields. For example, adate in the data schema is an irrelevant field. As inner nodes will not produce IO overhead, we focus on how to remove irrelevant leaf nodes in the storage layer."
+    ],
+    "text": "For clarity, we denote both filtering and fetching fields as relevant fields and define a query schema as the subset of a data schema that includes only the relevant fields. The ancestor of a query can be defined as the node that covers all of the relevant fields. As shown in Figure 1, in the three-level schema, four filters in the WHERE clause are placed on the four primitive nodes authors.fname, keywords.word, cdate, abstract under their ancestor publications. Based on the conditions in the query, the fetching operations want to SELECT four fields authors, abstract, adate, and title. To apply these filters on cross-level nodes, we need to check each record of publi- cations using the first filter on its cdate. Afterwards, a satisfiable record will be further filtered on its authors (with one of its fname containing “Mike”). Due to the one-to-many relationship from authors to fname, it is non-trivial to correlate the units of these fields when we evaluate the fil- ters in storage. In the rest of the article, we denote the filtering operations on cross-level nodes as cross-level filtering.",
+    "blockRange": [
+      91,
+      91
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0022",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.3 Motivations from Filter-and-Fetch Operations",
+    "blockRange": [
+      92,
+      92
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Motivations from Filter-and-Fetch Operations"
+    ],
+    "text": "Problems: Unnecessary Assembly Costs. Given a user query, a database engine could figure out the necessary fields that are declared in the SELECT and WHERE clauses. Thus, the storage can deserialize only the binary blocks of the relevant fields. It is obvious that the fields that are unrelated to the query will not produce any cost. As shown in the example query, a columnar storage will not consider the two units of the field adate, as in this case the field adate does not exist in any part of the query.\n\nFig. 3. Illustration of the unsatisfying units of the first filter “p.cdate <= “1995-10-12” in the query. The blocks with grey labels include all of the unsatisfied units because of “p2.cdate = “1999-10-01.”\n\nFig. 4. Relationship between the fields in “publications” and the operations in the example query. Several operations are related to the fields in the nested schema, where the double-line nodes are array-typed.\n\nMoreover, the filters integrated in a user query may have a certain degree of pruning power, using which we can figure out unsatisfied records. Let us demonstrate this problem by the exam- ple query. The first filtering condition “p.cdate <= “1995-10-12” requires the records whose cdate are no larger than “1995-10-12.” It results in unnecessary deserialization on the records: As colum- nar storage could perform the filters during column scan, the unnecessary units (belonging to the records that have their cdate larger than “1995-10-12”) can be removed after the column cdate has been scanned. Suppose each unit occupies a block. As shown in Figure 3, all the column-clustered units can been maintained by 32 blocks (with their block numbers from #0 to #31). When we con- sider the first filter, we consecutively scan the blocks #24–#25. Note here that record P2 does not satisfy this filter. Next, we can ignore all the units of record P2, i.e., #1, #4–#5, #8–#9, #12–#13, #15, #20–#23, #26–#27, #29, and #31, as their correlated units in cdate have been already pruned. With the filters progressively applied, the satisfying records is generally decreasing.\n\nMotivations. It is highly desired that the units that are unsatisfied in filtering or irrelevant to the fetching operations should not occupy resources. In other words, a columnar storage only needs to regenerate the satisfied records to assemble their necessary fetching fields. In the storage, when we introduce multiple filtering operations before fetching, their micro-operations generally produce unnecessary costs. This is due to the fact that some records could be directly removed 16:10\n\n\n![image](images/10.1145_3321704/image_003.png)\n\n\n![image](images/10.1145_3321704/image_004.png)",
+    "blockRange": [
+      93,
+      99
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## W. Wen et al.",
+    "blockRange": [
+      100,
+      100
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0025",
+    "type": "table",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "**Table 1. List of the Involved Symbols and Parameters**\n\n| Symbol | Meaning | Symbol | Meaning |\n| --- | --- | --- | --- |\n| S I<br>{ }<br>C F : fk | A nested schema consisting of node pairs. Conjunctive filters where fk = 〈pk, ck〉. | C Di F P :{pj } | Column descriptor of Ni (a node in S I ). Fetching paths of a query. |\n| pk, pj | A path in the tree-structured schema. | ck | A filtering condition on a path pk . |\n| Ri | The ith field in a flat schema. | Si , Pi | Field of the ith filter/fetching operator. |\n| P | Parent node in general cases. | C | Child node in general cases. |\n| Nb | Parent node of a specific pair〈Nb , Ne〉. | Ne | Child node of a specific pair〈Nb, Ne〉. |\n| Nl | Beginning node of a path from Nl to Nj . | Nj | Ending node of a path from Nl to Nj . |\n| N P1 | Field of the first fetching path. | Na | The common ancestor of two nodes. |\n| bs | A bitset denoting the validity of units. | ibs | An input bitset to be transformed. |\n| lbs[\\|C F \\|] | A list of bitsets for several filters C F . | obs | An output bitset of payload delivery. |\n| Parameter | Meaning | Parameter | Meaning |\n| n(Si ), n(Pj ) | Number of units of a relevant field. | \\| \\|Si \\| \\|, \\| \\|Pj \\| \\| | Average unit length of a relevant field. |\n| r (i ) | Ratio of valid units before the ith filter. | r | Ratio of valid units derived from all filters. |\n| B | Block size of the storage. | M | Total blocks in the row-based storage. |\n| U (A) | Unit number per block of column A. | CF (Si ) | Filtering cost per unit on column Si . |\n| CO (Si ) | Regeneration cost per unit on column Si . | CD (Si ) | Deserialization cost per unit on column Si . |\n| CI O | Sequential IO cost per block read. | CS I O | IO cost per block in skipping model. |",
+    "blockRange": [
+      101,
+      101
+    ],
+    "page": 10,
+    "table": {
+      "rows": 17,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "with the filters progressively triggered. Thus, we need to evaluate the filters to figure out the satisfied records before assembly. We denote the technique of pushing down computing workloads (of filters) to the storage layer as filtering-pushdown.\n\nIn existing columnar storage, such as Parquet [2] and Trevni [8], the filters on a nested schema cannot be pushed down into storage. Thus, we need to deserialize all of the units in the relevant fields. It will produce a lot of unnecessary deserialization costs to assemble the records, especially when the query is composed of several highly selective filters. The example given in Figure 3 illustrates the effects of unnecessary costs in case of filtering-pushdown. This motivates us to efficiently correlate the fields that follow arbitrary one-to-many relationships in a nested schema. Also, it leads to the question of how to measure the IOs when we skip the unsatisfying units based on highly selective filters. In the rest of this article, we will highlight a solid data layout for the column-based storage, such that not only invalid data blocks can be directly ignored but also unsatisfied units can be selectively skipped. Although we illustrate the units as texts in all of the figures in this article, we suppose deserialization and serialization will transform the units between binary blocks and type-specified objects.",
+    "blockRange": [
+      102,
+      103
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 DESIGN",
+    "blockRange": [
+      104,
+      104
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "3 DESIGN"
+    ],
+    "text": "This section outlines the design of CORES. Based on a mapping structure, we highlight the skip- ping scheme of CORES. The symbols and cost parameters are given in Table 1.",
+    "blockRange": [
+      105,
+      105
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Two-Layer Metadata Management",
+    "blockRange": [
+      106,
+      106
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Two-Layer Metadata Management"
+    ],
+    "text": "At a high level, CORES manages nested schemas based on a two-layer Metadata framework. It undertakes the following functions: The structural information, e.g., field type, mapping relation- ship, and node hierarchy, will be maintained on top of a Schema descriptor; whereas the block information, e.g., the block-wise unit numbers and block offsets of each column, can be obtained from the underlying Column descriptor.\n\nFig. 5. Physical design of CORES. Two arrays are respectively defined by A1, A2 in the schema descriptor. A1 gives the one-to-many mappings from authors to fname, lname, contact; and A2 is used for mapping from keywords to word. The fixed-length and variable-length fields are stored in the blocks, respectively.\n\n3.1.1 Schema Descriptor. As shown in Figure 5(a), a nested schema is organized by a tree struc- ture. The Column descriptors of both array-typed and primitive fields are managed by Schema descriptor. It can be extended to correlate any pair of nodes by traversing their paths under their common ancestor. Based on the mapping structures (the dotted lines in the figure), a specialized array structure is used for each one-to-many relationship. If a parent is array-typed, then it will maintain an array column to correlate its units one-to-many to its (direct) children. We define each element in an array column as a global counter for the child units, such that a range can be derived from two consecutive counters to map a series of child units to their parent.\n\nFor example, the path publications→authors→ 〈fname,lname,contact〉includes an array col- umn A1 (➊) with one-to-many mapping from authors to〈fname, lname, contact〉. Based on the global counters that have been maintained in A1 (➊), we can map a certain number of units from each child in〈fname,lname,contact〉to a unit of authors. Similarly, A2 (➋) can be used to map from keywords to word in terms of path publications→keywords→word.\n\n3.1.2 Column Descriptor. Directed by the tree structure of Schema descriptor, Column descrip- tor provides uniform block views for both Leaf and Array fields. As shown in Figure 5(b), we maintain a Column descriptor for each Leaf or array field. In a Column descriptor, a list of block descriptors (BD ..., each includes a triple〈offset, size, #units〉) can be used to locate its sequential disk blocks. Thus, we can calculate the block offset of a desired unit number. This can be realized by retrieving #units from the triples using binary search.\n\nFor example, given a desired unit number #u = i, we can utilize binary search on the triple list of column CD j as its block descriptors are organized in the increasing order of #units. When we search the last block descriptor BD[k] that has its counter no larger than i, we can locate the block based on its block offset BD[k].offset. Thus, the desire unit can be obtained in terms of the difference between BD[k].#units and #u = i, where the element for the kth block, say BD[k].#units, offers the counter of the first unit in the kth block.\n\nAs we will present in Section 4.1, coupling the proposed bit-wise operations, this design can be used to accelerate unit deserialization in a nested schema. Based on a desired unit number, we can easily locate its disk block. As shown in the bottom of Figure 5(b), the data blocks of both fixed-length and variable-length fields are consecutively stored on the disk. We divide a data file Fig. 6. Comparison of mapping schemes in CORES, Trevni, and Parquet by a three-level nested schema P → C →D1 . . . Dd , where P is one-to-many mapping to C and then one-to-one mapping to D1 . . . Dd . The numeric subscripts denote column values in each level (instead of separately offering column-based units). Notice that Parquet uses column-wise Definition Level (DL)/Repetition Level (RL) in each array, where a unit on DL denotes whether a unit is null, and a unit on RL indicates at which level in the field’s path the value has repeated. (E.g., C11 with RL= 0 is the start unit under P1, and then C12 and C13 with RL= 1 in turn introduces a repeated unit following C11 under P1; whereas C21 with RL= 0 starts a unit under P2, and C22 · · · C24 have their repeated unit under P2 in terms of their RL= 1, respectively.)\n\n\n![image](images/10.1145_3321704/image_005.png)\n\ninto fixed-size data blocks to store the units of each field. In the beginning of each block, a list of indicators is used to denote whether some of the units are “null.” To efficiently locate a desired unit in a block, the values and their local offsets are respectively clustered in Offset region and Value region. For each variable-length unit in the Value region, we maintain its beginning offset in the Offset region.\n\nIt should be mentioned that in each array-typed parent, all its children can be declared as prim- itive or array-typed. In the latter case, another array can be embedded in one of the children for a deeper one-to-many relationship (to its descendants). In Sections 3.2 and 4.2, we will show how to do on-demand correlations for the nodes with one-to-many relationships.",
+    "blockRange": [
+      107,
+      116
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Mapping Design for Nested Schema",
+    "blockRange": [
+      117,
+      117
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Mapping Design for Nested Schema"
+    ],
+    "text": "It is crucial to correlate cross-level nodes during the column-wise scan. When we apply a filter on a parent node, it would be helpful to map each parent unit to a series of units in its child nodes. Thus, we map each pair of one-to-many nodes by an auxiliary array to efficiently correlate their units. This can be realized based on the path maintained in Schema descriptor and the type provided by Column descriptors.\n\nIn Figure 4, for the correlation between keywords and authors, two paths are derived from their nearest ancestor publications, i.e., publications→keywords and publications→authors. A record of publications is valid if there exist some of its embedded units (in the two one-to-many leaves of a publications record) respectively satisfied by the two filters.\n\nFigure 6(a) demonstrates how to correlate the two array-typed fields shown in Figure 5. In the figure, two parent units Record1, Record2 have their children Record11:13, Record21:24 as {P1, {C11, C12, C13}}, {P2, {C21, C22, C23, C24}}, respectively. Supposing the children {C11 : C13} have the range of global counters [2040 : 2042] in its nested node, we maintain a counter 2043 (after C13 ) in the array to map them to the parent unit P1 . Similarly, we also allocate another counter 2047 for the child units belonging to P2 . Thus, the correlated child units can be directly located by the counter range of a given parent unit, and vice versa.\n\nIn contrast, as shown in Figures 6(b)–6(c), both Trevni and Parquet essentially count the chil- dren for each parent unit. Trevni [8] conducts local counters to denote the one-to-many mapping relationship from parent to children. When we deal with a parent unit based on Trevni, the local counter can be obtained from the array column. We can sequentially utilize each local counter to extract a fixed number of child units for a parent unit. However, given a desired parent unit, we cannot directly locate its beginning child unit based on the local counters. Parquet [2] employs two concise vectors for each field to denote whether a unit is null (by its Definition Level, DL) and at which level the repetition occurs (by its Repetition Level, RL). If we were to assemble child units for a specified parent unit, then Trevni needs to accumulate the counters, whereas Parquet will iterate over the repetition level. It could be difficult to directly skip some units that can be pruned based on filtering conditions.\n\n\n![image](images/10.1145_3321704/image_006.png)\n\nIn the trivial case, a parent is one-to-one mapping to its children. To improve the mapping efficiency, we treat them as a whole to remove the costly correlation costs. When we find a trivial correlation based on Metadata, we group the sibling nodes and map them to their common parent. If the child node C in Figure 6(a) includes a series of sub-nodes D1 : Dd each is one-to-one mapping to C, then we equivalently treat C and D1 : Dd when we traverse from P through C to D1 : Dd . For example, suppose P is the root node publications in Figure 4: we only maintain an array in its array-typed field C : authors. The children of authors, i.e., {fname, lname, contact}, will be uniformly unfolded by the array of authors.",
+    "blockRange": [
+      118,
+      123
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Assembly with Skipping Scheme",
+    "blockRange": [
+      124,
+      124
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Assembly with Skipping Scheme"
+    ],
+    "text": "Instead of associating schema information in each block, CORES conducts a level-agnostic scheme to deserialize each field in a nested schema. To traverse from an ancestor to one of its leaves, the column descriptors and all the arrays along the path are used to locate a field. Based on the block offsets in Column descriptors, we can locate a desired block. Using the clustered local offsets in this block, we finally obtain a field by probing its global counters #units. This helps us to skip some units as long as we realize they are no longer necessary based on the pruning results of previous filters. For extracting all the units of the ith instance of an ancestor P, we recursively apply the skipping scheme using the following algorithm.\n\nALGORITHM 1: Extract the ith unit of node P and its descendant units via skipping scheme.\n\nFunction extract(P , i, SI ,T )\n\nInput: P : parent node; i : unit counter; SI = {〈Nb , Ne〉}: nested schema with node pairs.\n\nInput/Output: T : 〈N , u〉: T maintains the units u of child node N stemming from Pi .\n\n1 for〈N , N 〉 ∈ SI N = P do\n\nb e b\n\n2 BD =The block descriptors of node Nb ;\t// Process Metadata\n\n3 if hasArray(Nb , Ne ) then",
+    "blockRange": [
+      125,
+      133
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0035",
+    "type": "table",
+    "breadcrumb": [
+      "3.3 Assembly with Skipping Scheme"
+    ],
+    "text": "| 4 | Locate the kth block by the last element in BD with BD[k].#units no larger than i; |  |\n| --- | --- | --- |\n| 5 | array =The block indicated by BD[k].offset; | // Read array block |\n| 6 | i = array[ioff] \\|ioff = i − BD[k].#units; | // Update i for Ne |\n| 7 | extract(Ne , i, SI,T ); | // Recursion with i |",
+    "blockRange": [
+      134,
+      134
+    ],
+    "page": 13,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Assembly with Skipping Scheme"
+    ],
+    "text": "8 ED =The block descriptors of node Ne ;\t// Process Metadata\n\n9 Locate the lth block by the last element in ED with BD[l].#units no larger than i;\n\n10 data =The block indicated by ED[l ].offset;\t// Read the block\n\n11 T = 〈Ne , assembly units from data[ioff]〉 \\| ioff = i − ED[l].#units\n\nIn the algorithm, the parameter i offers the beginning instance of an ancestor P. We want to iteratively extract the units of each child node from an ancestor P. As given in Figure 5, the block information has been maintained in the column descriptors based on the increasing order of global counters (#units). Line 2 obtains the block descriptors of Nb from Metadata. For the column of each node, a list of block descriptors offers the global counters#units and blocks’ offset. Line 4 locates to the kth block of Nb by the first element in BD, which has its counter#units no larger than the given counter i. Next, we read the block (by line 5) to locate the ith unit. As each element in an array maintains the next beginning counter (as shown in Figure 6(a)), line 6 generates the local index based on the global counter of the kth unit in BD. It also updates i by the global counter of the child unit in Ne . This counter will be used to recursively extract the descendants of Ne by line 7. For each leaf node Ne , lines 8–11 extract the units from the beginning counter. In line 11, we assemble the units to encapsulate them in the output. This algorithm highlights how to locate the descendants from a beginning counter i. In practice, we also conduct an ending counter j (similar to i) to extract a range ([i, j]) of units of P. Thus, the assembly in line 11 can be finished by the ending unit determined by j (similar to data[ioff˜] of i).\n\nIn sequential scan, we construct an iterator for each descendant to point out the current block offset and ioff. We read a block in line 10 and scan a unit in line 11. If a node has an array, then we forward the iterator (in lines 4 and 9) to scan its next unit instead of computing ioff by lines 4–6 and lines 9–11. By recursively applying this mapping scheme to a nested schema, we can correlate an ancestor to any of its descendants. In this paradigm, we define the costs of the following three micro-operations as the staging record-assembly costs:\n\n• Block-wise IO is to read a certain number of binary blocks from disk to memory.\n\n• Deserialization extracts schema-specific objects from binary blocks.\n\n• Regeneration encapsulates each object into a nested record for the user query.",
+    "blockRange": [
+      135,
+      143
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Assembly with Skipping Scheme",
+      "• Regeneration encapsulates each object into a nested record for the user query."
+    ],
+    "text": "Analysis. As shown in Figure 5, the counters #units of each column have been completely maintained. Thus, lines 9–11 can be evaluated efficiently based on binary search. Also, as given in Section 3.1, the clustered inner-block offsets benefit the variable-length fields in line 11. Notice here that this iterative process will concatenate all the arrays along a path. Based on the algorithm, if a filter returns false on an ancestor unit, it could be easy to skip its descendants. If some of the descendants are unnecessary for a query, then we can save the deserialization costs of the units stemming from unit Pi . Moreover, if all of the units in a block are unnecessary, this block can be ignored in its entirety. In this case, we may skip several blocks in batch and jump to the next location that has some of its units satisfying the given filters.",
+    "blockRange": [
+      144,
+      144
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 CROSS-LEVEL FILTERING",
+    "blockRange": [
+      145,
+      145
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "4 CROSS-LEVEL FILTERING"
+    ],
+    "text": "This section presents a bitset-based composition strategy. It generalizes CORES to accommodate conjunctive filters on arbitrary paths in a nested schema. It formulates the costs of two proposed methods and compares them with the other storages.",
+    "blockRange": [
+      146,
+      146
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 Efficient Bitset-based Composition",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Efficient Bitset-based Composition"
+    ],
+    "text": "Next, we generalize the mapping strategy in case of cross-level filtering. We consider multiple filters that have their conditions related to any set of fields. We separately store Metadata and the binary blocks. Based on Column descriptors, each operator will be evaluated on the blocks of its related field. We denote a reachable node1 that shares a common ancestor with the current node in a query schema. Based on the previous filters, an upcoming operator deals with only the valid units reserved so far. We show how to follow a path from the current node to a desired reachable node to deliver the decreasing payload to the next operator.\n\n1A query might join two branches without covering the one-to-many relationships among their paths in the given data schema. Based on the concept of reachable node, we concentrate on payload delivery across different nodes in a data schema with one-to-many relationships among their paths fully included by a query.\n\n4.1.1 Payload Delivery. Our main idea is to iteratively deliver a lightweight bitset from the current operator to an upcoming one. Thus, the latter can take over the valid payloads from the former. Since only the one-to-many relationships need to be transformed, we abstract this process by two basic compositions, i.e., rollup and drilldown. We also introduce a dummy composition equalto to deal with the trivial one-to-one mapping case.\n\nIn practice, the bitset can be realized with a bit vector (e.g., BitSet in Java in our codebase). With “1” for hitting and “0” otherwise, each bit denotes whether a corresponding unit has been chosen so far. Given a one-to-many relationship, rollup is to deliver a bitset from a child node to an upcoming operator that tends to operate its array-typed parent. It implies that the units in the child node has been verified with specialized semantic types. We drive rollup based on an array-typed column that has been specified from a parent to its child (as given in Section 3.2). We consecutively scan the child’s bitset and alternatively set a bit in its parent’s bitset. The following two semantical types can be supported in CORES:\n\n• “any:”: It is declared in a query with one of its operand node prefix by “any:” (by default). If at least one unit within a range of this node has been hit, then rollup will hit a bit for its parent unit that covers this range of child units.\n\n• “all:”: It is declared on a node with its name prefixed by “all:.” Only all the units in a range have been hit, rollup will hit their corresponding bit in the parent’s bitset.",
+    "blockRange": [
+      148,
+      153
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Efficient Bitset-based Composition",
+      "• “all:”: It is declared on a node with its name prefixed by “all:.” Only all the units in a range have been hit, rollup will hit their corresponding bit in the parent’s bitset."
+    ],
+    "text": "Let us take Figure 6(a) for example. In the first type, if all three bits in the range [2040, 2043) have been missed (by a “0”) by an operator, the bit corresponding to P1 will be set as “0” to bypass P1 in the following operators. Differently, for “all:” type, if any bit in this range has been missed, P1 will be set as “0.” Algorithm 2 gives the details of rollup.\n\nReversely, if a bitset will be delivered from the parent to one of its children, we use drilldown to hit a range of units in the child’s bitset based on the status in their parent bitset. For the example given in Figure 6(a), supposing P1 has been pruned by a preceding operator, we set a missing bit “0” for P1 in the parent bitset. By delivering three “0” to the child bitset in the range of [2040, 2043), drilldown guarantees that the following operators on its child C will no longer consider units {C11 : C13}. Especially if the child units of drilldown have been traversed by a foregoing filter, we merge the current bitset with the old one based on a bitwise “and” operation.\n\nALGORITHM 2: rollup: Algorithm to deliver ibs from N s to its parent Ne .\nFunction rollup(Ns , Ne , ibs)\nInput Output 1 array 2 obs =\t: Ns : child node; Ne : parent node with an array; : obs : output bitset with its capacity as same as = The array in Ne ; 0 with its capacity as same as Ne ;\tibs : input bitset. Ne . // Extract array directed by Metadata.\n3 for i in 1 ···\\|array\\| do\n4 if 5 6 else 7 8 9 10 11\t(array[i − 1] == array[i ]) then\t// continue; r = ibs[array[i − 1] : array[i]); if isAny(Ne ) then obs .set (i, r .exists (1)); else obs .set (i, ∼ r .exists (0));\tNo unit in Ns is included by the ith unit in Ne . // Here, range r does not include array[i]. // There exists “any:” before Ne in the query. // There exists “all:” before Ne in the query.\n\n4.1.2 Algorithm Rollup. Next, we show how to deliver payload for the one-to-many relation- ship. Algorithm 2 presents the details of rollup. Given the one-to-many relationship from Ne to Ns , the algorithm will generate a bitset obs based on the input bitset ibs and the array associated with Ne .\n\nDirected by Metadata, line 1 reads the array from the blocks. Given the ith parent unit, its child units can be decided by two consecutive counters, i.e., [array[i − 1], array[i]). To support one-to-zero relationship, line 4 checks “null” value in the child node Ns . If two parent units array[i − 1] and array[i] have the same global counter, then there is no child unit (in Ns ) included by the ith unit in Ne . As we will analyze in Section 5.3.2, the “null” indicator array[i] can be used to deal with special hierarchical entities. If we find at least one child unit in Ns , as shown in line 6, then we will fill the ith bit in obs based on the range of bits in ibs. It supports two semantic types: (1) In the “any:” type, line 9 sets a bit obs[i] = 1 if there exists at least one bit of ibs that has been hit in its range [array[i − 1], array[i]). (2) Otherwise, the “all:” type in line 11 triggers obs[i] = 1 as long as all of the bits in range r have been hit.\n\n4.1.3 Algorithm Drilldown. Different from the bottom-up execution of rollup, drilldown is used to deliver payload from a parent node to one of its children. Notice that rollup will merge the bits in the child side, which may result in inconsistent results in the “any:” delivery. For example, if we deliver a range of bits “1001” in the child’s bitset, we obtain “1” in its parent’s bitset by “any:” rollup. Suppose the upcoming filters on the parent node do not remove this unit, the bit is still “1.” When we return to fetch the child node, we need to do drilldown to deliver the final payload. If we don’t consider the previous bits “1001,”. then we will extract all four units in the child node. To deal with these cyclical deliveries, we present drilldown as shown in Algorithm 3.\n\nThe algorithm generates the payload indicators in Ne using the input bitset ibs and the array associated with Ns . Based on the array structure, line 4 sets a range of child units, i.e., obs[array[i − 1], array[i]], based on their corresponding parent bit ibs[i − 1]. If the child node has been handled by a previous filter with “any:” delivery (as shown in line 5), then we merge its bitset tbs with the output obs in line 7. We maintain a hash map to obtain the “any:” bitsets especially for line 6. As we will reveal in Section 5.3.1, the algorithm will execute with a pre-defined batch size. The memory overhead of these in-memory bitsets is linear to the batch size. Notice that rollup and drilldown will be applied to the cross-level nodes that have one-to-many relationships. The costs of cross-level iteration (in lines 3–6 of Algorithm 2) are also necessary in existing column-based storage engines, such as Trevni and Parquet [58]. The overhead of Algorithm 2 only includes the cost of one-to-many bit-wise transformation. We will evaluate the bit-wise overhead in Section 6.2.\n\nALGORITHM 3: drilldown: Algorithm to deliver ibs from Ns to its child Ne .\n\nFunction drilldown(Ns , Ne , ibs)",
+    "blockRange": [
+      154,
+      162
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0043",
+    "type": "table",
+    "breadcrumb": [
+      "4.1 Efficient Bitset-based Composition",
+      "• “all:”: It is declared on a node with its name prefixed by “all:.” Only all the units in a range have been hit, rollup will hit their corresponding bit in the parent’s bitset."
+    ],
+    "text": "|  | Input: Ns : parent node with any array; Ne : child node; ibs : input bitset. |  |\n| --- | --- | --- |\n| Output: obs: output bitset with its capacity as same as Ne . |  |  |\n| 1 array = The array in Ns ; |  | // Extract the array directed by Metadata. |",
+    "blockRange": [
+      163,
+      163
+    ],
+    "page": 16,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Efficient Bitset-based Composition",
+      "• “all:”: It is declared on a node with its name prefixed by “all:.” Only all the units in a range have been hit, rollup will hit their corresponding bit in the parent’s bitset."
+    ],
+    "text": "2 obs = 0 with its capacity as same as Ne ;\n\n3 for i in 1 ···\\|array\\| do\n\n4 obs .set ([array[i − 1] · · · array[i]], ibs[i − 1]);\n\n5 if isAny(Ne ) and filtered(Ne ) then\t// There is a bitset in the previous stages.\n\n6 tbs = Obtain the previous bitset associating with Ne ;\n\n7 obs .and (tbs);\n\nFig. 7. Demonstration of rollup and drilldown. The figure shows how to perform the example query given in Section 2 using bitset-based composition. Notice: (1) The arrays are embedded in their parents; (2) Three bitwise operations are evaluated using the order OP1→OP2→OP3 for the query; (3) The bitset in the child side of OP1 will be merged with that of OP3 to fetch the three child nodes of authors.",
+    "blockRange": [
+      164,
+      170
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0045",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 Dependent Pruning via Iterative Delivery",
+    "blockRange": [
+      171,
+      171
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Dependent Pruning via Iterative Delivery"
+    ],
+    "text": "For a series of conjunctive filters, we next show how to realize efficient pruning. We suppose the filters are conjunctive, where each filter may remove some units from the previous results.\n\n4.2.1 An Illustrative Example. To drive filtering-pushdown in a nested schema, we need to de- liver payloads across different filters. Also, we will use the payload indicators, say a bitset, to extract the units of the fetching node. Suppose the filters are evaluated based on the order of the nodes defined in the schema; Figure 7 reveals how to deliver a bitset to evaluate the example query given in Section 2.\n\n(1) When we process the filter on fname, a bitset is generated to denote its hitting units. Based on the array in authors, we deliver this bitset to authors by a rollup (OP1).\n\n(2) Because authors and keywords are connected by a one-to-one relationship, the bitset on authors will be directly applied to keywords by equalto. Using this bitset (on keywords), a drilldown (OP2) is used to filter on (its child) word to remove some of the payloads.\n\n(3) In the following, the other nodes in Level 2 are connected with keywords by one-to-one relationships. We directly deliver the bitset (on keywords) by equalto. We evaluate the filters on cdate and abstract to remove some of the payloads from the final bitset.\n\n(4) The final bitset will be delivered to cdate, abstract, and title (by equalto) to directly fetch their units. As authors is one-to-many mapping to its children, a drilldown (OP3) will deliver the final bitset from authors to its three child nodes. This delivered bitset will be merged with the bitset that has been generated on fname (using “any:” in step 1). Based on the merged bitset, we finally fetch the units of〈fname, lname, contact〉.",
+    "blockRange": [
+      172,
+      177
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Dependent Pruning via Iterative Delivery",
+      "(4) The final bitset will be delivered to cdate, abstract, and title (by equalto) to directly fetch their units. As authors is one-to-many mapping to its children, a drilldown (OP3) will deliver the final bitset from authors to its three child nodes. This delivered bitset will be merged with the bitset that has been generated on fname (using “any:” in step 1). Based on the merged bitset, we finally fetch the units of〈fname, lname, contact〉."
+    ],
+    "text": "From the example, it is obvious that the four filters are dependently evaluated. Thus, the pay- loads can be delivered based on the bitsets. In the example, only drilldown and rollup need to transform the bitset based on the arrays. We next present two algorithms to drive cross-level fil- tering with different strategies. In the following algorithms, the key structure is a bitset bs, which is implemented by Java BitSet in our open-source platform. As analyzed above, to reduce the costs of bit-wise operations, we introduce rollup and drilldown especially for the one-to-many relationships.\n\n\n![image](images/10.1145_3321704/image_007.png)\n\n4.2.2 CORES-C: Progressive Pruning Method. For driving multiple filters based on a nested schema, it is necessary to deliver valid payloads across different levels. Algorithm 4 shows how to transform the payload indicator bs from node Nl to Nk :\n\nALGORITHM 4: Deliver payload from Nl to Nk through their common ancestor Na .\n\nFunction delivery(Nl , Nk , Na, bs)\n\nInput: Nl : Source node; Nk : Target node; Na : Ancestor.\n\nInput/Output: bs : the bitset to be transformed.\n\n1 Find a route R : {〈Nb , Ne〉} for Nl → Na → Nk ;\n\n2 for i ∈ [1, \\|R\\|] do\t// Go through R\n\n3 〈Nb , Ne〉 = R[i ];",
+    "blockRange": [
+      178,
+      187
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0048",
+    "type": "table",
+    "breadcrumb": [
+      "4.2 Dependent Pruning via Iterative Delivery",
+      "(4) The final bitset will be delivered to cdate, abstract, and title (by equalto) to directly fetch their units. As authors is one-to-many mapping to its children, a drilldown (OP3) will deliver the final bitset from authors to its three child nodes. This delivered bitset will be merged with the bitset that has been generated on fname (using “any:” in step 1). Based on the merged bitset, we finally fetch the units of〈fname, lname, contact〉."
+    ],
+    "text": "| 4 | if hasArray(Ne , Nb ) then | // Bottomup |\n| --- | --- | --- |\n| 5 | bs =rollup(Ne ,Nb ,bs); | // Call Algorithm 2 using “all:” or “any:” semantic |\n| 6 | else if hasArray(Nb , Ne ) then | // Topdown |\n| 7 | bs =drilldown(Nb ,Ne ,bs); | // Call Algorithm 3 and merge bs with an old one |",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 18,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Dependent Pruning via Iterative Delivery",
+      "(4) The final bitset will be delivered to cdate, abstract, and title (by equalto) to directly fetch their units. As authors is one-to-many mapping to its children, a drilldown (OP3) will deliver the final bitset from authors to its three child nodes. This delivered bitset will be merged with the bitset that has been generated on fname (using “any:” in step 1). Based on the merged bitset, we finally fetch the units of〈fname, lname, contact〉."
+    ],
+    "text": "In the algorithm, line 1 first finds the node pairs R from Nl (which is the leaf of the current path pc in Algorithm 5) to Nk through Na . We differentiate three cases by checking (1) whether there is an array field between a pair〈Nb, Ne〉 ∈ R; (2) and which direction of one-to-many relationship is indicated by the array. Next, we deliver bs as given in Section 3.2 as follows: (1) If the node related to the current filter is one-to-one mapping to that of the next one, then we bypass lines 4–7 to forward bs to the next operator; (2) If the ending node Ne has a one-to-many relationship to the beginning node Nb , as verified on the array field in Ne by line 4, then we use rollup to transform bs from the child node Nb to its parent Ne . This delivering type can be “any:” or “all:” on account of the prefix of Nb ; (3) Otherwise, by the verification in line 6, we use drilldown to directly transform bs from Nb to its child Ne .\n\nGiven a series of conjunctive filters CF and a set of fetching operations F P, we show how to do progressive pruning on a nested schema SI . We call it CORES-C to highlight its cascading aspects in the cases of using conjunctive filters.\n\nIn Algorithm 5, the bitset bs is continuously delivered among the operators. We initialize a fully hit bitset (set by “1” in line 12) for the first filter to check all the units of node N1 of the first filter f1 . If a unit of node N1 does not match the filtering conditions (in line 19), then its corresponding bit in bs will be set to “0” by line 20. Once all the units of node N1 have been checked by condition c1 , this bitset bs and its current path p1 (which is copied onto a global variable pc in line 21) will be delivered to the next filter (reusing lines 13–21) or the fetching operations (from line 1 to the end of the algorithm). In the perspective of conjunctive filters, this bitset bs will be continuously delivered to the next filter. It will be transformed in case of one-to-many relationships. From the path of the current operator pc and the path intended by the next filter fk → pk , we extract the common ancestor Na of their leaf nodes Nl and Nk (by line 15), and call Algorithm 4 to transform bs (by line 16).\n\nAs shown above, CORES-C pushes filtering operations down into the storage to reduce the unnecessary assembly costs. This benefit does not come without a price. Its overhead includes the costs of two additional operations (in the storage), i.e., the filtering and the bit-wise rollup and drilldown operations. In existing databases, these filtering operations are executed in the database engine after records have been emitted from the storage. In other words, the additional filtering costs in the storage could reduce the filtering overhead in the database engine.\n\nCORES: Towards Scan-Optimized Columnar Storage for Nested Records\t16:19\nALGORITHM 5: CORES-C: Cascading execution to fetch units based on the results of filter.\nFunction fetch(pc, F P, bs,T )\nInput: pc: the last filtering node; F P : {pj }\\| j ∈ [1, \\|P \\|]: fetching paths; bs: valid payload.\nInput/Output 1 for pj\t: T : Records embedded in the output schema. in F P do\t// For each fetching path\n2 Nj =Leaf of pj ;\n3 Nl =Leaf of pc;\n4 Find the nearest ancestor Na of Nl and Nj ;\n5 delivery( Nl , Nj , Na , bs);\t// Deliver bs from N l to Nj through Na by Algorithm 4\n6 while d = bs.next (1) do\n7 extract(Nj , d, SI,T );\t// Call Algorithm 1 based on skipping scheme\nFunction filter(SI, CD, F P, CF )\nInput: SI : {〈Ni , Nj〉}: data schema; CD : {Ni : CDi }\\| i ∈ [1, M]: column descriptors;\nF P : {pj }\\| j ∈ [1, \\|P \\|]: fetching paths; CF : { fk : 〈pk , ck〉}\\|k ∈ [1, \\|S \\|]: filters\nOutput : Records embedded in the output schema.\n8 bs = ∅; pc = ∅;\n9 for fk in CF do // Evaluate all of the filters.\n10 Get node Nk : CDk from CD based on fk → pk ;\n11 if (pc == ∅) then // Is the first operator?\n12\tInit bs = 1 with its capacity as same as \\|Nk \\|;\n13 else // On-demand deliver bitsets.\n14\tGet the leaf node Nl of pc;\n15\tFind the nearest ancestor Na of Nk and Nl ;\n16 delivery(Nl , Nk , Na , bs);\t// Deliver bs from Nl to Nk through Na by Algorithm 4\n17 while d = bs.next (1) do\n18\textract(Nk , d, SI,T );\n19 20\tif (∼ ck (T .Nk )) then\t// Evaluate filter based on the unit bs.set (d, 0);\tT .Nk // Pruning\n21 pc ← fk\n22 fetch( 4.2.3 conjunctive filters. Besides the cascading aspects of method by removing the bitset-driven filtering operations. Different from the bitsets based on a bitset “and” operation. We denote this merge-based strategy as As given in the algorithm, line 4 initializes a bitset for each filter corresponding bit. It iteratively checks the filtering condition in line 7 to produce the bitset for fk . After all the filters have been processed, it merges (in lines 11–16) their bitsets pc, F P, bs,T .new()); CORES-M: Merge-based Method. So far, we have presented the dependent pruning for CORES-C, we also develop a merge-based CORES-C, Algorithm 6 generates a bitset for each of the filters. It then merges all fk // Fetch valid units based on bs CORES-M. to remove the missing unit in its lbs[k] lbs onto a\nglobal bitset bs. In this stage, all of the payloads will be delivered to the first fetching node N P1 .\nIt first generates the node N P1 in line 9 and delivers each of the payloads similar to lines 13–16 in\nAlgorithm 5. The merging operations are accumulated by the bit-wise “and” operations shown in\nline 16. In the final fetching stage, it calls fetch in Algorithm 5 to obtain the fetching columns F P\nby line 17, respectively.\nACM Transactions on Storage, Vol. 15, No. 3, Article 16. Publication date: June 2019.\n\nALGORITHM 6: CORES-M: Merge-based execution based on filter-and-merge framework.\n\nFunction filterNocas (SI, CD, F P, CF )\n\nInput/Output: The input and output are as same as that of Algorithm 5.\n\n1 lbs[] = new lbs[\\|CF \\|];\t// Initialize a list of bitsets 2 for fk in CF do\t// Filter stage: evaluate all of the filters to produce local bitsets lbs 3 Get node Nk : Dk from CD based on fk → pk ;\n\n4 Init lbs[k] = 1 with its capacity as same as \\|Nk \\|;\n\n5 while d =lbs[k].next (1) do\n\n6\textract(Na, d, SI,T );\n\n7\tif (∼ ck (T .Na )) then\t// Evaluate filter based on the unit T .Na\n\n8\tlbs[k].set (d, 0);\t// Pruning\n\n9 N P1 =Leaf of p1 ;\t// Here, p1 denotes the first fetching path 10 bs = 1 with its capacity as same as N P1 ;\t// Initialize for the first fetching operator 11 for fk in CF do\t// Merge stage: merge local bitsets to bs for the first fetching node 12 Get node Nk : Dk from CD based on fk → pk ;\n\n13 Nk =Leaf of pk ;\n\n14 Find the nearest ancestor Na of Nk and N P1 ;\n\n15 delivery(Nk , N P1, Na , lbs[k]);\t// Deliver lbs[k] from Nk to N P1 using Algorithm 4 16 bs.and (lbs[k]);\n\n17 fetch(pk , F P, bs,T .new());\t// Fetch units at the first fetching node.",
+    "blockRange": [
+      189,
+      207
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0050",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 Analysis on Staging Costs",
+    "blockRange": [
+      208,
+      208
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Analysis on Staging Costs"
+    ],
+    "text": "Many storage systems concentrate on eliminating the unnecessary columns and rows on a tree-structured schema, in which the major costs generally come from IO and in-memory assembly. Their workloads are orthogonally derived from two basic operations, i.e., filtering and fetching. We denote a filter as several filtering conditions on a same leaf node. After all filters are applied, fetching operations extract units for fetching nodes. We consider the case where any two opera- tions share an ancestor node in a nested schema.\n\nMotivations of staging costs. To evaluate record-assembly overhead, as given in 3.3, we ab- stract the operations by three micro-operations, i.e., IO, deserialization, and regeneration. This three-stage method can measure both in-memory costs and IO costs. It is important for filtering-pushdown, as in this case only part of the units in a loaded block need to be filtered or regenerated. If we conduct a block-wise cost model without thorough consideration of operating dependencies, then we can hardly measure the unnecessary in-memory costs that can be progressively pruned by multiple filters. As we will analyze in the following, these in-memory costs might significantly im- pact the total performance especially when multiple filters are conducted on fast storage devices.\n\n4.3.1 Costs on Row-based Storage. Row-based storage generally reads data blocks into memory and deserializes all the fields. It checks the filtering conditions and fetches the desired fields. Given n nested records with their m fields R1,..., Rm across M blocks, the total cost of a query with s filtering fields {S1,... Ss } ⊆ {R1,..., Rm } can be formulated by\n\n∑n ∑m (\t) ∑s\n\nCR = M × CI O + CD (Rj ) + CO (Rj ) + CF (Sk ) ,\t(1)\n\ni=1 j=1\tk=1\n\nCORES: Towards Scan-Optimized Columnar Storage for Nested Records\t16:21\nwhere CI O denotes the cost of reading a block into the memory, (CD + CO )(Rj ) is the average cost\nof deserializing (CD ) and regenerating ( CO ) the jth field of each record, and CF (Sk ) is the average\ncost of checking the kth field for each record. In row-based databases, we generally assemble a\nrecord followed by filtering. The assembly costs can be formulated by the summation of deserial- ization cost CD and regeneration cost Let us take the two records given in Section 2 as an example. As shown in Figure 3, all of the\tCO on each field\tRj\tin a record.\nunits will take 32 blocks in row-based storage. Thus, we will read these blocks with M = 32 times\nof IOs. Also, we need to deserialize and regenerate all 32 units. Notice that in row-based storage the two arrays are also necessary given a nested schema. Finally, the filtering operations need to process 16 units (which can be referred to the bold units in the bottom part of Figure 1). Analysis. In the row-based storage engines, e.g., Avro [8] and AsterixDB [7], all of the fields will\nbe loaded from disks. Thus, for any query the IO cost is to read all the M blocks of the dataset, which\nresults in the total IO cost of pushdown, their total costs are regardless of the selectivity derived from the filtering operations. Given a number of operators on a nested schema, array-typed fields. 4.3.2 Costs on Naïve Column-based Storage. Trevni [8] and Parquet [2], load the columns that have been declared in a query. The storage only deserializes the relevant fields from the in-memory blocks and encapsulates them as records for the filtering and fetching operations in databases.\tM × CI O . Notice that as these row-based systems do not consider filter-\tCD potentially consists of iteration costs in Existing column-based storage engines, such as\nAs shown in Figure 1, node authors may produce an amplification of 2 because the two records in\npublications on average include two 4× publications. In practice, given the record cardinality of cations to estimate the unit numbers of nodes\tauthors. Similarly, node\tauthors and keywords\tkeywords has its unit amplification by publications, we can use these amplifi- , respectively. Given s filtering\nfields S1,..., Si ,..., Ss and p fetching fields P1,..., Pi ,..., Pp, we need to read ⌈n(Si )‖Si ‖⌉/B (or\n⌈n(Pi )‖Pi ‖⌉/B) blocks for each filtering field Si (or fetching field Pi ), where ‖Si ‖ gives the aver-\n∏d (Si )\nage length of a field Si and B denotes the block size. We abbreviate n(Si ) = n l =1 Rl (Si ) as the\nnumber of units in column S l along the path of field Si . To deal with all of the relevant fields, it will take the total costs of\ti , where Rl (Si ) denotes the unit amplification at an array-typed level s ⌈\t⌉ p\t⌈\t⌉\n∑ <u>n(S )‖S ‖</u> ∑ <u>n(P )‖P ‖</u>",
+    "blockRange": [
+      209,
+      216
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0052",
+    "type": "table",
+    "breadcrumb": [
+      "4.3 Analysis on Staging Costs"
+    ],
+    "text": "|  | <u>i</u> | <u>i</u> | <u>i</u> <u>i</u> |  |\n| --- | --- | --- | --- | --- |\n| CN | = CI O | + CI O | , | (2a) |\n|  | B |  | B |  |\n|  | i=1 | i=1 |  |  |\n|  | ∑s | ∑p |  |  |\n|  | + n(Si )CD | (Si ) + n(P | i )CD (Pi ), | (2b) |\n|  | i=1 | i=1 |  |  |\n|  | ∑s | ∑p |  |  |\n|  | + n(Si )CF | (Si ) + n(Pi | )CO (Pi ). | (2c) |\n|  | i=1 | i=1 |  |  |",
+    "blockRange": [
+      217,
+      217
+    ],
+    "page": 21,
+    "table": {
+      "rows": 10,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Analysis on Staging Costs"
+    ],
+    "text": "Recall the example shown in Section 2: Only the field adate has not been declared in the query.\nAs given in Figure 3, except for the two blocks of\tadate, there are 30 blocks to be read into memory.\nThese blocks will be deserialized and regenerated for analytical applications. Finally, the engine\nwill process 16 units in the filtering operations.\nAnalysis. This formulation removes the three-stage costs of irrelevant fields from the sub-\nequations, respectively. Different from Equation (1), the IO cost in Equation (2a) only contains\nthe clustered blocks of the relevant fields. In the context of nested schema,\tn(Si ) and n(Pi\t) detail\nthe numbers of units based on their field amplifications. It is clear that Equations (2b) and (2c)\nACM Transactions on Storage, Vol. 15, No. 3, Article 16. Publication date: June 2019.\n\n16:22\tW. Wen et al.\nrespectively include the deserialization and regeneration costs of the relevant fields, which is no\nlarger than the record-wise costs given in Equation (1).\n4.3.3 Costs on CORES-M. In this case, the filtering and fetching operations have similar behav-\niors in their staging costs. For s filters respectively on the fields S1,..., Ss and p fetching operations\nfor fields P1,..., Pp , if these filtering operations produce a total selectivity r , then the total cost of\nthe proposed CORES-M filtering method can be expressed as\ns ⌈\t⌉ p\n∑ <u>n(S )‖S ‖</u> ∑",
+    "blockRange": [
+      218,
+      219
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0054",
+    "type": "table",
+    "breadcrumb": [
+      "4.3 Analysis on Staging Costs"
+    ],
+    "text": "|  |  | <u>i</u> <u>i</u> |  |\n| --- | --- | --- | --- |\n|  | CM = CI O | + CS I OT (U (Pi ), n(Pi ), r ) , | (3a) |\n|  |  | B |  |\n|  | i=1 | i=1 |  |\n|  | ∑s | ∑p |  |\n|  | + | n(Si )CD (Si ) + n(Pi )rCD (Pi ), | (3b) |\n|  | i=1 | i=1 |  |\n|  | ∑s | ∑p |  |\n|  | + | n(Si )CF (Si ) + n(Pi )rCO (Pi ). | (3c) |\n|  | i=1 | i=1 |  |\n| Let us also take Figure 1 for example to demonstrate the effects of filtering selectivity. In this |  |  |  |\n| example, the total selectivity of the example query is 50% |  | , because the first filter will hit one record |  |\n| P1 by its cdate | , and all the other filters come | true on P1. In CORES-M, all the fields in record P2 | will |\n| be neither deserialized nor regenerated in the fetching stage. Thus, Equations (3b) and (3c) remove |  |  |  |",
+    "blockRange": [
+      220,
+      220
+    ],
+    "page": 22,
+    "table": {
+      "rows": 14,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Analysis on Staging Costs"
+    ],
+    "text": "their costs based on the total selectivity r . As the bit-wise operation costs are remarkably cheaper\nthan the deserialization costs, we do not consider the skipping overhead CS I O in Equation (2a) and\nthe cross-level translation costs in Equations (2) and (3). We will empirically analyze their effects in Sections 6.4 and 6.2, respectively. Analysis. In this cost model, only the satisfied units after filtering will be fetched. Thus, the cost of the fetching operations substantially depends on the selectivity of the filtering operations. In contrast, Equations (2b) and (2c) say that the fetching nodes in the naïve column-based storage will be fully deserialized without considering the pruning power of filtering operations. The fetching\nIO complexity in Equation (3a) is defined by T (U (Pi ), n(Pi ), r ), which denotes the block number\nof column Pi given a total selectivity r . As will be detailed in the following, it formalizes the IO\ncosts of loading the necessary blocks of fetching fields.\n4.3.4 Costs on CORES-C. (DNF), in which all the conjunctive parts can be separately resolved. In this article, we consider a series of conjunctive filters on a nested schema. We address the problems of how to exploit their pruning dependencies to speed up queries based on The filters in a query could be translated to a disjunctive norm form CORES-C. Let us suppose the filters\nin Equation (2) respectively have their selectivity rj \\|j = 1,..., s. We may expect the following\noptimized cost:\n∑s ∑p\nCC = CS I OT (U (Si ), n(Si ), r (i)) + CS I OT (U (Pi ), n(Pi ), r ) , (4a)\ni=1 i=1\n∑s ∑p\n+ n(Si ) r (i)CD (Si ) + n(Pi )rCD (Pi ), (4b)\ni=1 i=1\n∑s ∑p\n+ n(Si ) r (i)CF (Si ) + n(Pi )rCO (Pi ), (4c)\ni=1 i=1\n∏i−1\nwhere r (i) = j=1 rj gives the product of selectivity before the ith filter, and U (A) denotes how\nmany units in a block of column A, namely, U (A) = ⌊B/‖A‖⌋.\nACM Transactions on Storage, Vol. 15, No. 3, Article 16. Publication date: June 2019.\n\nIn the example in Figure 3, the selectivity of the first filter is 50% due to the fact that P2 can be pruned by its filtering condition on cdate. As we progressively remove the unnecessary units of P2, we will read only 16 blocks and process 7 units in the filtering operations.\n\nThe fine-grained IO cost function T (U (Si ), n(Si ), r (i)) formulates—to operate a percentage of r (i) of the entire n(Si ) units of column Si —how many blocks will be read from the storage. It has the worst IO complexity of\n\n<u>n(Si )</u>\n\nT (U (Si ), n(Si ), r (i)) = H (r (i), U (Si )) ,\t(5a)U (Si )\n\n⎧⎪ 1, U (Si ) ≥ r1(i )\n\nwhere H ((r (i), U (S )) = ⎨\t(5b)\n\ni ⎪\n\nr (i)U (Si ), otherwise.\n\n⎩\n\n<u>n(S<u>i</u> )r (i )</u>\n\nDiscussion. If Si is ordered on disk, then T (U (Si ), n(Si ), r (i)) can be simplified as ⌈ U (Si ) ⌉ and the cost per block in the skipping scheme equals to that of sequential IO, i.e., CS I O = CI O . We can apply this for a fetching operation by the product of selectivity r (for Pi ) instead of r (i) (for Si ). In general, we cannot make such a strict assumption. We suppose a certain percentage r (i) (or r) of units in column Si (or Pi ) are randomly distributed and expect the average number of the units in each block of a column. Equation (4a) formulates the IO costs by block-wise reading. It can be directly applied to the cases of using random-access-friendly storage devices, i.e., SSDs, where the skipping IO cost per block (CS I O ) nearly equals the sequential IO’s (CI O ). As for CS I O on HDDs, we need to take into account disk-seeking costs. Note here that CORES-C guarantees sequential disk seeks based on its skipping scheme.\n\nBenefits from filtering-pushdown. In retrieval applications, users generally introduce sev- eral filters in a query. From the viewpoint of storage, the total pruning power of these conjunctive filtering operations should not be ignored. Given all 26 million records of Pubmed, for example, a filter with keyword “intracellular” on title will produce 50K records, which results in a selec- tivity of 0.2%. An additional filter on cdate to find the publications in “recent 3 years” (suppose it only select 3% satisfied items in the publication history) will potentially reduce the total selectivity to 0.2% × 3% = 6 × 10−5 . We need to read 2.6 × 6 × 102 blocks in the worst case. Generally, for a field with a 10-byte length, it will take 2.6 × 10 5/64 blocks to store all its units given a 64KB block size. Thus, we will read at most 6 × 64/103 = 38.4% of the blocks for the query. It may speed up the highly selective query in the IO-bounded environment. Most importantly, as given in Equa- tions (4b) and (4c), the deserialization and regeneration costs can be linearly reduced as long as we gradually remove the invalid payloads by CORES-C.\n\nAnalysis of memory overhead. The memory overhead of CORES depends on the unit cardi- nality in the deepest level of a nested schema. Suppose the deepest level “L” has a unit cardinality of n(L); we consider the worst case where a filter and a fetching operation are both related to the deepest level. If a user enforces a bad plan to evaluate the filter on the deepest level ahead of others, then we will deliver payloads through the deepest level by rollup and then drilldown. In this case, we need to maintain 2n(L) bits in total. This might introduce 100MB memory overhead on 60GB TPCH dataset, in which the deepest level has 3.6 × 108 units in each of the 16 fields of Lineitem. If we consider multiple heavyweight leaf nodes, in the worst case the overhead would increase linearly with the summation of their unit cardinalities. We can introduce more partitions and evaluate CORES in a round-robin manner, such that the unit cardinality of each partition can be reduced as expected.\n\nFig. 8. A simple example of the block layout for the records in Figure 1, where 10 blocks are used to con- secutively maintain the units of the primitive and array-typed fields (each including a physical block). Each number in an array offers the global counter of the child units correlated to a parent unit. E.g., a number “2” in “authors” means that the first “authors” has two units in each of〈fname, lname, contact〉; and the following number “4” in “authors” implies the second “authors” has 4−2 units in each child node.",
+    "blockRange": [
+      221,
+      235
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 IMPLEMENTATION AND OPTIMIZATION",
+    "blockRange": [
+      236,
+      236
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "5 IMPLEMENTATION AND OPTIMIZATION"
+    ],
+    "text": "This section presents several implemental techniques. It also covers several practical problems of how to optimize storage in the MapReduce environment for data-intensive applications.",
+    "blockRange": [
+      237,
+      237
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 Implementation Details",
+    "blockRange": [
+      238,
+      238
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Implementation Details"
+    ],
+    "text": "We first present how to drive the proposed algorithms based on a Metadata manager. To con- secutively maintain each of the columns, a divide-and-conquer method is used to load large-scale datasets with limited memory. Next we show how to make better use of CORES in the MapReduce environment by revising the interfaces of Hadoop for better block locality.\n\n5.1.1 Filtering-pushdown Implementations. CORES has been implemented in Avro/Trevni. In addition to the introduction of bitset-based operations, it replaces their column-related compo- nents to drive CORES-M/C with filtering-pushdown. We implement all the algorithms given in this article and provide several interfaces to users to configure their filters. Given the filtering con- ditions, each has a pair of parameters〈path, condition〉and one can call filter() or filterNocas() to trigger CORES-C and CORES-M, respectively. For a series of filtering conditions, the executor first analyzes the relationships of the relevant fields based on Metadata manager. It will next call the filtering and fetching operators to generate a result iterator for users. Besides the Java source code of CORES, all the modified micro-benchmarks and query templates can be obtained from Github [9].\n\n5.1.2 Batch-Import with Limited Memory. For each primitive or array-typed node, we provide a node wrapper based on a list to maintain its units. We separately load each record and append the units to its corresponding wrapper. For the array-typed field presented in Section 3.2, we prepare an array column for this field to denote the one-to-many relationship from a parent to its children. Figure 8 shows how to load the records given in Figure 1. Suppose we have two records, i.e., P1, P2 ; each is composed of three levels of nodes. We read a record and parse it guided by the nested schema given in Figure 1. For the two array-typed fields, i.e., {authors, keywords}, we build two arrays to map each parent unit to its child units. As shown in Figure 8, the authors field of record P1 has two instances in its child nodes; each in turn includes three units in the fields {fname, lname, contact}. We initialize the first counter by “2” and append it to the array field. Afterwards, two units of each child node will be separately appended to a node wrapper. Similarly, the counter in keywords will be increased by “4” to encapsulate four words as its child units in P1 . The encapsulation of P1 will be finished after its four primitive fields have been appended to their wrappers. In the following, the units of each column of P2 will be similarly appended after the wrapped units of P1 .\n\nIn practice, one can hardly guarantee enough memory to load all the records in “one shot.” Thus, we conduct a divide-and-conquer strategy to load large-scale datasets with a memory budget. Once the memory is used up in its construction phase, it dumps the in-memory wrappers into a disk file and continues with the rest of the records. In its merge phase, it loads the units from the slicing files and appends them to the final global image. In this phase, the counters in all the one-to-many arrays are incrementally maintained.\n\n5.1.3 Revising MapReduce Interfaces for Better Block Locality. It should be mentioned that the proposed algorithms, i.e., CORES-M/C, can be directly applied to MPP databases if we uniformly partition the nested records based on their primary keys. In the paradigm of MapReduce (e.g., HDFS in Hadoop), the fixed-size blocks in a file will be distributed across different nodes. If we build a single file for all of the records, then the delivery process of CORES-M/C may result in inferior parallelism as only one Mapper will deal with the dependent filter-and-fetch operations. Thus, we partition the nested records based on the primary key in the topmost level of the nested schema. We extend FileInputFormat of HDFS/Hadoop to guarantee that each Mapper can be executed in one of the nodes to read a local file in this node. We implement its method, say createRecordReader, to forward a local path to each Mapper. A Mapper will call CORES to do filter-and-verify operations on a local file. In this setting, all nodes will execute CORES-M/C in their Mappers separately. Notice that, in this partitioning context, the “global counters” only take effect in the local file of a partition.",
+    "blockRange": [
+      239,
+      243
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0060",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 Boosting Conjunctive Filters",
+    "blockRange": [
+      244,
+      244
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Boosting Conjunctive Filters"
+    ],
+    "text": "Based on Algorithm 5, each operator only considers the units that have been hit by all the previous operators. For a nested schema, we need to consider both the selectivity of each operator and the path of its intended node. In this article, we suppose selectivity has been given by an optimizer.\n\nIn the literature, many platforms (e.g., Trevni) iteratively enforce filters. The filters will be ap- plied based on the assembled records. We denote it as Rotatory Iteration-based Processing Strategy (RIPS). In contrast, CORES scans the units of each column in batch. This would help us to skip some of the blocks when we take into account the selectivity of previous filters. Figure 9 compares them by block-wise operations, where all the units are consecutively stored in 50 blocks. As RIPS sepa- rately applies the filters to each record, it will seek a block to check each filtering condition on a record. In contrast, for each filter, CORES scans all the units of a column to guarantee sequential IO. In this example, CORES incurs 4 random seeks but RIPS incurs 11. Moreover, the dependent pruning of CORES-C could progressively reduce deserialization costs, especially when highly se- lective filters are conducted on a schema.\n\nThe example in Figure 9 does not consider the selectivity and the cardinalities of different levels. It performs the filters according to the order of the columns in the storage. In the nested schema, the costs of various filtering orders are highly different due to the variant unit cardinalities in the hierarchical paths. When we choose a filtering order in CORES-C, we need to take into account Fig. 9. Comparison between CORES-M and RIPS. The blocks with grey labels are skipped in CORES-M.\n\nFig. 10. Illustration of the effects of different filtering orders (“CORES-C-3” results in the smallest costs).\n\nboth of the factors. We next address the costs of these filters when their intended nodes have variant unit cardinalities.\n\nPrecondition. Suppose the three filters (respectively on publications.authors.fname, publica- tions.keywords.word, and publications.cdate) have the same selectivity 50%, and the total blocks occupied by the three paths are 2,4,1. For clarity, let us also suppose the units in all of the blocks are equal length. We want to decide an optimal order in CORES-C.\n\nEffects of pruning orders. We illustrate the effects of different pruning orders based on Figure 10. From Equation (4), we can estimate the computational complexity as follows:\n\n• Product of selectivity. We may expect decreasing product of selectivity of the consecutive filters, which significantly impacts the total processing time due to dependent filtering.\n\n• Block counts. As shown in Figure 9, column cdate has only one block #24, thus its related filter f3 will deal with the units in this block. Similarly, f1 (on authors.fname with blocks #2, #3) and f2 (on keywords.word with blocks #20−#23) will handle 2 and 4 blocks, respectively.\n\n• Workload of the filters. Suppose it will take time δ to deserialize and filter the units in one block; the complexities of three filtering orders can be modeled as follows:",
+    "blockRange": [
+      245,
+      254
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Boosting Conjunctive Filters",
+      "• Workload of the filters. Suppose it will take time δ to deserialize and filter the units in one block; the complexities of three filtering orders can be modeled as follows:"
+    ],
+    "text": "—f1→f2→f3. When f1 comes, all four blocks of authors.fname need to be handled, thus we need to pay 100% × 2δ processing time. Due to its selectivity of 50%, half of the units will be pruned. Thus, half of the correlated publications will be pruned due to rollup. Based on drilldown, the second filter f2 will deal with the residual half units in keywords.word, resulting in 50% × 4δ processing time. Due to the “any” semantics of drilldown, f3 will handle one unit on cdate, i.e., 1 × 50%δ (we have two units in cadate). It takes 100% × 2δ + 50% × 4δ + 1 × 50%δ = 4.5δ total time.\n\n\n![image](images/10.1145_3321704/image_008.png)\n\n\n![image](images/10.1145_3321704/image_009.png)\n\n— f2→f1→f3. Its first filter f2 will pay 4 × 100%δ processing time on the four blocks of key- words.word. Next, after rollup and then drilldown, f1 will take at least 2 × 50%δ processing time on authors.fname. Finally, f3 will take at least 1 × 50%δ processing time due to the “any” semantics of drilldown. The total processing time is 5.5δ .\n\n— f3→f1→f2. When f3 comes, the units on cdata will be completely handled, which results in the processing time of 1 × 100%. Next, after drilldown based on the residual one publi- cations, half of the units in authors.fname will be handled at the cost of 2 × 50%. If there exists at least one unit in authors.fname satisfies f1, then the residual after rollup and then drilldown. Thus, we will pay another 4 × 50% processing time on f2. Thus, the total time is (1 × 100% + 2 × 50% + 4 × 50%)δ = 4δ .\n\nThus, the best order (CORES-C-3 in Figure 10) will produce the minimal deserialization and filtering cost of 4δ . Also, we may expect the smallest IO cost based on this order. We will read only eight blocks using order f3 :cdate (1)→ f1 :fname (1)→ f2 :word (2)→ p :abstract (4). It outper- forms others in both IOs and deserialization costs. However, it may result in random IOs compared to that of CORES-C-1. As the units in each column are scanned together, these random IOs are negligible due to the limited number of the filters.\n\nOptimal Pruning Order. As for the open problem of optimal filtering order, we suggest that a high-priority filter should have a small product of its selectivity and the intended unit cardinality. Suppose any two filters Fi , Fj respectively have their selectivities ri , rj on the two fields; Si , Sj , Fi should be executed first if the products (of their selectivities and unit cardinalities) satisfy ri ×\n\n∏d (Si )\n\nn(Si ) ≤ rj × n(Sj ). In practice, the unit cardinality n(Si ) can be estimated by n l =1 Rl (Si ) (as shown in Equation (2)).\n\nGiven the example in Figure 9, we can generate the best order CORES-C-3 because of\n\nr (f3 ) × n(cdate) = 50% × \\|u \\| < r (f1 ) × n(fname) = 50% × 2\\|u\\| < r (f2 ) × n(word) = 50% × 4\\|u\\|.\n\nIn our experiments, we always use this “small-product-first” criterion to arrange the filters.",
+    "blockRange": [
+      255,
+      266
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0063",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3 Usability Considerations in RDBMS",
+    "blockRange": [
+      267,
+      267
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 Usability Considerations in RDBMS"
+    ],
+    "text": "Based on the main idea of filtering pushdown, we next address the application problems of CORES in the context of RDBMS.\n\n5.3.1 Regeneration and Aggregation. CORES conducts a series of bitsets to regenerate the valid units of the fetching fields. As presented in lines 1–7 of Algorithm 5, the units are produced in batch when we extract them based on the fetching path. To facilitate the record-level operations in the application, we encapsulate the unit arrays to a collection of records by a tree-structured fetching schema. Stem from the root of a fetching schema, we scan the array of each fetching path to add a subset of units to a record. Similar to the counter range (which is called by line 5 in Algorithm 5) that has been given in each array-typed field in the filtering phase, the bitset corresponding to each fetching path has been maintained when we deliver the final filtering bitsets.\n\nGenerally, one can hardly accommodate all the records in memory. Thus, CORES conducts a global budget to drive the piecewise filter-and-fetch process. It conducts a batch size to confine the in-memory records to a maximal range. Once the scanned rows (of all the query-related fields) reach the size, it will wait for the user to call method next() to empty the cache. The wrappers mark the unit counters that have been scanned so far. The subsequent round continues the process from the counters in the previous round. After regenerating each record by CORES, we can also evaluate a filter to compare the units in different fields to support complex comparison between two leaves in a nested relation [11, 46].\n\nAnother interesting problem is how to perform on-demand aggregations in the column-based storage without encapsulating the related fields. CORES provides several query templates (such as SUM, COUNT, MIN, MAX, and AVG) for users to extend them as user-defined functions (UDF). As the regeneration cost on top of highly selective filters is relatively smaller than that of deseri- alization and IOs, we omit its analysis.\n\n5.3.2 Supporting Hierarchical Entities. We first address the applications whose schemas are built on flat tables with foreign key referencing [16]. It is well known that these references can help to resolve the redundancy problem with extra join overhead.\n\nIn the common case where a referencing side relies on the primary key of a target, it is trivial to embed the former as an array-typed field in the latter and group the former’s records by their referencing keys. Since the vast majority of ad hoc queries intend to concatenate multiple tables on account of their foreign keys, it has a complexity linear in the size of the nested records for a single scan [43]. In case of a join beyond foreign key, one can regenerate records respectively from hierarchical entities and then join them together. Interestingly, this model can be well supported by CORES, even if two tables do not have such a referencing relationship yet some of their fields may be frequently joined. This comes from the aspect of the union-based null values in CORES, in which each field in the nested schema reserves one bit for a unit to denote whether it is null. We detail this aspect as follows:\n\n• Method of union-based null values. For a field potentially to be null, we introduce a special union field to maintain an additional bit for each unit in the field. By this way, when we want to skip a certain number of units in a block, we can compute the number of bytes to be ignored using the bits. For example, as given in the variable-length field in Figure 5, we maintain the null indicators in the beginning of each block to drive the indication-locating- deserialization process.\n\n• Transformation from join to sequential scan along a path. Based on the union-based null values, we can construct a nested schema to accommodate several tables based on their frequent-joined keys, especially when most of the records in a high-level table includes multiple records in the tables on lower levels. Given a query along a path in the schema, we can scan the relevant columns sequentially based on the mapping strategy and exploit the null values in the parent nodes to guarantee its correctness.\n\n• Join between two nodes in different paths. If a user query does not include the frequent-join keys, then we will potentially join two nodes in different paths. In this case, we can only assemble records separately from different levels and then join them together. As the units of each column are maintained sequentially, the assembly costs on the nested schema will not significantly increase compared with that of flat schemas, and the join costs only depend on the cardinalities of the assembled records.",
+    "blockRange": [
+      268,
+      276
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 Usability Considerations in RDBMS",
+      "• Join between two nodes in different paths. If a user query does not include the frequent-join keys, then we will potentially join two nodes in different paths. In this case, we can only assemble records separately from different levels and then join them together. As the units of each column are maintained sequentially, the assembly costs on the nested schema will not significantly increase compared with that of flat schemas, and the join costs only depend on the cardinalities of the assembled records."
+    ],
+    "text": "As shown in Figure 11, two array-typed descendants C, D reference the primary key of P, but D does not have a foreign key to C. Suppose there exists a group of frequent joining keys on C and D, e.g., C.FK = D.FK ∧ A = B, we group D by〈FK (P ), B〉to embed it as a nested field of C following C’s composite fields〈FK (P ), A〉. If there exists a group in D whose composite fields〈1, 3〉do not appear in C, as given in Figure 11(a), then we insert a pseudo record into C with all null fields (except for〈FK (P ), A〉). We maintain its counter in the array of C to locate D : 〈1, 3〉and discard Fig. 11. Supporting hierarchical entities with cross-level pseudo mapping. D131 and D132 introduce a pseudo record 13 (with its fields denoted by “null”) in C, whereas C12 has no children in D.\n\nthe request for C with pseudo fields C : 〈1, 3〉. Reversely, if there is a record in C without entities in D, i.e., 〈2, 1〉, counter 4090 is duplicated (in the positions of〈1, 3〉, 〈2, 1〉in Figure 11(b)) in C’s array to discard scanning D : 〈2, 1〉.",
+    "blockRange": [
+      277,
+      278
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 EXPERIMENTAL EVALUATIONS",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "6 EXPERIMENTAL EVALUATIONS"
+    ],
+    "text": "To evaluate the proposed methods, we conduct intensive experiments based on single node and MapReduce. Next, we present the experiment setup with the details of workloads.",
+    "blockRange": [
+      280,
+      280
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1 Experiment Setup",
+    "blockRange": [
+      281,
+      281
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Experiment Setup"
+    ],
+    "text": "6.1.1 Target. We conduct the experiments on two workloads, of which the schemas are remark- ably different and yet the query patterns are quite similar. The purposes of our experiments are three-fold:\n\n• Evaluating the overhead of global counters. We want to evaluate the overhead of global coun- ters that have been introduced to support one-to-many relationships in a nested schema. We will compare CORES with its baseline, i.e., Trevni/Avro [8], including space efficiency, data load time, and column-assembly time. In the experiments, the column assembly will extract a certain number of fields without pruning units.\n\n• Measuring the benefits of filtering-pushdown in variant-selectivity queries. We will evaluate the two methods (i.e., CORES-C and CORES-M) of CORES using variant-selectivity queries on two different workloads. Based on different storage devices, we will compare CORES with existing storage engines. Moreover, the staging costs of CORES-C/M will be detailed to reveal why the proposed methods outperform others.\n\n• Measuring the superiority of CORES in distributed environments. We will evaluate CORES in the MapReduce environment and compare it with state-of-the-art analytical platforms on top of different storage engines. By conducting the experiments with different configu- rations, we evaluate CORES based on the standard MapReduce interfaces and our revised implementations.",
+    "blockRange": [
+      282,
+      285
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Experiment Setup",
+      "• Measuring the superiority of CORES in distributed environments. We will evaluate CORES in the MapReduce environment and compare it with state-of-the-art analytical platforms on top of different storage engines. By conducting the experiments with different configu- rations, we evaluate CORES based on the standard MapReduce interfaces and our revised implementations."
+    ],
+    "text": "6.1.2 Platforms. We utilize a single-node server to measure the overhead of global counters and the benefits of filtering-pushdown. We introduce only one thread in the experiments to reduce scheduling impact. As for the distributed experiments, we will evaluate the analytical platforms and storage engines based on a cluster with eight work nodes.\n\nOur single-node server, namely, Dell PowerEdge R730, has two Intel Xeon ES-2640 CPUs with 8 cores each and 320GB SCSI disk with about 180MB/s IO throughput. To measure the proposed 16:30\n\n\n![image](images/10.1145_3321704/image_010.png)",
+    "blockRange": [
+      286,
+      288
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0071",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## W. Wen et al.",
+    "blockRange": [
+      289,
+      289
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "**Table 2. Comparison of the Filters in the Original and Modified TPCH Queries**\n\n| Q# | Filters of original Query along P-PS-L | Filters of Modified Query along path P-PS-L |\n| --- | --- | --- |\n|  | l_quantity <= @quantity | l_quantity <= @quantity |\n| 06 | l_discount BETWEEN @d -0.01 AND @d + 0.01 | l_discount BETWEEN @dc1 AND @dc2 |\n|  | l_shipdate BETWEEN @d AND @d + 1 year | l_shipdate BETWEEN @date1 AND @date2 |\n| 14 | l_shipdate BETWEEN @d AND @d + 1 month | l_shipdate BETWEEN @date1 AND @date2 |\n|  | A DNF with three conjunctive parts each including | Simplified as one group of conjunctive filters |\n|  | p_brand = @brand | p_brand = @brand |\n|  | p_container IN { \"SM CASE\" ...} | p_container IN @cntset |\n| 19 | p_size BETWEEN 1 AND 5 | p_size <= @size |\n|  | l_quantity BETWEEN @q AND @q + 10 | l_quantity BETWEEN @qty1 AND @qty2 |\n|  | l_shipmode IN { \"AIR,\" \"AIR REG\"} | l_shipmode IN @modeset |\n|  | l_shipinstruct = \"DELIVER IN PERSON\" | l_shipinstruct = \"DELIVER IN PERSON\" |\n|  | Additional Joins based on the results of | Simplified as the project on the results of |\n| 20 | p_name LIKE @COLOR% | p_name IN @nameset |\n|  | l_shipdate BETWEEN @d AND @d + 1 year | l_shipdate BETWEEN @date1 AND @date2 |",
+    "blockRange": [
+      290,
+      290
+    ],
+    "page": 30,
+    "table": {
+      "rows": 15,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "As shown in the bold parts, the differences between both query sets are two-fold: (1) MQ19 and MQ20 choose part of their\n\noriginal filters; and (2) the modified queries conduct variant parameters to generate different selectivity.\n\nmethods on flash drives, we also configured four Samsung SSD 850 flash drives in the server with total read speeds up to 1.8GB/s. Our cluster is composed of eight work nodes that are connected by a 40Gb/s InfiniBand network. Each node includes 128GB memory and two AMD Operon (tm) 6174 CPUs run at 800MHz.\n\n6.1.3 Workloads. We choose two workloads in the experiments to evaluate the performance of CORES in the applications of OLAP and documentation retrieval.\n\nIn the first workload, three tables of TPCH [6], i.e., Lineitem, Partsupp, and Part are used to build a three-level nested schema as given in Figure 11. We generate TPCH datasets with different scales. We evaluate a ×60-scale dataset (denoted by TPCH-S) on the single-node server, and compare the distributed platforms on the eight-node cluster with a 200×-scale dataset (i.e., TPCH-MR). Also, we evaluate CORES with the scales of 600× (TPCH-MR-3) and 1,800× (TPCH-MR-9) to measure its scalability. We modify four queries Q-6, Q-14, Q-19, and Q-20 [6] to evaluate their filtering and fetching components with different selectivities. These modified queries are denoted by (TPCH-)MQ06, MQ14, MQ19, and MQ20, of which the filters in the original and modified queries are compared in Table 2.\n\nThe second workload, i.e., Pubmed, comes from a real documentation retrieval application. It includes 12 million records from Medline [10] with a nested schema consisting of more than 100 nodes. We choose four frequently asked query patterns from its WebUI and regularize their filter- ing conditions to generate different selectivities. Table 3 summarizes the schema of Pubmed [10], where each Inner node has some children and a Leaf denotes a primitive node. A query on Pubmed generally includes multiple nodes across different levels. Recall the example query in Section 2: keywords and authors are two array-typed nodes at Levels 4 and 5 in Pubmed. Both share their nearest ancestor publications (at Level 2). Stemming from publications, we obtain the Leaf nodes abstract, title, and cdate at Levels 5, 4, and 3, respectively. In this use case, the correlation is much more difficult than that of TPCH.\n\nThe statistics of the two datasets are given in Table 4, where the nested records of TPCH are counted along the hierarchical schema progressively.",
+    "blockRange": [
+      291,
+      297
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## CORES: Towards Scan-Optimized Columnar Storage for Nested Records",
+    "blockRange": [
+      298,
+      298
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "CORES: Towards Scan-Optimized Columnar Storage for Nested Records"
+    ],
+    "text": "Table 3. Statistic of Pubmed Schema, Counting the Nodes in Different Levels\n\n16:31",
+    "blockRange": [
+      299,
+      300
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0076",
+    "type": "table",
+    "breadcrumb": [
+      "CORES: Towards Scan-Optimized Columnar Storage for Nested Records"
+    ],
+    "text": "| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | All |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Inner | 1 | 2 | 17 | 18 | 12 | 3 | 0 | 53 |\n| Leaf | 0 | 0 | 9 | 22 | 31 | 35 | 9 | 106 |\n| All | 1 | 2 | 26 | 40 | 43 | 38 | 9 | 159 |\n| Array | 0 | 0 | 12 | 6 | 1 | 1 | 0 | 20 |",
+    "blockRange": [
+      301,
+      301
+    ],
+    "page": 31,
+    "table": {
+      "rows": 5,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0077",
+    "type": "table",
+    "breadcrumb": [
+      "CORES: Towards Scan-Optimized Columnar Storage for Nested Records"
+    ],
+    "text": "**Table 4. Datasets, Counting the Records of Three TPCH Tables**\n\n|  |  | as n(Part) × n(Partspp) × n(Lineitem) |  |  |\n| --- | --- | --- | --- | --- |\n| Dataset | Record # | Size(GB) | Scale | Format |\n| Pubmed | 1.2 × 107 | 29 | – | JSON |\n| TPCH-S | 1.2 × 4 × 7.5 × 107 | 53.3 | 60× | TEXT |\n| TPCH-MR | 4 × 4 × 7.5 × 107 | 177.7 | 200× | TEXT |\n| TPCH-MR-3 | 12 × 4 × 7.5 × 107 | 533.1 | 600× | TEXT |\n| TPCH-MR-9 | 36 × 4 × 7.5 × 107 | 1,599.3 | 1,800× | TEXT |",
+    "blockRange": [
+      302,
+      302
+    ],
+    "page": 31,
+    "table": {
+      "rows": 7,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0078",
+    "type": "text",
+    "breadcrumb": [
+      "CORES: Towards Scan-Optimized Columnar Storage for Nested Records"
+    ],
+    "text": "6.1.4 Settings. We conduct different parameters in the query templates as given in Appendix A As for the modified TPCH queries, we keep their query skeletons and regularize their filtering conditions. We generate the uniform selectivity or purposes of fairness. We expect that both the total selectivity of a query equals to a fixed value and the selectivities of all the filters in each query are uniformly distributed. Users can execute any form of conjunctive filters based on CORES. The query conditions and selectivities of both workloads have been published in the project report [9]. It should be mentioned that not only the tables adopted in our experiments include the main workloads of the original benchmark, but also the regularized selectivities can cover that of the original query.\n\nTo investigate the IO behaviors of CORES, we compare it with three competitors, including AsterixDB-0.9.2 [7], Avro/Trevni-1.9 [8], and Parquet-1.6 [2]. We use 32KB as the block size and fix the batch size by 1,000 in CORES-M(C). We set the block size of Avro/Trevni by 64KB and set the row group size of Parquet by 128MB. Except for the loading memory of Trevni (which needs another 64GB memory for data loading), we limit Java Heap Size by 4GB (-Xmx4g) to evaluate the competitors. It should be mentioned that the memory overhead of CORES is less than 200MB when we conduct the batch size by 1,000. This can be estimated as follows.\n\nGiven a 60GB TPCH dataset in a single partition, the deepest level (Lineitem) will take about 3.6 × 108 bits (i.e., 45MB memory) to maintain a bitset. In all of the queries, the deepest level will be delivered at most twice (i.e., a rollup and a drilldown). As the bitsets on higher levels are smaller than that of Lineitem by one order of magnitude, we require no more than 100MB memory to main- tain the bitsets. In addition, the cache of 1,000 nested records will take at most 1,000 × 4 × 7.5 × 100 bytes, i.e., 3MB. Thus, 200MB memory is enough to support filtering-pushdown. Although the schema of Pubmed is more complex than TPCH, the deepest level of Pubmed has less than 3.0 × 107 units, such that the overhead of bitsets on Pubmed is much less than that of TPCH.\n\nWe conduct Hadoop-2.7 to compare CORES to Hive-3.0.0 [1] (run on both MapReduce and Tez-0.9 [4]), Spark-2.0 [3], and AsterixDB-0.9.2 on top of different storage engines in the MapReduce environment. We conduct 4GB memory in each executor, e.g., the NCNode of Asterix and the vcore of MapReduce (or Tez) for these analytical platforms.\n\n16:32",
+    "blockRange": [
+      303,
+      307
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0079",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## W. Wen et al.",
+    "blockRange": [
+      308,
+      308
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "Table 5. Comparison of the Database Sizes and Their Loading Time, Where the Loading Time of CORES are Divided into (L)ocal Loading and (M)erging Time",
+    "blockRange": [
+      309,
+      309
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0081",
+    "type": "table",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "| Dataset |  | TPCH |  | Pubmed |\n| --- | --- | --- | --- | --- |\n| System | Size(GB) | Time(s) | Size(GB) | Time(s) |\n| Asterix | 85.3 | 2,959.9 | 41 | 1,812.2 |\n| Avro | 45.6 | 1,592 | 23 | 980.6 |\n| Trevni | 45.3 | 1,563.8 | 22 | 904.7 |\n| Parquet | 28 | 2,336 | 15 | 1,308 |\n| CORES | 50 | 2,157.5(L) + 512(M) | 25 | 1,242.1(L) + 336.4(M) |",
+    "blockRange": [
+      310,
+      310
+    ],
+    "page": 32,
+    "table": {
+      "rows": 7,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "The memory usage of Trevni is more than 50GB.",
+    "blockRange": [
+      311,
+      311
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0083",
+    "type": "table",
+    "breadcrumb": [
+      "W. Wen et al."
+    ],
+    "text": "**Table 6. Comparison of Column-assembly Costs with Both Cold and Hot Caches on Workload TPCH-S**\n\n| Storage |  | Cold | cache |  |  | Hot | cache |  |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Query | MQ06 | MQ14 | MQ19 | MQ20 | MQ06 | MQ14 | MQ19 | MQ20 |\n| CORES/WF | 94.81 | 94.53 | 129.13 | 51.49 | 88.33 | 85.59 | 120.10 | 46.44 |\n| CORES/NF | 119.01 | 117.28 | 270.37 | 74.74 | 91.86 | 84.51 | 255.86 | 64.33 |\n| Trevni | 169.70 | 86.03 | 243.53 | 59.88 | 170.39 | 72.84 | 229.84 | 58.61 |\n| Avro | 282.01 | 257.60 | 306.90 | 257.08 | 262.04 | 153.01 | 285.99 | 174.62 |",
+    "blockRange": [
+      312,
+      312
+    ],
+    "page": 32,
+    "table": {
+      "rows": 6,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0084",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.2 Experiments on Loading and Column-Assembly Efficiency",
+    "blockRange": [
+      313,
+      313
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "6.2 Experiments on Loading and Column-Assembly Efficiency"
+    ],
+    "text": "Based on the single-node server, we measure the loading efficiency and space usage on two datasets Pubmed and TPCH-S, of which the statistical details are given in Table 4. We also count the car- dinalities of the TPCH datasets along their cascading paths.\n\n6.2.1 Loading Efficiency. As given in Table 5, as a general-purpose BigData Management Sys- tem (BDMS), Asterix [7] constructs a self-descriptive storage, which requires more space and load- ing time than others due to the construction of its primary index. In the other four storages, Parquet with row group requests the smallest space usage, at the cost of a 50% increase of the loading time compared to Avro/Trevni. The space of CORES is 9% more than Avro due to the global counters of array-typed fields. In addition, the loading time of CORES can be divided into two parts, respec- tively denoting the local loading time and merging time (as shown in Table 5). Its local loading time is comparable to Parquet and Avro/Trevni. The merging cost of CORES is necessary: (1) We always failed to load in Trevni by using a memory budget that is smaller than a dataset; (2) We also failed in Parquet when we use a memory budget that is smaller than the size of its row group; (3) CORES adaptively dumps each local slice, which guarantees its stability in variant data size at the cost of merging all the local slices. In all of the experiments, CORES can successfully load any scale of records with 1GB memory budget, whereas Trevni requires more than 50GB memory to load data.\n\n6.2.2 Comparisons of Column-assembly Costs. We evaluate the column-assembly experiment based on CORES and its baseline Trevni/Avro. For all of the filtering conditions in each query, we regularize their parameters with 100% selectivity to verify whether the global counters and skipping scheme might introduce extra costs in column assembly. We respectively enable (denoted by CORES/WF) and disable (CORES/NF) the aspect of filtering-pushdown in CORES and give the runtime as shown in Table 6. From the results, it is clear that CORES is comparable to Trevni (both are much faster than Avro). As CORES/WF applies filters in the storage, it only considers the fetching units without assembling the filtering units. CORES-NF needs to assemble all the units of Fig. 12. In-memory runtime of TPCH-S queries by evaluating the queries after a round of warmup stage.\n\nFig. 13. On-disk runtime of TPCH-S workloads, where the system memory is cleared before each query.\n\nthe relevant fields. Its column-assembly costs are at most 20% larger than Trevni due to the larger overhead of global counters (compared with the incremental counters of Trevni).",
+    "blockRange": [
+      314,
+      318
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0086",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.3 Efficiency Comparisons",
+    "blockRange": [
+      319,
+      319
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "6.3 Efficiency Comparisons"
+    ],
+    "text": "Next, We compare the on-disk and in-memory efficiencies of all the competitors. The query tem- plates given in Appendix A are evaluated on two nested schemas, respectively using both cold and hot caches. The query selectivities have been regularized by different parameters [9]. We analyze the experiments in terms of the total selectively of each query.\n\n6.3.1 Deserialization Speedup. When we execute queries on hot cache, we can ignore the IO cost due to our huge physical memory. As given in Figure 12, it is clear that the three column-based storages (Trevni, Parquet, CORES-M/C) are remarkably better than the two row-based competitors Asterix and Avro. CORES-C outperforms CORES-M, Trevni, and Parquet by 3.1×, 4.9×, and 5.7×, respectively. Due to the reduced deserialization costs, the superiorities of CORES-C to CORES-M and Parquet are respectively more than 9× and 21× in very high selectivity (less than 104). It is not surprising: As shown in Equation (1), although most of the queries only address less than 10 fields in a query, the row-based storage will deserialize the units for all the (more than 30) fields in the given schema. It should be noticed that the superiority of CORES is much more significant on dataset Pubmed in this hot-cache setting, which makes the runtime of CORES too small to see in the figures.\n\n6.3.2 Efficiency Comparison Using Hard Drives. Figure 13 gives the TPCH-S results on cold cache, where all caches are cleared before each query. In this IO-intensive environment, the major costs come from block reads. Also, the column-based storages are significantly better than the other row-based competitors. Recall the DB size in Table 5: Asterix takes 1–2× more space compared to others, which results in longer runtime due to the IO bottleneck. In the column-based storages, less than 10% of the total records need to be loaded in memory, which shifts the bottleneck from IO to the deserialization. Thus, in Figure 13, we observe that CORES-C is on average 46% superior to CORES-M and is 2.4× better than Parquet.\n\n\n![image](images/10.1145_3321704/image_011.png)\n\n\n![image](images/10.1145_3321704/image_012.png)\n\nFig. 14. On-disk runtime of four queries on Pubmed with the system memory cleared before each query.\n\nWe also evaluate the experiment on Pubmed, which has skewed unit lengths in different fields. From the criterion of the filtering order given in Section 5.2, we arrange the conjunctive filters by the products of their cardinalities and selectivity. Many fields of Pubmed are irrelevant to the queries; the superiorities of the column-based storages in Figure 14 are more significant than what they achieved on TPCH-S. In Figure 14, the efficiencies of CORES-M and CORES-C are on average 1.7× and 2.1× superior to Trevni. As Q1 and Q4 on Pubmed need to fetch several “wide” fields [9], their runtime remarkably decreases when using highly selective filters in CORES-C. The queries Pubmed-Q3/4 are widely used in practice. For example, users are generally interested in the details of these “wide” fields (e.g., abstract and ISSN), but their available filtering conditions only include some “fuzzy” information (such as a few of keywords or part of the name of authors).",
+    "blockRange": [
+      320,
+      326
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0088",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.4 Investigation on IO Costs",
+    "blockRange": [
+      327,
+      327
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0089",
+    "type": "text",
+    "breadcrumb": [
+      "6.4 Investigation on IO Costs"
+    ],
+    "text": "Next, we detail the costs in IO-intensive environments. We depict the essential behavior of the common filters with a skipping strategy. We detail the staging costs of our column-based methods and compare them with state-of-the-art systems. We will highlight the effect of the skipping step to analyze the IO characteristics of CORES using both HDDs and SSDs.\n\n6.4.1 Behavior of Sequential Scan. We first conduct a micro-experiment to measure the skipping scheme in sequential scan. By recording the seeking positions of all the queries, we trace their average skipping blocks in different selectivities. We denote the skipping step as the number of the ignored blocks between two successive reads. It can be computed by (p[i] − p[i − 1] − 1)/BS, where p[i − 1] and p[i] are the seeking positions of two consecutive reads and BS is block size. Suppose the first block has been completely scanned; the traditional storage should next request the second block for sequential scan. In CORES, as given in Algorithm 5, a certain number of blocks (e.g., two blocks) may be potentially skipped based on the bitsets (as long as the units in the blocks [2 : 3] have been pruned by the foregoing filters). In this case, the block manager will next read the fourth block by skipping blocks [2 : 3]. Thus, the second read will seek to position 3BS, which results in a skipping step of 2.\n\nThe first micro-experiment sequentially records the IO positions of each query. To characterize the skipping scheme, we measure the workloads using the IO positions of four queries of TPCH-S. Based on different selectivities, we consequently plot the seeking distances (each is derived from the seeking difference of any two consecutive IO requests) of the four queries as given in Figures 15(a)–15(d). From the results, it is clear that the four queries have similar IO behaviors. Given a large selectivity value (e.g., 10−1), CORES-C can hardly skip blocks (with 32KB seeking distances given in the figures) in both filter and fetch stages. In contrast, a higher selectivity 10−3 may potentially result in 64KB seeking distances, each of which will skip one block. If we consider the selectivity of 10−5, then the seeking distance will gradually increase when we evaluate the cascading filters (as shown in Figures 15(c) and 15(d)).\n\n\n![image](images/10.1145_3321704/image_013.png)\n\nFig. 15. Tracing IOs of TPCH-S queries using CORES-C with different selectivities and 32KB blocks.\n\nFig. 16. Skipping behaviors of the analytical workloads in the two operational stages and IO cost compar- isons using different skipping steps with variant-size blocks on both HDD and SSDs. (In the figures, the prefix “B” stands for the specified block size of each experiment.)\n\nBased on the aforementioned measure methods, we evaluate the average skipping steps. By trac- ing filtering and fetching operations on both workloads, Figures 16(a) and 16(b) plot the average skipping steps in all the selectivities. The skipping steps in the fetching operations are much more remarkable compared to that of filtering (a smaller percentage in the y-axis denotes a larger filter ratio). It is reversely related to the selectivity derived from the entire filters. Figure 16(c) gives the average skipping steps of all the operations, which exhibits sub-linear increase when we exponen- tially decrease the selectivity. As the product of selectivities is non-increasing, the skipping step will not decrease in each query.\n\nFor evaluating the skipping IO characteristics, we conduct a micro-benchmark on a 30GB file by scanning the fixed-size blocks with different skipping steps. We plot the runtime of sequential reads with variant skipping steps on HDD, as shown in Figure 16(d). It is clear that in most of the settings, a larger skipping step is generally faster due to less “hitting” blocks. Notice that in Figure 16(d), some of the IO efficiencies have their measurements less than 1GB/s, which is much faster than the maximal throughput (180MB/1s) of the physical HDD. To figure out the skipping IO characteristics, we trace the physical throughput with iostat. As shown in Figure 16(e), it is clear that the IO throughput on HDD remarkably decreases when we increase the skipping steps in a small range. When the skipping steps are very large, e.g., ≥8 × 64KB or ≥32 × 16KB, we only observe a slight decrease of the IO throughput. As the IO efficiency is measured by the reading runtime per 1GB Fig. 17. Comparisons of staging costs on TPCH-S (the first row) and Pubmed (the second row) with HDD. The three-stage (IO, filtering, and regeneration) costs of CORES-M/C are given from bottom up.\n\ndata with the skipping scheme, we plot Figure 16(f) by timing each point in Figure 16(e) with its skipping step. It is clear that the traced IO throughput in Figure 16(f) is consistent with the IO efficiency shown in Figure 16(d). The similar tendency also appears on SSD, which can be referred to in Figures 16(g) and 16(h).\n\n6.4.2 Benefits from Payload Delivery. Based on HDD, this experiment is used to measure the staging costs formalized in Equations (2) and (4). To detail the staging costs of CORES, we execute the queries with cold cache based on the nested datasets of TPCH-S and Pubmed. We evaluate CORES-M and CORES-C separately and compare them with two column-based storages Trevni and Parquet. We execute command “echo 3 > /proc/sys/vm/drop_caches” before each query. In Figures 17–18, the runtime of CORES is divided into three parts from bottom up,2 respectively denoting the costs of IO, deserialization, and regeneration.\n\nFigure 17 gives the staging costs of CORES with decreasing selectivity. As given in Section 4.2, both CORES-M and CORES-C essentially apply the skipping scheme in their fetching phases. They are on average 0.7–1.1× (and 1.7–2.1×) superior to Trevni on TPCH-S (and Pubmed). As the dependent pruning in CORES-C needs to process fewer units than CORES-M, its deserialization costs significantly decrease. It is clear that CORES-C usually outperforms CORES-M in the figures. In Figure 17, the IO costs of CORES-C seem to be heavier than that of CORES-M. We ascribe this to our IO tracing method: We trace the IO cost by summating the runtime of all the block-wise reads. As prefetching and clustering techniques are quite common in modern disks, the file system always works in parallel with application-level operations, such as deserialization. As shown in the middle parts in the figures, it is clear that the deserialization costs of CORES-C are much smaller than that of CORES-M, indicating that the former’s IO requests are more frequent than the latter’s. Therefore, the frequent IO requests in CORES-C might take longer block-wise reading time due to rotational latency of the hard drives. In CORES-M, however, the file system has enough time to prefetch the following blocks due to heavier deserialization cost per block, which results in shorter tracing time in each block-wise read. In other words, although the total IO requests of CORES-M\n\n2Regarding impact of the code instrumentations, we evaluate each query based on CORES-M/C, respectively enabling and disabling our tracing interfaces. The code instrumentations themselves introduce little overhead.\n\n\n![image](images/10.1145_3321704/image_014.png)\n\nFig. 18. Comparisons of three-stage costs by respectively evaluating TPCH-S and Pubmed with SSDs. In the three-stage costs of CORES-M/C, the (bottom) IO costs are very small due to the fast SSDs.\n\nare generally no less than that of CORES-C (as analyzed in Sections 4.3 and 6.4.1), the IO cost working in parallel with deserialization (in CORES-M) does not reflect in these figures.\n\n6.4.3 Delivery Benefits on SSDs. Next, we evaluate the experiments on SSDs to measure the proposed methods. From Section 6.4.1, we know that our SSDs are faster than HDD by one order of magnitude in most of the skipping steps. In this setting, it could be efficient to do on-demand skipping reads during the consecutive filtering progress.\n\nFigure 18 gives the staging costs of CORES-M/C. It compares their runtime with Trevni and Par- quet. In the figures, it is clear that the superiority of CORES-C is more significant than the results shown in Figure 17. On average, it outperforms CORES-M by 2×, and is 3.7× and 4.9× better than Trevni and Parquet, respectively. As shown in the two figures, the improvement is more significant on the TPCH-S workloads. As analyzed in the previous experiment, the schema of TPCH-S is much simpler than that of Pubmed, such that the similar query requirements in the workloads may result in less deserialization and regeneration costs in TPCH-S. In other words, the TPCH-S workloads are more likely to be IO-intensive on HDD. When we introduce SSDs in the experiment, the bottleneck shifts from IO to the other two stages. Thus, the deserialization and regeneration costs of CORES-C heavily depend on the selectivities, and the superiority of CORES is much more significant than what we have obtained in the previous experiment. As for the single-filter queries, such as TPCH-MQ14, this improvement disappears, as both CORES-C and CORES-M need to de- serialize 100% (or r) percentage of units in the filtering stage (or fetching stage). From the figures, another fact should be mentioned: Given a total selectivity in the filtering-pushdown scheme, the heavier the filtering workloads in a query, the higher the improvement of CORES-C. The multiple filters shown in Figures 18(c), 18(d), 18(g), and 18(h) are much more efficient than others.",
+    "blockRange": [
+      328,
+      344
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0090",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.5 Evaluation in MapReduce",
+    "blockRange": [
+      345,
+      345
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "6.5 Evaluation in MapReduce"
+    ],
+    "text": "To measure the efficiency of CORES on MapReduce, we conduct different experiments based on the original and our revised HDFS interfaces, respectively. The first experiment generates 32 partitions on HDFS for CORES-M/C. We restrict the maximal Mappers (in each node) of MapReduce/Hadoop to 4, such that all 4 × 8 partitions can be processed in parallel. The second experiment is conducted Fig. 19. Comparison of CORES with Hive, Spark, and Asterix using four vcores in each node. The results associated with -HDFS and -Flat need to join the flat tables. The others only select on a nested schema.\n\n\n![image](images/10.1145_3321704/image_015.png)\n\non 8 partitions using local files. We evaluate different platforms based on hot and cold caches, respectively. The last experiment is used to measure the efficiency of CORES based on different scales of datasets.\n\n6.5.1 Evaluation with HDFS Interface. Based on our eight-node cluster, we evaluate three state-of-the-art big-data platforms by TPCH-MR workload on both flat tables (based on join) and nested schemas. We introduce five popular tree-structured storages for comparison. With two different configurations, the following figures offer the average runtime of each modified query in all the selectivities. Notice that, as the total memory space is beyond 1TB, the queries are generally (we can’t guarantee “really hot” caches due to the block-wise scheduling of MapReduce environments) run on hot caches in the experiments.\n\nIn the first experiment, we configure four threads by using four vcores in MapReduce (for Hive) and YARN (for Spark), or four iodevices in each NCNode in Asterix. The relatively low deserializa- tion cost of CORES exhibits 6× superiority to Parquet and is 13.1× faster than Avro, as shown in Figure 19. It should be mentioned that due to the limitation of the block size in HDFS, we use a block size of 128MB to evaluate the experiments. It should be noticed that the queries on Spark are executed by SparkSQL with the data blocks maintained by its default coding scheme. In this setting, Spark-HDFS is on average 30% slower than Hive-HDFS/Tez, and Spark-Parquet exhibits almost the same efficiency compared to Hive-Parquet/Tez. In the figure, it is also clear that the nested-schema configurations of Hive-Parquet/MR/Tez, Spark-Parquet, and Asterix-Nested gen- erally show certain superiority to their flat competitors, and CORES-M/C outperforms others in the worst case.\n\n6.5.2 Evaluation with Revised Input Interface. As the block-wise scheduling of MapReduce may produce overhead, we reconfigure single thread in each node and reevaluate the experiment. Some interfaces of Hadoop are realized in CORES, such that a query can be executed on a local file in each node. We re-evaluate all competitors with the same configurations and compare them in Figure 20. Different from the single-node results given in Figure 12, some of the results on Asterix are better than that of Spark on Parquet. This occurs for two reasons: (1) Asterix integrates a pipelining engine Hyracks on each node, which is superior to the block-wise scheduling of MapReduce in these filter-and-fetch workloads; and (2) we infer the suboptimal column-based interface in Spark on the observation that the runtime of each task in Spark is much longer than what we obtain by pushing the filters in Parquet on the same workload. As for the efficiency of CORES, it is obvious that CORES-C is 11.1× and 26.9× better than Parquet and Avro, and the efficiencies of all other platforms are consistent with results given in Figure 19. It says that smaller scheduling overhead and larger block size could be better for the skipping aspect of CORES in MapReduce. Regarding this scheduling overhead, we also refer to the comparison between Hive/Tez and Hive/MR. In all the queries, the former is more efficient due to its reduced scheduling overhead.\n\n\n![image](images/10.1145_3321704/image_016.png)\n\nFig. 20. Comparisons based on one-vcore configurations. The experiments are evaluated on hot and cold (clear the caches on all nodes) caches with the same settings. Instead of using the original HDFS interfaces, we execute the queries on eight nodes, each containing a local file scanned by CORES-M/C.\n\nThe results on cold caches are shown in the second row of Figure 20. In the experiment, we run “echo 3 > /proc/sys/vm/drop_caches” on all eight nodes before each query.\n\nIn the figure, the results on “cold caches” are similar with what we observe from the hot-caches experiment. It is clear that CORES-C also outperforms others in all of the queries. The superiority of CORES-C to CORES-M slightly decreases (less than 15%) compared to the in-memory results given in the first row. It is remarkably different from the single-node results given in Figures 12 and 13. In single-node environments, the vast majority of the runtime comes from the three-stage costs. As CORES-C is substantially better than CORES-M in its deserialization costs (as analyzed in Equations (3b) and (4b)), the efficiency of the cascading execution of CORES-C dominates that of CORES-M in case of in-memory setting (due to its negligible IO costs). In MapReduce envi- ronments, it will take 30–50 seconds to initialize and synchronize the MapReduce tasks. Although we could also expect similar improvement of deserialization costs in CORES-C (e.g., MQ-19 on average requires 20 seconds in CORES-C in all the nodes, but needs more than 80 seconds in CORES-M), we can’t observe significant in-memory improvement on CORES-C due to the heavy task-scheduling overhead. Based on the “cold caches,” both CORES-C and CORES-M need to pay 20–40 seconds for sequential reads in the nodes. In Figure 13, CORES-C shows certain improve- ment (compared to CORES-M) on a single node. It results in slight total superiority in MapReduce, as shown in the bottom part of Figure 20. Note here that the efficiencies of Spark-JSON and Asterix-Nested drop more significantly on “cold caches” because of their much larger file sizes.\n\n6.5.3 Evaluation with Variant-scale Datasets. The last MapReduce experiment evaluates CORES-M/C with different scales of TPCH-MR datasets. To measure the efficiency of CORES, we execute the modified queries on increasing datasets. The configurations of Hadoop are the same as the experiment given in Section 6.5.2. Before each query, we clear the memory of each node. We measure the efficiency by the average runtime of the queries. The results are given in Figure 21. In the sub-figures, we abbreviate the datasets by TPCH-MR, ×3, and ×9 to denote different data sizes as given in Table 4.\n\nAs shown in the results, the runtime of both algorithms is roughly linear to the data scale. CORES-C is on average 0.41× better than CORES-M in all the queries, which is similar to the Fig. 21. Comparisons of average runtime on TPCH-MR using variant scales of datasets and cold caches.\n\n\n![image](images/10.1145_3321704/image_017.png)\n\nresults shown in Figure 13. Based on Section 5.1.3, we revise the interfaces of Hadoop to guarantee CORES to be executed on local files. As shown in Section 6.5.2, we configure one vcore in each node (each consisting of a hard disk). Thus, all eight nodes in the cluster will scan the files in parallel. The results in Figure 21 demonstrate the stability of CORES with increasing datasets. The multi-filter queries, i.e., MQ06, MQ19, and MQ20, show remarkably better performance on CORES-C due to its cascading strategy. As shown in Figures 21(a), 21(c), and 21(d), CORES-C is much faster than CORES-M due to the smaller deserialization costs of the cascading strategy. In contrast, MQ14 has only one filter, such that both algorithms offer similar performance on all three datasets (as shown in Figure 21(b)).\n\nDiscussions of the MapReduce Experiments. Our MapReduce experiments conducted dif- ferent analytical platforms on top of different storage engines, where Asterix, Hive/MR(or Tez), and Spark were evaluated based on both nested schema and flat schemas. In the results based on HDFS (with joins based on several flat schemas), Spark-HDFS was on average 1.7× faster than Hive-HDFS/MR due to its lower scheduling costs. Similarly, Hive-HDFS/Tez was on aver- age 2.3× faster than Hive-HDFS/MR due to its task scheduling based on reduced DAG (Direct Acyclic Graph). When we evaluated the experiments based on a nested schema, compared to Hive- Parquet/MR, Spark-Parquet, and Hive-Parquet/Tez only provided 37% and 40% improvements, re- spectively. Based on a nested schema, all of the queries involved at most one Mapper stage, such that the system overhead remarkably depends on the storage layer rather than scheduling meth- ods (e.g., even in Hive-Parquet/MR, the queries did not generate temporary results due to their single-Mapper tasks). Thus, all three platforms offered comparable performance due to the same storage engine, i.e., Parquet. The suboptimal efficiency of Spark-JSON and Spark-avro did not say Spark was worse, which can be ascribed to the extremely larger read size of the row-based storage engines (i.e., JSON and avro).\n\nEfficiency of Aggregation and Join Along Different Paths. In the experiments, our main focus was to evaluate CORES using multiple filters based on a nested schema. Although some query templates (e.g., MQ06 and MQ19) include aggregations, we did not offer detailed analysis on CORES due to the negligible aggregation costs in scan-intensive workloads. As the aggregations were conducted based on the filtered records, the efficiency on CORES could be comparable to existing methods, such as Trevni and Parquet. We utilized reachable node to ensure that all of our query templates imply join conditions to be consistent with the nested schemas. When we consider joins beyond the one-to-many relationships defined by a nested schema, we can assemble different collections of records by the units in different paths and then evaluate joins based on these collections. The assembly costs could be comparable to that of flat schemas, and the join costs rely on the cardinalities of the collections.\n\nSummary: The experiments revealed that it could be efficient to push highly selective filters down into the columnar storage. In all of the queries, by removing the deserialization costs of the unsatisfying fetching units, CORES-M was more efficient than its baseline Trevni. Even in the case of using slow HDD, it did not produce remarkable overhead due to the additional bitwise merging operations. On this basis, CORES-C significantly improved the total efficiency especially for the cases of using in-memory settings and using flash drives.\n\nCORES-C remarkably outperformed others when the queries are composed of multiple filters and their total selectivity is relatively high. In the experiments based on HDD, the skipping scheme conducted by CORES-C showed certain superiority to exiting scanning methods. CORES provided the most improvements based on the in-memory settings. It was slightly better than others on HDD due to the IO bottlenecks and exhibited significant superiority based on the random-access-friendly SSDs. The MapReduce-based experiments with different settings were consistent with the results derived from the single-node experiment.\n\nThe results of space usage showed that the global counters of CORES may produce about 9% disk overhead compared to Trevni. At a high level, the results also demonstrated that, compared to row-based storage, columnar storage could be more efficient for the queries on nested schema. The column-assembly experiments demonstrated that even when we removed the selectivity in each query, CORES was also comparable to Trevni. It revealed that the overhead of the global counters conducted by CORES did not introduce significant overhead in both in-memory and on-disk settings.",
+    "blockRange": [
+      346,
+      364
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0092",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 RELATED WORK",
+    "blockRange": [
+      365,
+      365
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "7 RELATED WORK"
+    ],
+    "text": "Efficient management of complex entities [41, 48] has attracted a lot of attention in data-intensive applications. We have witnessed dozens of research experiments on top of both external storage optimizations [14, 15, 28, 59] and memory-resident computation [32, 33, 64].",
+    "blockRange": [
+      366,
+      366
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0094",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.1 Applications",
+    "blockRange": [
+      367,
+      367
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "7.1 Applications"
+    ],
+    "text": "Based on MapReduce [26, 49], recent projects [1, 4, 63, 64] adapt to the distributed column-based storage [2, 8, 59]. In another dimension, MPP techniques [13, 21] conduct pipelining execution on high-performance storage [14, 20]. Similarly, conventional databases [34] generally conduct columnar storages for flat schemas, which will be joined together for complex analyses. In recent years, the nested schemas have increasingly been supported by the MPP platforms [7, 8] in the community.\n\nCORES aims at a scalable storage to efficiently support the column-based operations. There are many optimizations to realize an efficient columnar storage. We consider the filtering-pushdown strategy to remove unnecessary assembly costs. In this aspect, it should be mentioned that Parquet [2] partially supports filtering-pushdown when the filtering operations are related to the nodes in the topmost level of a nested schema. To the best of our best knowledge, there are no column-based platforms that can fully support filtering-pushdown for nested records in the storage layer.",
+    "blockRange": [
+      368,
+      369
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0096",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.2 Nested Relations",
+    "blockRange": [
+      370,
+      370
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0097",
+    "type": "text",
+    "breadcrumb": [
+      "7.2 Nested Relations"
+    ],
+    "text": "In nested relation [16, 42, 46], the key concepts of a nested relational model and flattening tree-structured data are proposed. In the subsequent systematic practice [43, 44], nested records are generally assumed to be deserialized before filtering [11].\n\nAfter the systematic aspects of Dremel have been presented for Web-scale datasets [41], there are many followup studies addressing its completeness for SQL-like queries or boosting its effi- ciency in the nested query patterns. Afati et al. [11] reveal that not all queries on flattened data can be localized in a tree-structured context. It proposes the concept of domination relation such that “semi-flattening” can be efficiently produced in both repetition and definition levels. In case of simple paths, Steed [58] optimizes Dremel by the reduced repetition structures and the flat assembly process. It introduces clustering offsets and binary search to speed up the correlation between the single array-typed child and all of its ancestors.\n\nOur study shows that with two dynamic deliveries, i.e., rollup and drilldown, these techniques can also be adapted to the complex queries that require arbitrary nodes in a nested schema.",
+    "blockRange": [
+      371,
+      373
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0098",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.3 Data Access Techniques",
+    "blockRange": [
+      374,
+      374
+    ],
+    "page": 42
+  },
+  {
+    "id": "c0099",
+    "type": "text",
+    "breadcrumb": [
+      "7.3 Data Access Techniques"
+    ],
+    "text": "High-performance data access generally relies on data partitioning techniques [12], in which the data layout [47] and tuning optimizations [17] can be very domain-specific [37]. Many of these experiments [17, 53, 56] require a tuning phase to analyze the common pattern of queries. To make better use of the common pattern, the storage builds both horizontal [2] or vertical [24] partitions on each table, such that IO and deserialization could only be related to the effective columns and rows. As for the vertical partitioning aspects, existing research [53] combines grouping and order- ing to efficiently support multiple filters. It addresses tradeoff between ordering benefits and recon- struction overhead. We concentrate on a general schema-driven baseline for both tree-structured and relational paradigms by virtue of the column-based storage, which can naturally support hor- izontal partitioning at the topmost level.\n\nTo progressively reduce the payloads, the units of different columns are correlated by delivering bitsets. It is motivated by the fact that structure compaction [36] can boost existing database op- erations [39, 45, 65]. For massive homogeneous datasets [30], these bitmap-based techniques [40] can improve the query performance by orders of magnitude. As we have analyzed in this article, it is non-trivial to correlate the array-typed fields across levels. As a popular columnar storage, Parquet [2] needs to maintain a layered status machine, which may produce a lot of translation costs [58]. The other self-descriptive storages/formats, such as Asterix [7] or JSON, target schema- agnostic storages. However, their row-based storages may result in unnecessary assembly costs based on nested schemas.",
+    "blockRange": [
+      375,
+      376
+    ],
+    "page": 42
+  },
+  {
+    "id": "c0100",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.4 Development on Modern Devices",
+    "blockRange": [
+      377,
+      377
+    ],
+    "page": 42
+  },
+  {
+    "id": "c0101",
+    "type": "text",
+    "breadcrumb": [
+      "7.4 Development on Modern Devices"
+    ],
+    "text": "High-performance hardware also prompts the development of efficient record organization. To fully exploit the benefits of shared spaces in Persistent Random Access Memory (PRAM), Chen et al. [23] develop an efficient resource-sharing design to avoid unnecessary data movements in one-memory architecture. Specified for the case of Process-In-Memory (PIM), a representative sub- set of SQL queries is optimized by the RRAM-based SQL query unit [54]. Its main idea is to avoid unnecessary cache miss using bidirectional operations in the storage, in which an optimizer is integrated for make better use of Resistive Random Access Memory (RRAM) in relational applica- tions. The effects of buffer cache management on data retrieval have been addressed by Lee et al. [35] for efficiently utilizing high-speed media. Also using flash-based media, we can also provide a decision rule [60] to speed up both clustered and unclustered sorting on NAND storage systems. The design target of CORES is to support nested schemas on general storages, in which the column-based skipping scheme can also be used in the relational applications. The experiments offer two useful results in case of highly selective filters: (1) Scanning on nested schemas is gener- ally more efficient than the on-demand join across multiple tables in the general storage platforms; and (2) the proposed skipping scheme offers much better performance on the flash drives compared to the existing row-based or column-based methods.\n\nThere are many column-based studies [20, 52] in the database field. It is still challenging to sup- port flexible schemas [13, 19] in the literature. On top of effective storage infrastructures [61], the state-of-the-art platforms [1, 3, 55] address both the scientific datasets [18, 51] and some semantics- rich contents [29] by a variety of domain-specific file formats [38]. These will promote fast devel- opment of columnar storage and nested schema.",
+    "blockRange": [
+      378,
+      379
+    ],
+    "page": 42
+  },
+  {
+    "id": "c0102",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8 CONCLUSIONS",
+    "blockRange": [
+      380,
+      380
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0103",
+    "type": "text",
+    "breadcrumb": [
+      "8 CONCLUSIONS"
+    ],
+    "text": "This article presents an efficient scheme CORES to speed up highly selective filters across different levels in a nested schema, where each filter is composed of some filtering conditions on one field. We show that both the IO and deserialization costs can be significantly reduced by using a fine-grained bitset composition to deliver the payloads among the filters. The proposed methods are generalized by two bitset-based operations, rollup and drilldown. We investigate how to effectively build nested column storage and drive multiple filters by a cost model. The experiments have been conducted on a real workload and the modified TPCH benchmark. The results revealed that it was efficient to push highly selective filters down into the columnar storages. The comparisons showed that CORES improved the performance of filter-and-fetch workloads by 0.7–26.9× compared to the state-of-the-art storages.\n\nLimitations and Future Work. Addressing filter-and-fetch queries in the storage layer, we only focus on conjunctive filters in single nested schema. It is interesting to evaluate join on top of CORES to support broader applications, and practice CORES in MPP platforms using rule-based optimizations. Due to the introduction of the global counters, CORES supports only databases where records are append-only. We will study how to deal with record updates by introducing LSM-based techniques. We will also address parallel IO patterns of analytical workloads on flash drives in our future research.",
+    "blockRange": [
+      381,
+      382
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0104",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## APPENDIX",
+    "blockRange": [
+      383,
+      383
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0105",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## A EXPERIMENTAL QUERY TEMPLATES",
+    "blockRange": [
+      384,
+      384
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "A EXPERIMENTAL QUERY TEMPLATES"
+    ],
+    "text": "TPCH-MQ6 on P-PS-L schema (Three filters without drilldown and rollup): SELECT SUM(d.pslst.ps.llst.l.l_extendedprice \\* d.pslst.ps.llst.l.l_discount)\n\nFROM PPSL AS d\n\nWHERE d.pslst.any:ps.llst.any:l.l_quantity <= @quantity;\n\nAND d.pslst.any:ps.llst.any:l.l_discount BETWEEN @dc1 AND @dc2\n\nAND d.pslst.any:ps.llst.any:l.l_shipdate BETWEEN @date1 AND @date2 TPCH-MQ14 on P-PS-L schema (Two rollups and one filter):\n\nSELECT d.p_type, d.pslst.ps.llst.l.l_extendedprice, d.pslst.ps.llst.l.l_discount FROM PPSL AS d\n\nWHERE d.pslst.any:ps.llst.any:l.l_shipdate BETWEEN @date1 AND @date2; TPCH-MQ19 on P-PS-L schema (Two drilldowns and six filters):\n\nSELECT SUM(d.pslst.ps.llst.l.l_extendedprice \\* d.pslst.ps.llst.l.l_discount)\n\nFROM PPSL AS d\n\nWHERE d.p_brand = @brand AND d.p_container IN @cntset\n\nAND d.p_size <= @size\n\nAND d.pslst.any:ps.llst.any:l.l_quantity BETWEEN @qty1 AND @qty2\n\nAND d.pslst.any:ps.llst.any:l.l_shipmode IN @modeset;\n\nAND d.pslst.any:ps.llst.any:l.l_shipinstruct = \"DELIVER IN PERSON\" TPCH-MQ20 on P-PS-L schema (Two drilldowns, one rollup, and two filters): SELECT d.pslst.ps.ps_suppkey, d.pslst.ps.llst.l.ps_availqty\n\nFROM PPSL AS d\n\nWHERE d.p_name IN @nameset\n\nAND d.pslst.any:ps.llst.any:l.l_shipdate BETWEEN @date1 AND @date2;",
+    "blockRange": [
+      385,
+      401
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0107",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Pubmed-Q1 on Pubmed schema (Two filters without drilldown and rollup):",
+    "blockRange": [
+      402,
+      402
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0108",
+    "type": "text",
+    "breadcrumb": [
+      "Pubmed-Q1 on Pubmed schema (Two filters without drilldown and rollup):"
+    ],
+    "text": "SELECT d.Article.ArticleTitle, d.Article.Pagination, d.Article.VernacularTitle\n\nFROM PubmedArticle.MedlineCitation AS d\n\nWHERE d.DateCompleted BETWEEN @date1 AND @date2\n\nAND d.MedlineJournalInfo.MJCountry IN @countryset;",
+    "blockRange": [
+      403,
+      406
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0109",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Pubmed-Q2 on Pubmed schema (One drilldown and two filters):",
+    "blockRange": [
+      407,
+      407
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0110",
+    "type": "text",
+    "breadcrumb": [
+      "Pubmed-Q2 on Pubmed schema (One drilldown and two filters):"
+    ],
+    "text": "SELECT d.Article.GrantList.Grant.GrantID, d.Article.GrantList.Grant.Acronym,\n\nd.Article.GrantList.Grant.Agency\n\nFROM PubmedArticle.MedlineCitation AS d\n\nWHERE d.DateCompleted BETWEEN @date1 AND @date2\n\nAND d.Article.GrantList.any:Grant.GrCountry IN @countryset;\n\nPubmed-Q3 on Pubmed schema (Two drilldowns, two rollups, and three filters):\n\nSELECT d.Article.ArticleTitle, d.Article.Journal.ISSN.issn\n\nFROM PubmedArticle.MedlineCitation AS d\n\nWHERE d.DateCreated BETWEEN @date1 AND @date2\n\nAND d.Article.AuthorList.any:Author.LastName IN @nameset;\n\nAND d.KeywordList.any:keyword IN @keywordset;\n\nPubmed-Q4 on Pubmed schema (Two drilldowns, one rollup, and three filters):\n\nSELECT d.Article.ArticleTitle, d.Article.Abstract.AbstractText.aText\n\nFROM PubmedArticle.MedlineCitation AS d\n\nWHERE d.DateCompleted BETWEEN @date1 AND @date2\n\nAND d.Owner IN @ownerset\n\nAND d.KeywordList.any:keyword IN @keywordset;",
+    "blockRange": [
+      408,
+      424
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0111",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACKNOWLEDGMENTS",
+    "blockRange": [
+      425,
+      425
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0112",
+    "type": "text",
+    "breadcrumb": [
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "We thank High Performance Computing Center of Wuhan University for the platform provision. We thank the reviewers for their tremendous feedback and valuable comments. We would also thank Michael J. Carey for his insightful comments on earlier drafts of the work.",
+    "blockRange": [
+      426,
+      426
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0113",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## REFERENCES",
+    "blockRange": [
+      427,
+      427
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0114",
+    "type": "text",
+    "breadcrumb": [
+      "REFERENCES"
+    ],
+    "text": "[1] Apache. 2017. Apache Hive TM. Retrieved June 13, 2019 from https://hive.apache.org.\n\n[2] Apache. 2017. Apache Parquet. Retrieved June 13, 2019 from https://parquet.apache.org.\n\n[3] Apache. 2017. Apache Spark. Retrieved June 13, 2019 from https://spark.apache.org.\n\n[4] Apache. 2017. Apache Tez. Retrieved June 13, 2019 from https://tez.apache.org.\n\n[5] Apache. 2018. Apache AsterixDB. Retrieved June 13, 2019 from https://asterixdb.apache.org.\n\n[6] Apache. 2018. Apache Avro. Retrieved June 13, 2019 from https://avro.apache.org.\n\n[7] Google. 2017. Protocol buffer. Retrieved June 13, 2019 from http://code.google.com/p/protobuf/.\n\n[8] Yang Li. 2018. Cores. Retrieved June 13, 2019 from https://github.com/lwhay/cores.\n\n[9] NCBI. 2018. PubMed. Retrieved June 13, 2019 from http://www.ncbi.nlm.nih.gov.\n\n[10] TPC. 2017. TPC-H benchmark. Retrieved June 13, 2019 from http://www.tpc.org/tpch.\n\n[11] Foto N. Afrati, Dan Delorey, Mosha Pasumansky, and Jeffrey D. Ullman. 2014. Storing and querying tree-structured records in Dremel. PVLDB 7, 12 (2014), 1131–1142.\n\n[12] Anastassia Ailamaki, David J. Dewitt, and Mark D. Hill. 2002. Data Page Layouts for Relational Databases on Deep Memory Hierarchies. Springer-Verlag New York, Inc. 198–215.\n\n[13] Sattam Alsubaiee, Yasser Altowim, et al. 2014. AsterixDB: a scalable, open source BDMS. PVLDB 7, 14 (2014), 1905–1916.\n\n[14] Sattam Alsubaiee, Alexander Behm, Vinayak R. Borkar, et al. 2014. Storage management in AsterixDB. PVLDB 7,10 (2014), 841–852.\n\n[15] Gopi Attaluri, Shaorong Liu, and Guy M. Lohman. 2013. DB2 with BLU acceleration: So much more than just a column store. Proceedings of the VLDB Endowment 6, 11 (2013), 1080–1091.\n\n[16] François Bancilhon, Philippe Richard, and Michel Scholl. 1982. On line processing of compacted relations. In Proceed- ings of the 8th International Conference on Very Large Data Bases. 263–269.\n\n[17] Babak Behzad, Huong Vu Thanh Luu, et al. 2013. Taming parallel I/O complexity with auto-tuning. In Proceedings of the ACM/IEEE International Conference for High Performance Computing, Networking, Storage, and Analysis. 68–79.\n\n[18] Kevin Beyer and Raghu Ramakrishnan. 1999. Bottom-up computation of sparse and iceberg CUBEs. Sigmod Record 28, 2 (1999), 359–370.\n\n[19] Medha Bhadkamkar, Fernando Farfan, Vagelis Hristidis, and Raju Rangaswami. 2009. Storing semi-structured data on disk drives. Trans. Storage 5, 2, Article 6 (June 2009), 35 pages. DOI:[https://doi.org/10.1145/1534912.1534915.](https://doi.org/10.1145/1534912.1534915)\n\n[20] Peter Boncz, Torsten Grust, Maurice Van Keulen, Stefan Manegold, Jan Rittinger, and Jens Teubner. 2006. Mon- etDB/XQuery: A fast XQuery processor powered by a relational engine. In Proceedings of the ACM SIGMOD Interna- tional Conference on Management of Data. 479–490.\n\n[21] Vinayak Borkar, Michael Carey, Raman Grover, et al. 2011. Hyracks: A flexible and extensible foundation for data-intensive computing. In Proceedings of the IEEE International Conference on Data Engineering. 1151–1162.\n\n[22] C. Chasseur, Yinan Li, and J. M. Patel. 2013. Enabling JSON document stores in relational systems (long version). In Proceedings of the International Workshop on the Web and Databases. 1–16.\n\n[23] Shuo-Han Chen, Tseng-Yi Chen, Yuan-Hao Chang, Hsin-Wen Wei, and Wei-Kuan Shih. 2018. UnistorFS: A union storage file system design for resource sharing between memory and storage on persistent RAM-based systems. ACM Trans. Storage 14, 1, Article 3 (Feb. 2018), 22 pages. DOI:[https://doi.org/10.1145/3177918.](https://doi.org/10.1145/3177918)\n\n[24] Douglas W. Comer and Philip S. Yu. 1987. A vertical partitioning algorithm for relational databases. In Proceedings of the IEEE International Conference on Data Engineering. 30–35.\n\n[25] Graham Cormode, Minos Garofalakis, et al. 2012. Synopses for massive data: Samples, histograms, wavelets, sketches. Found. & Trends Datab. 4, 1 (2012), 1–294.\n\n[26] Jeffrey Dean and Sanjay Ghemawat. 2004. MapReduce: Simplified data processing on large clusters. In Proceedings of the USENIX Symposium on Operating Systems Design and Implementation. 10.\n\n[27] M. J. Egenhofer. 1994. Spatial SQL: A query and presentation language. IEEE Trans. Knowl. Data Eng. 6,1(1994), 86–95.\n\n[28] Avrilia Floratou and Umar Farooq Minhas. 2014. SQL-on-Hadoop: Full circle back to shared-nothing database archi- tectures. Proceedings of the VLDB Endowment 7, 12 (Jan. 2014), 1295–1306.\n\n[29] Raúl Gracia-Tinedo, Josep Sampé, et al. 2017. Crystal: Software-defined storage for multi-tenant object stores. In Proceedings of the USENIX Conference on File and Storage Technologies.\n\n[30] Bin He, Hui I. Hsiao, Ziyang Liu, Yu Huang, and Yi Chen. 2012. Efficient iceberg query evaluation using compressed bitmap index. IEEE Trans. Knowl. Data Eng. 24, 9 (2012), 1570–1583.\n\n[31] Jianfeng Jia, Chen Li, and Michael J. Carey. 2017. Drum: A rhythmic approach to interactive analytics on large data. In Proceedings of the IEEE International Conference on Big Data.\n\n[32] Martin Kaufmann and Donald Kossmann. 2013. Storing and processing temporal data in a main memory column store. In Proceedings of the VLDB Endowment 6, 12 (2013), 1444–1449.\n\n[33] Tirthankar Lahiri, Shasank Chavan, Maria Colgan, Dinesh Das, Amit Ganesh, Mike Gleeson, Sanket Hase, Allison Holloway, Jesse Kamp, and Teck Hua Lee. 2015. Oracle database in-memory: A dual format in-memory database. In Proceedings of the IEEE International Conference on Data Engineering. 1253–1258.\n\n[34] Andrew Lamb, Matt Fuller, Ramakrishna Varadarajan, et al. 2012. The vertica analytic database: C-store 7 years later. PVLDB 5, 12 (2012), 1790–1801.\n\n[35] Eunji Lee and Hyokyung Bahn. 2014. Caching strategies for high-performance storage media. Trans. Storage 10,3, Article 11 (Aug. 2014), 22 pages. DOI:[https://doi.org/10.1145/2633691.](https://doi.org/10.1145/2633691)\n\n[36] Daniel Lemire, Robert Godin, et al. 2016. Optimizing Druid with Roaring bitmaps. In Proceedings of the International Database Engineering & Applications Symposium. 77–86.\n\n[37] Hang Liu and H. Howie Huang. 2017. Graphene: Fine-grained IO management for graph computing. In Proceedings of the USENIX Conference on File and Storage Technologies. 285–299.\n\n[38] Zhen Hua Liu, Beda Hammerschmidt, and Doug Mcmahon. 2014. JSON data management: Supporting schema-less development in RDBMS. In Proceedings of the ACM SIGMOD International Conference on Management of Data 7,2 (2014), 1247–1258.\n\n[39] Peng Lu, Sai Wu, Lidan Shou, and Kian-Lee Tan. 2013. An efficient and compact indexing scheme for large-scale data store. In Proceedings of the IEEE International Conference on Data Engineering. 326–337.\n\n[40] Sagar S. Mane and M. Emmanuel. 2015. Review and comparative study of bitmap indexing techniques. Data Mining Knowl. Eng. 7,1(2015).\n\n[41] Sergey Melnik, Andrey Gubarev, Jing Jing Long, et al. 2010. Dremel: Interactive analysis of web-scale datasets. Com- mun. ACM 3, 12 (2010), 114–123.\n\n[42] Jan Paredaens and Dirk Van Gucht. 1988. Possibilities and limitations of using flat operators in nested algebra ex- pressions. In Proceedings of the ACM SIGACT-SIGMOD-SIGART Symposium on Principles of Database Systems. 29–38. [43] H. B. Paul, H. J. Schek, and M. H. Scholl. 1987. Architecture and implementation of the Darmstadt database kernel system. In Proceedings of the ACM SIGMOD Conference. 196–207.\n\n[44] Mark A. Roth, Herry F. Korth, and Abraham Silberschatz. 1988. Extended algebra and calculus for nested relational databases. ACM Trans. Datab. Syst. 13, 4 (1988), 389–417.\n\n[45] Michael Rys and Gerhard Weikum. 1994. Heuristic optimization of speedup and benefit/cost for parallel database scans on shared-memory multiprocessors. In Proceedings of the International Parallel Processing Symposium. 894–901. [46] Marc H. Scholl, H.-Bernhard Paul, and Hans-Jörg Schek. 1987. Supporting flat relations by a nested relational kernel. In Proceedings of the International Conference on Very Large Data Bases. 137–146.\n\n[47] Anil Shanbhag, Alekh Jindal, Yi Lu, and Samuel Madden. 2016. A moeba: A shape changing storage system for big data. PVLDB 9, 13 (2016), 1569–1572.\n\n[48] Jeff Shute, Radek Vingralek, et al. 2013. F1: A distributed SQL database that scales. Proceedings of the VLDB Endowment 6, 11 (2013), 1068–1079.\n\n[49] Konstantin Shvachko, Hairong Kuang, Sanjay Radia, and Robert Chansler. 2010. The Hadoop distributed file system. In Proceedings of the IEEE Symposium on MASS Storage Systems and Technologies. 1–10.\n\n[50] Laure Soulier and Lynda Tamine. 2017. On the collaboration support in information retrieval. ACM Comput. Surv. 50, 4, Article 51 (2017), 34 pages. DOI:[https://doi.org/10.1145/3092696.](https://doi.org/10.1145/3092696)\n\n[51] Kurt Stockinger. 2001. Design and implementation of bitmap indices for scientific data. In Proceedings of the Interna- tional Database Engineering and Applications Symposium. 47–57.\n\n[52] Mike Stonebraker, Daniel J. Abadi, Adam Batkin, et al. 2005. C-store: A column-oriented DBMS. In Proceedings of the International Conference on Very Large Data Bases. 553–564.\n\n[53] Liwen Sun, Sanjay Krishnan, Reynold S. Xin, and Michael J. Franklin. 2014. A partitioning framework for aggressive data skipping. PVLDB 7, 13 (2014), 1617–1620.\n\n[54] Yuliang Sun, Yu Wang, and Huazhong Yang. 2018. Bidirectional database storage and SQL query exploiting RRAM-based process-in-memory structure. ACM Trans. Storage 14, 1, Article 8 (March 2018), 19 pages. DOI:[https://doi.org/](https://doi.org/10.1145/3177917)[10.1145/3177917.](https://doi.org/10.1145/3177917)\n\n[55] Daniel Tahara, Thaddeus Diamond, and Daniel J. Abadi. 2014. Sinew: A SQL system for multi-structured data. In Proceedings of ACM SIGMOD Conference. 815–826.\n\n[56] Aubrey L. Tatarowicz, Carlo Curino, Evan P. C. Jones, and Sam Madden. 2012. Lookup tables: Fine-grained partition- ing for distributed databases. In Proceedings of the IEEE International Conference on Data Engineering. 102–113.\n\n[57] Sebastian Wandelt, Dong Deng, Stefan Gerdjikov, et al. 2014. State-of-the-art in string similarity search and join. SIGMOD Record 43, 1 (2014), 64–76.\n\n[58] Zhiyi Wang and Shimin Chen. 2017. Exploiting common patterns for tree-structured data. In Proceedings of the ACM SIGMOD Conference. 883–896.\n\n[59] Brent Welch, Marc Unangst, Zainul Abbasi, et al. 2008. Scalable performance of the Panasas parallel file system. In Proceedings of the USENIX Conference on File and Storage Technologies. 2.\n\n[60] Chin-Hsien Wu and Kuo-Yi Huang. 2015. Data sorting in flash memory. Trans. Storage 11, 2, Article 7 (March 2015), 25 pages. DOI:[https://doi.org/10.1145/2665067](https://doi.org/10.1145/2665067)\n\n[61] Pengfei Xuan, Walter B. Ligon, Pradip K. Srimani, Rong Ge, and Feng Luo. 2016. Accelerating big data analytics on HPC clusters using two-level storage. Parallel Comput. 61(2016).\n\n[62] Atsuo Yoshitaka and Tadao Ichikawa. 1999. A survey on content-based retrieval for multimedia databases. IEEE Trans. Knowl. Data Eng. 11, 1 (1999), 81–93.\n\n[63] Yuan Yu, Michael Isard, Dennis Fetterly, et al. 2009. DryadLINQ: A system for general-purpose distributed data- parallel computing using a high-level language. In Proceedings of the USENIX Symposium on Operating Systems Design and Implementation. 1–14.\n\n[64] Matei Zaharia, Mosharaf Chowdhury, Tathagata Das, et al. 2012. Resilient distributed datasets: A fault-tolerant ab- straction for in-memory cluster computing. In Proceedings of the USENIX Symposium on Operating Systems Design and Implementation. 2.\n\n[65] Yansong Zhang, Xuan Zhou, Ying Zhang, et al. 2016. Virtual denormalization via array index reference for main memory OLAP. IEEE Trans. Knowl. Data Eng. 28, 4 (2016), 1061–1074.\n\nReceived April 2018; revised November 2018; accepted March 2019",
+    "blockRange": [
+      428,
+      491
+    ],
+    "page": 44
+  }
+]

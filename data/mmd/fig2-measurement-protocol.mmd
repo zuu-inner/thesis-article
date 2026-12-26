@@ -1,12 +1,13 @@
-%%{init: {"flowchart": {"nodeSpacing": 12, "rankSpacing": 14, "diagramPadding": 2, "padding": 2}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 8, "rankSpacing": 1, "diagramPadding": 1, "padding": 1}}}%%
 flowchart TD
-    START(["Start: one run, phase, site"])
-    W["Warmup: 3 untimed iterations per path"] --> R["15 measured rounds; round value: mean (A–D) or median of 10 requests (E)"]
-    R --> PAR{"Phase E only: 300 response bodies identical?"}
-    PAR -- "mismatch" --> VOID["Mismatch: run voided"]
-    PAR -- "identical" --> REC["Raw exhibit and record (schema 1.0.0)"]
-    REC --> VAL{"Schema validator accepts?"}
-    VAL -- "no" --> DROP["Rejected, excluded"]
-    VAL -- "yes" --> LED["Evidence ledger: 16 columns, sha256 per cell"]
-    LED --> END(["End: validated cell for inference"])
-    START --> W
+    START(["Start"]) -- "define measurement cell" --> A["one run, phase, site"]
+    W["3 untimed warmups per path"] -- "start 15 measured rounds" --> R["15 rounds; mean (A–D) or median of 10 requests (E)"]
+    R -- "check parity of 300 response bodies" --> PAR{"Phase E parity?"}
+    PAR -- "mismatch: void run" --> VOID["Mismatch: run voided"]
+    PAR -- "identical: persist exhibit" --> REC["Raw exhibit + record"]
+    REC -- "validate schema" --> VAL{"Schema valid?"}
+    VAL -- "invalid: exclude record" --> DROP["Rejected, excluded"]
+    VAL -- "valid: derive ledger" --> LED["Evidence ledger: 16 SHA-256 cells"]
+    LED -- "publish validated cell" --> Z["validated cell for inference"]
+    Z -- "complete provenance" --> END(["End"])
+    A -- "initialize engine paths" --> W

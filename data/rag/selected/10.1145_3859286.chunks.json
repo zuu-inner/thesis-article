@@ -1,0 +1,1183 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Fast Forgiving Base64 Decoding with SIMD Instructions",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Fast Forgiving Base64 Decoding with SIMD Instructions"
+    ],
+    "text": "[DANIEL LEMIRE,](https://orcid.org/0000-0003-3306-6922) Université TÉLUQ, Montreal, Canada\n\nOn the Internet, we use the Base64 format to represent binary data (e.g., images or cryptographic keys) as text. The ES2026 JavaScript standard, following the WHATWG forgiving-base64 rules, requires decoders to ignore ASCII whitespace while rejecting other non-alphabet characters. Prior SIMD Base64 decoders assume whitespace-free input. We present a block- oriented decoding algorithm that removes whitespace inside the SIMD loop: clean 64-character blocks are decoded directly, while blocks with ignorable characters are compacted into a small stack bufer. We provide implementations for x64 (SSSE3 through AVX-512 VBMI2), ARM NEON, and LoongArch. Our C++ decoder reaches up to 94 GB s−1 on recent AMD Zen 5 processors. In Node.js 25, integration of our decoder raises Uint8Array.fromBase64 throughput by up to 6× compared with Node.js 19. The implementation has been adopted by major browsers and JavaScript runtimes.\n\nCCS Concepts: · Computing methodologies → Vector / streaming algorithms; · Information systems → Browsers. Additional Key Words and Phrases: Base64 decoding, browser performance, SIMD acceleration, JavaScript optimization, high-throughput decoding",
+    "blockRange": [
+      1,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "Base64 is a binary-to-text encoding scheme that converts arbitrary binary dataÐimages, iles, any sequence of bytesÐinto a safe, printable ASCII string using a 64-character alphabet (AśZ, aśz, 0ś9, +, /). We use it to send binary data by email [6] and inside JSON, HTML and XML documents.\n\nMost general-purpose processors (x64, ARM, etc.) support single-instruction-multiple-data (SIMD) instruc- tions [5]. Instead of operating on single words, SIMD instructions operate on several words at once. For example, you may add a vector of 16 words to another vector of 16 words using one instruction. Muła and Lemire [14, 15] showed thatÐwith SIMD instructionsÐwe can encode and decode Base64 content at gigabytes per second: we may load 32 characters at once and produce 24 bytes using a handful of instructions. Several libraries build on this work, among them aklomp/base64 [9] and Turbo-Base64 [18]; we survey them in Section 3. They assume that every byte of the input is a Base64 character (or padding).\n\nThat assumption does not hold on the web. Cryptographic keys and email attachments are stored in ixed-width lines separated by line feeds (‘\\n’), and the WHATWG forgiving-base64 rules [22] require a decoder to ignore ASCII whitespace while rejecting every other character outside the alphabet. Decoding is harder than encoding: any binary content is valid input to an encoder, but a decoder must validate the input and skip a sparse, irregularly placed subset of it.\n\nCharacter by character, ignoring some characters is no concern: a branch per character suices. But when characters are loaded in blocks we must detect and remove the ignorable ones from each newly loaded block. Pruning them in a separate pass before decoding is possible, but Muła and Lemire report that such pruning can cost as much as the decoding itself [14]. We ind that a vectorized whitespace-removal pass in front of a fast clean-input decoder is usually slower than a decoder that does both at once. No SIMD Base64 decoder we know of removes ignorable characters inside its main loop; the base64-simd [17] library implements the same forgiving rules, but as a strip-then-decode pipeline.\n\nAuthors’ Contact Information: Daniel Lemire, Université TÉLUQ, Montreal, Quebec, Canada; e-mail: lemire@gmail.com.\n\n[This work is licensed under a Creative Commons Attribution 4.0 International License.](https://creativecommons.org/licenses/by/4.0) © 2026 Copyright held by the owner/author(s).\n\nACM 1544-3973/2026/10-ART\n\n[https://doi.org/10.1145/3859286](https://doi.org/10.1145/3859286)\n\nACM Trans. Arch. Code Optim.\n\n\n![image](images/10.1145_3859286/image_001.png)\n\nTable 1. Base64 mapping between 6-bit values and ASCII characters. The standard alphabet uses + and / for the last two characters while the URL variant uses - and \\_.",
+    "blockRange": [
+      5,
+      15
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "table",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "| value char | value char | value char | value char | value char | value char |\n| --- | --- | --- | --- | --- | --- |\n| 0 A | 1 B | 2 C | 3 D | 4 E | 5 F |\n| 6 G | 7 H | 8 I | 9 J | 10 K | 11 L |\n| 12 M | 13 N | 14 O | 15 P | 16 Q | 17 R |\n| 18 S | 19 T | 20 U | 21 V | 22 W | 23 X |\n| 24 Y | 25 Z | 26 a | 27 b | 28 c | 29 d |\n| 30 e | 31 f | 32 g | 33 h | 34 i | 35 j |\n| 36 k | 37 l | 38 m | 39 n | 40 o | 41 p |\n| 42 q | 43 r | 44 s | 45 t | 46 u | 47 v |\n| 48 w | 49 x | 50 y | 51 z | 52 0 | 53 1 |\n| 54 2 | 55 3 | 56 4 | 57 5 | 58 6 | 59 7 |\n| 60 8 | 61 9 | 62 + or - | 63 / or _ |  |  |",
+    "blockRange": [
+      16,
+      16
+    ],
+    "page": 2,
+    "table": {
+      "rows": 12,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "The JavaScript Interface. These conventions are now part of a standard library API. JavaScript has a built-in type for arrays of 8-bit integers called Uint8Array. The JavaScript standard ECMAScript 2026 (ES2026) added Uint8Array.fromBase64 and Uint8Array.toBase64, following the forgiving-base64 rules. They are supported by all major browsers (WebKit-based, Chromium-based, Firefox and more) and by major JavaScript runtimes (Node.js, Deno, Bun). Encoding maps three bytes (24 bits) to four 6-bit values, each taken from the alphabet in Table 1. Because ‘+’ and ‘/’ have special meanings in URLs [16], a URL variant uses ‘-’ and ‘\\_’ instead. Decoding is the reverse. ASCII whitespace in the input is ignored [13]. When the binary data is not divisible by three, we encode a single byte into two Base64 characters or two bytes into three, and we may add one or two padding characters (‘=’) so that the length is divisible by four.\n\nDesign Space. We might assume there are no ignorable characters and fall back on a slower approach once one is encountered. Unfortunately, a single whitespace character early in the input would then ruin the whole decode. A more nuanced approach falls back only locally, on the blocks where whitespace occurs. That is closer to workable, but two diiculties remain:\n\n• It scales poorly to wide registers. Recent processors have 64-byte SIMD registers, and we would like to work in units of 64 characters. Yet with line endings every 72 characters, most 64-character blocks contain whitespace, so the “localž fallback is the common case.\n\n• Because four characters decode to three bytes, we cannot start decoding at an arbitrary ofset. After removing whitespace, a 64-character block no longer holds a whole number of decodable groups, and completing the last one requires characters from the following block.",
+    "blockRange": [
+      17,
+      20
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction",
+      "• Because four characters decode to three bytes, we cannot start decoding at an arbitrary ofset. After removing whitespace, a 64-character block no longer holds a whole number of decodable groups, and completing the last one requires characters from the following block."
+    ],
+    "text": "Thus, we developed the following strategy. We load the Base64 input in ixed-size blocks of 64 characters. We scan each block for errors and ignorable characters with SIMD instructions. When a block contains no ignorable characterÐand nothing is pending from an earlier blockÐwe decode it directly to the output. When ignorable characters are found, we write the block’s alphabet characters to a bufer on the stack, omitting the ignorable ones. Whenever the stack bufer approaches its capacity, we decode all of its complete 64-character groups to the output and slide the remainder to the front. The stack bufer absorbs the misalignment that whitespace removal introduces, while the decoding step itself always sees uniform 64-character groups.\n\nACM Trans. Arch. Code Optim.\n\nOur contributions are: (1) a block-oriented Base64 decoding algorithm that enforces WHATWG/ES2026 forgiving-base64 semanticsÐignoring ASCII whitespace while reporting invalid charactersÐand does the white- space removal inside the decoding loop rather than as a separate pass; (2) compaction and decoding kernels for x64 (SSSE3, AVX2, AVX-512 VBMI2), ARM NEON, and LoongArch LSX/LASX, including runtime instruction-set dispatch and specialized handling of single-whitespace blocks, together with a discussion of how the design maps onto SVE2 and RVV (Section 5.4); (3) an empirical study across ISAs, datasets, and whitespace densities that compares against the fastest available SIMD Base64 libraries (Section 6.7), reports hardware performance counters, decomposes the decoding time (Section 6.8), and ablates the main design parameters; and (4) an open-source implementation integrated into major browsers and JavaScript runtimes.",
+    "blockRange": [
+      21,
+      23
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 Base64 Conventions",
+    "blockRange": [
+      24,
+      24
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "2 Base64 Conventions"
+    ],
+    "text": "In 2016, the Web Hypertext Application Technology Working Group proposed the WHATWG Infra Standard [22], which requires decoders to ignore ASCII whitespace characters but to report an error for unexpected char- acters. The ES2026 JavaScript standard has adopted the same conventions for the Uint8Array.fromBase64 function. The C# standard library (.NET) supports a similar convention, ignoring ASCII whitespace charac- ters. Base64 is also used for data URLs. For example, we can embed an image directly into an HTML page as data:image/png;base64,iVBORw0K... where iVBORw0K... is a Base64 encoded image. Browsers follow the WHATWG fetch conventions [21] for data URLs, which rely on WHATWG Infra for the Base64 format. Thus ASCII whitespace characters are ignored within the data URL. Yet, if any characters other than the padding character, ASCII whitespace or Base64 characters are found, then the data URL is invalid. In such a case, no image would be displayed in the browser, or the icon of a broken image might appear.\n\nThe Base64 format was speciied by Josefsson [8] in RFC 4648, which requires implementations to reject encoded data containing characters outside the base alphabet, whitespace included, unless explicitly stated otherwise. Java’s Base64.getDecoder().decode follows RFC 4648; Python’s b64decode follows it when its validate parameter is set and otherwise ignores non-Base64 characters. PHP’s base64_decode has a strict parameter that rejects non-alphabet characters other than whitespace; even in strict mode it still ignores ASCII whitespace. The MIME format [6], used for email attachments, speciies lines of at most 76 characters and requires decoders to ignore line breaks and whitespace, while other characters may trigger a warning or a rejection.",
+    "blockRange": [
+      25,
+      26
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 Related Work",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "3 Related Work"
+    ],
+    "text": "Fast Base64 Encoding and Decoding. Muła and Lemire [14, 15] showed that SIMD instructions can encode and decode clean Base64 input at gigabytes per second on x64 and AVX-512 processors. Their decoders assume that every input byte is a Base64 character (or padding).\n\nSIMD Base64 Libraries. Several libraries implement vectorized Base64; Table 2 summarizes them and Section 6.7 benchmarks them. The fastbase64 [11] library is the reference implementation accompanying Muła and Lemire [14], with SSE, AVX2 and AVX-512BW kernels on x64, NEON on 64-bit ARM and AltiVec on POWER. The aklomp/base64 [ 9] library dispatches at runtime over SSSE3 through AVX-512 and NEON. Turbo-Base64 [18] (also called base64-turbo) targets the same instruction sets plus, recently, RISC-V. By default, Turbo-Base64 validates only partially; complete checking is a compile-time option, which we enable throughout our benchmarks. None of these three accepts ignorable whitespace: each rejects an embedded line feed as invalid. They can serve web conventions only behind a separate whitespace-removal pass. The base64-simd [17] library is written in Rust with SSE4.1, AVX2, NEON and WebAssembly kernels. Its forgiving_decode entry point implements the WHATWG rules we target. The implementation is a strip-then-decode pipeline: it locates the earliest ignorable character with a vectorized scan, removes the remaining whitespace with a scalar byte-by-byte pass into the destination bufer, then runs its vectorized clean-input decoder in place.\n\nACM Trans. Arch. Code Optim.\n\nTable 2. SIMD Base64 decoding libraries. The Forgiving column indicates whether the library ignores ASCII whitespace as WHATWG Infra and ES2026 require; the fused column indicates whether whitespace removal happens inside the decoding loop rather than as a separate pass. All entries are benchmarked in Section 6.7.",
+    "blockRange": [
+      28,
+      31
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "table",
+    "breadcrumb": [
+      "3 Related Work"
+    ],
+    "text": "| Library | Instruction sets | Forgiving | Fused | Validation |\n| --- | --- | --- | --- | --- |\n| fastbase64 [11] | SSE, AVX2, AVX-512BW, NEON, AltiVec | no | Ð | complete |\n| aklomp/base64 [9] | SSSE3śAVX-512, NEON | no | Ð | complete |\n| Turbo-Base64 [18] | SSE, AVX, AVX2, AVX-512 VBMI, NEON, AltiVec, RVV | no | Ð | partial by default |\n| base64-simd [17] | SSE4.1, AVX2, NEON, WASM | yes | no | complete |\n| this work | SSSE3, AVX2, AVX-512 VBMI2, NEON, LSX, LASX, AltiVec | yes | yes | complete |",
+    "blockRange": [
+      32,
+      32
+    ],
+    "page": 4,
+    "table": {
+      "rows": 6,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "3 Related Work"
+    ],
+    "text": "SIMD Parsing and Validation. High-throughput parsers often classify bytes with SIMD comparisons, build bit masks, and compact or permute lanes to remove unwanted characters. Similar ideas appear in SIMD HTML scanning [10] and in work on vectorizing interleaved or strided data [1]. Permutation instructions such as pshufb and vpcompressb are standard tools for within-register rearrangement [24]. Our work applies these techniques to Base64 decoding under validation rules that prior SIMD Base64 code did not support.",
+    "blockRange": [
+      33,
+      33
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Our Algorithm",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "4 Our Algorithm"
+    ],
+    "text": "We have multiple implementations of the same algorithm for diferent processor types. The decoder is parameter- ized like the ES2026 Uint8Array.fromBase64 API [13]: callers choose an alphabet and a last-chunk handling mode. Our C++ entry points expose the same choices as base64_default versus base64_url and as loose, strict, or stop-before-partial. Section 4.1 states the conformance semantics that the SIMD fast path and the scalar tail must satisfy; Fig. 1 shows the block-oriented main loop once those semantics have been reduced to a byte stream of alphabet characters. The algorithm requires a stack bufer of ixed size containing at least 128 bytes.",
+    "blockRange": [
+      35,
+      35
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0016",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 Conformance Semantics",
+    "blockRange": [
+      36,
+      36
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Conformance Semantics"
+    ],
+    "text": "The decoder implements the WHATWG forgiving-base64 rules required by ES2026. The fromBase64 operation delegates to the ECMAScript FromBase64 algorithm, which applies the WHATWG forgiving-base64 rules [22]: ASCII whitespace is ignored, invalid characters are rejected, and the inal incomplete 4-character chunk is handled according to lastChunkHandling. We implement the same observable behaviour, so that JavaScript engines can call our kernels without a semantic shim.\n\nIgnorable Whitespace. Throughout decoding we treat the ASCII characters tab, line feed, form feed, carriage return, and space as ignorable [22]. In the SIMD main loop (Fig. 1), each 64-character block is classiied with two masks, non-alphabet versus whitespace; a character that is neither triggers an error carrying its ofset. This is the fast-path realization of the speciication’s SkipAsciiWhitespace interleaved with chunk assembly.\n\nAlphabet Selection. The alphabet option selects the standard alphabet (+//) or the URL-safe one (-/\\_) from Table 1. Under base64url, + and / are rejected while - and _ map to the same 6-bit values. All kernels share the same per-character lookup tables, compiled for the chosen alphabet.\n\nPadding Discovery: An End-of-Input Preprocessing Step. The speciication walks the input from beginning to end, skipping whitespace and assembling 4-character chunks; a = ends the current chunk and may introduce one or two padding bytes. Padding can only occur in the closing chunk, so we address it initially by examining a short suix of the input. We call this the end-of-input preprocessing step. It inspects only the last few characters, scanning them from the last character towards the beginning, and it never touches the rest of the input:\n\nACM Trans. Arch. Code Optim.\n\n(1) Discard ignorable whitespace at the very end of the input.\n\n(2) If the last remaining character is =, discard it, and then discard at most one further =, skipping any ignorable whitespace that separates the two.\n\n(3) Record how many padding characters were discarded, and the position of the earliest = among them. This is not the position of the irst = in the whole input: the step never scans past the short suix it has examined. The suix length is bounded by the amount of trailing whitespace plus two, so the cost is independent of the input length.",
+    "blockRange": [
+      37,
+      44
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Conformance Semantics",
+      "(3) Record how many padding characters were discarded, and the position of the earliest = among them. This is not the position of the irst = in the whole input: the step never scans past the short suix it has examined. The suix length is bounded by the amount of trailing whitespace plus two, so the cost is independent of the input length."
+    ],
+    "text": "For example, ABC= and ABC=\\n are both well formed and decode to two bytes, and AB==, AB==\\n and AB=\\n= are all well formed and decode to one byte: ignorable whitespace may appear between or after the padding characters. By contrast, AB=A and A=== are ill formed: in the irst the = does not sit in the closing chunk, and in the second three padding characters cannot complete a group of four. The preprocessing step rejects both without a special case. Any = that is not part of the trailing padding run is neither an alphabet character nor whitespace, so the main loop’s classiication masks lag it as invalid. After this step the main loop sees an input whose length 𦐀′ excludes the trailing padding and the whitespace around it.\n\nlastChunkHandling. After the main loop, at most one partial 4-character chunk remains (plus any bytes already compacted into the stack bufer). The tail applies the three modes from ES2026:",
+    "blockRange": [
+      45,
+      46
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Conformance Semantics"
+    ],
+    "text": "• loose (the default in fromBase64): a inal chunk of two or three alphabet characters decodes to one or two output bytes; a lone trailing character is an error; if padding = characters were present, they must complete a full group of four symbols together with the preceding alphabet characters (whitespace ignored).\n\n• strict: an unpadded inal chunk of two or three characters is an error; if such a chunk is padded, any non-zero padding bits in the unused output byte(s) are an error (the speciication’s throwOnExtraBits check).\n\n• stop-before-partial: an incomplete inal chunk is left undecoded and, for length-reporting APIs, unconsumedÐsupporting setFromBase64 and chunked decoding without guessing across bufer bound- aries.",
+    "blockRange": [
+      47,
+      49
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Conformance Semantics",
+      "• stop-before-partial: an incomplete inal chunk is left undecoded and, for length-reporting APIs, unconsumedÐsupporting setFromBase64 and chunked decoding without guessing across bufer bound- aries."
+    ],
+    "text": "Length-Bounded Decoding. The setFromBase64 method supplies a maximum output length. Our\n\nbase64_to_binary_safe entry point mirrors FromBase64 with a maxLength argument: decoding stops once the destination is full and reports how many input code units were read, without writing past the bound.",
+    "blockRange": [
+      50,
+      51
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 Block Preprocessing and the Main Loop",
+    "blockRange": [
+      52,
+      52
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Block Preprocessing and the Main Loop"
+    ],
+    "text": "After the end-of-input preprocessing above, the main loop of Fig. 1 sees a plain stream of 𦐀′ characters that it processes in ixed blocks of sixty-four characters. Each block goes through three stages.\n\nStage 1: Classiication. After loading a block 𣰀 of 64 characters, we compute a 64-bit mask 𦠀 whose bit 𥠀 is set when 𣰀 [𥠀] is not a character of the selected alphabet, using SIMD comparisons or table lookups (Section 5); on every architecture the same instructions that build 𦠀 also translate the alphabet characters into their 6-bit values, so classiication and translation cost one pass, not two. When 𦠀 is zeroÐthe common caseÐevery character belongs to the alphabet and no further mask is needed, at the cost of one test of a general-purpose register. Only when 𦠀 ≠ 0 do we compute a second 64-bit mask 𩀀 marking the ASCII whitespace characters. If 𦠀 ∧ ¬𩀀 ≠ 0, some character is neither an alphabet character nor ignorable whitespace, and we report an error at the ofset of the lowest set bit. Otherwise 𦠀 = 𩀀: the block is valid and popcount(𦠀) characters must be removed.\n\nStage 2: Compaction. When 𦠀 ≠ 0 we write the 64 − popcount(𦠀) values to the stack bufer 𡠀, in order and without gaps: a byte-level stream compaction governed by a bit mask, for which instruction sets ofer very diferent support. On AVX-512 VBMI2, vpcompressb performs exactly this in one instruction. Elsewhere we build\n\nACM Trans. Arch. Code Optim.\n\nit as a permutation: the mask indexes a precomputed table of shule control vectors, and a shule or permute instruction applies it. Because a byte shule over a 𦀀-byte register would need a table of 2𦀀 entries, and 264 is out of the question, we decompose the 64-lane compaction into independent 8-lane compactions driven by an 8-bit sub-mask (a 256-entry table), stitched together by a second lookup that closes the gaps between consecutive groupsÐthe standard construction for byte compaction on SSE-class hardware [14, 24].\n\nMultiple ignorable characters in one block need no special treatment: the mask 𦠀 describes them all at once and the compaction removes them in the same permutation; only the number of bytes the block contributes to 𡠀 changes. For performance reasons, we specialize one case. With MIME-style line lengthsÐ76 characters, or 72 for many mail agentsÐa 64-character block almost never contains two line breaks, so the common non-zero mask has a single set bit. When 𦠀 is a power of two we build the shule indices arithmetically instead of loading them (Section 5.1); Section 6.9 measures the beneit.\n\nStage 3: Decoding. The stack bufer never stores more than one byte per characterÐin most kernels it stores the 6-bit values produced in Stage 1 rather than the original charactersÐso a full stack bufer of 𠐀 × 64 bytes holds exactly 𠐀 decodable groups. Whenever the free capacity of 𡠀 drops below 64 bytes, we decode all of its complete 64-byte groups to the output, then slide the fewer than 64 remaining bytes to the front of 𡠀. Each 64-byte group yields 48 output bytes. When the block is clean and 𡠀 is empty, the block never enters 𡠀 at all: it is decoded directly from the SIMD registers to the output. This is the fast path.\n\nWhy 64 Characters, on Every Register Width. A block must be a multiple of four characters, since four characters decode to three bytes. The classiication mask must it in one general-purpose register, so that testing it, checking whether it is a power of two, and extracting the ofset of an invalid character are single instructions; with one mask bit per character this caps the block at 64 characters on a 64-bit machine. And 64 bytes is the width of the widest SIMD register we use (AVX-512), so a 64-character block is one register there and a small ixed number of registers elsewhere: four 16-byte registers on NEON, SSSE3 and LSX, two 32-byte registers on AVX2 and LASX. Using 64 everywhere therefore takes the largest block the mask allows and keeps the stack bufer and its lush granularity the same on every architecture. A narrower blockÐ16 characters on NEON, sayÐwould increase the mask tests and capacity checks per input byte.\n\nStack Bufer Size. The bufer must hold at least 128 bytes so that a lush always leaves room for the next block. Beyond that minimum, its size 𠐀 × 64 trades two costs against each other. Each lush decodes 𠐀 − 1 groups and then performs one memory copy of fewer than 64 bytes, so the amortized bookkeeping cost per decoded group falls like 1/(𠐀 − 1); on the other hand, a very large bufer wastes cache and stack space. Section 6.9 measures this trade-of and shows that the returns become negligible around 𠐀 = 8, i.e. 512 bytes. We use 𠐀 = 6 (384 bytes) in the AVX-512 and LASX kernels and 𠐀 = 10 (640 bytes) in the NEON and LSX kernels.\n\nClean Input. Because of the design, an input with no ignorable character never touches the stack bufer: every block goes through classiication and then straight to the output. Relative to our own clean path, that classiication test is the only extra work.\n\nAt the end of the processing, fewer than sixty-four characters remain in the input, along with the remainder of the stack bufer. The tail decoder applies the lastChunkHandling rules of Section 4.1 to this remainder together with the padding count discovered during preprocessing. We implement the tail with scalar code, except on AVX-512 hardware where SIMD processing is practical. Because we expect most Base64 inputs to contain much more than 64 bytes, this last step does not dominate overall runtime.\n\nACM Trans. Arch. Code Optim.\n\nMain loop of the Base64 decoder\n\nSetup\n\n1: require input string 𨀀 of length 𦐀 , output bufer 󓠀 with capacity ⌈3𦐀/4⌉\n\n2: apply alphabet selection and lastChunkHandling (Section 4.1)\n\n3: preprocess 𨀀 to efective length 𦐀′ by stripping trailing padding = and surrounding whitespace\n\n4: 𧐀 ← 0; 𡠀 ← empty stack bufer (capacity ≥ 128 bytes)\n\nNotation: 𧐀 is the read position in 𨀀, 𣰀 is the current block of 64 characters, 𦠀 and 𩀀 are 64-bit masks with one bit per character of 𣰀, marking respectively the non-alphabet and the whitespace characters, \\|𡠀 \\| is the number of bytes currently held in 𡠀, and 󓠀 is the output bufer.\n\nHot loop\n\n1: while 𧐀 + 64 ≤ 𦐀′ do\n\n2: 𣰀 ← 𨀀 [𧐀:𧐀+64); 𧐀 ← 𧐀 + 64\t// 64 characters 3: 𦠀 ← NONALPHABETMASK(𣰀)\t// SIMD 4: if 𦠀 ≠ 0 then\n\n5:\t𩀀 ← WHITESPACEMASK(𣰀)\n\n6: end if\n\n7: if 𦠀 ≠ 0 then\t// ignorables or invalid characters present 8: if (𦠀 ∧ ¬𩀀) ≠ 0 then\n\n9:\treturn at irst non-whitespace, non-alphabet ofset\n\n10:\tend if\n\n11:\tcompact alphabet bytes of 𣰀 into 𡠀 (one byte per character; omit whitespace)\n\n12: else if \\|𡠀 \\| = 0 then\t// clean block, fast path 13:\tdecode 𣰀 directly to 󓠀 (64 characters → 48 bytes)\n\n14: else\n\n15:\tappend 𣰀 to 𡠀 (one byte per character)\n\n16: end if\n\n17: if REMAININGCAPACITY(𡠀) < 64 then\n\n18:\tlet 𦀀 ← \\|𡠀 \\|\n\n19:\tdecode irst ⌊𦀀/64⌋ × 64 bytes of 𡠀 to 󓠀\n\n20:\tslide the 𦀀 mod 64 remainder to the front of 𡠀\n\n21: end if\n\n22: end while\n\nAter the loop\n\nFig. 1. Main loop of our Base64 decoding algorithm.\n\n1: scalar tail decoder: remaining < 64 alphabet characters, stack remainder, and recorded padding count, with lastChunkHandling (Section 4.1)",
+    "blockRange": [
+      53,
+      93
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Eficient Implementations",
+    "blockRange": [
+      94,
+      94
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "5 Eficient Implementations"
+    ],
+    "text": "Diferent processor architectures (ARM, x64, LoongArch) have diferent SIMD instructions. We implemented our algorithm for several architectures in C++ using intrinsic functions, which usually map directly to a SIMD\n\nACM Trans. Arch. Code Optim.\n\ninstruction; vandq_u8, for instance, computes a bitwise AND between two ARM registers. For x64 we provide three kernels: a 128-bit one for Intel Westmere (2010) and AMD Bulldozer (2011) or better, a 256-bit AVX2 one for Intel Haswell (2013) and AMD Excavator (2015) or better, and a 512-bit AVX-512 VBMI2 one for Intel Ice Lake (2019) and AMD Zen 4 (2022) or better. LoongArch, an instruction set developed by Loongson Technology and introduced in 2021 as an alternative to x64 and ARM, supports SIMD through LSX (128-bit) and LASX (256-bit); we provide a kernel for each. On both families we detect the available instructions at runtime and always select the widest kernel the processor supports. This manual, multi-kernel strategy is a portable solution; frameworks and compiler tools can automate instruction selection [7], but the manual approach was enough here. For 64-bit ARM and for POWER (PPC64) with the ALTIVEC extension, a single implementation is chosen at compile time, and a portable C++ fallback kernel covers everything else, so that all systems are supported. We make all our code freely available online.1\n\nOur implementations accept UTF-8 (including ASCII) and UTF-16 input. For UTF-16, where each ASCII character occupies two bytes, we irst check that the input is ASCIIÐany non-ASCII character is an errorÐand pack the characters down to one byte each.",
+    "blockRange": [
+      95,
+      98
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 LoongArch, POWER Altivec and x64 Implementations",
+    "blockRange": [
+      99,
+      99
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 LoongArch, POWER Altivec and x64 Implementations"
+    ],
+    "text": "Muła and Lemire describe in detail Base64 decoding on common x64 processors [14], without ignorable characters. We refer the interested reader to their article for further details. On this basis, we implemented our algorithm for LoongArch, pre-AVX-512 x64, and POWER Altivec processors. For simplicity, we omit POWER Altivec processors from our discussionÐit resembles LoongArch and x64.\n\nAll x64 processors by Intel and AMD support SIMD instructions (SSE2), but we implement fast decoding only from SSSE3 (2006) onwards, because we depend on pshufb (packed shule byte): a parallel 16-entry table lookup across the 16 bytes of a 128-bit register, indexed by the low 4 bits of a control byte per lane, which outputs zero in lanes whose control byte has its high bit set. AVX2 (2013) provides vpshufb, which acts like two pshufb calls, one per 128-bit half of a 256-bit register. On LoongArch, vshuf (128-bit) and xvshuf (256-bit) select values from two SIMD registers using a third as indices. That is more powerful than pshufbÐas are the corresponding instructions in AMD XOP, AVX-512 and POWER AltivecÐbut in practice we accomplish the same permutations either way. These parallel lookup instructions also serve to reorder elements within a register.\n\nOur implementation operates on blocks of 64 input characters at a time, yielding 48 output bytes. But it loads four separate 16-byte chunks into four SIMD registers when using 16-byte registers (Westmere and LSX) or two separate 32-byte chunks when using 32-byte registers (LASX and AVX2).\n\nWe then convert Base64 characters into their 6-bit values in parallel according to Table 1. The core mechanism relies on a computed lookup using arithmetic and comparison operations to map ASCII characters (‘A’ś‘Z’, ‘a’ś‘z’, ‘0’ś‘9’, ‘+’, ‘/’, and optionally ‘-’/‘\\_’ for the URL variant) to values 0ś63, while detecting invalid characters. When needed, the identiication of the whitespace characters is done similarly, with SIMD instructions.\n\nWe then map the results of these comparisons to a 64-bit mask. The SSE2 instruction pmovmskb extracts the most signiicant bit of each byte of a 128-bit register into a 16-bit integer; AVX2’s vpmovmskb does the same for 32 bytes into a 32-bit integer. On LoongArch, vmskltz and xvmskltz are similar but write their result to a SIMD register, so an extra step is needed to move it to a general-purpose register.\n\nTo remove ignorable characters, we split the computed mask into 8-bit pieces and look each up in a 28-element table of shule control vectorsÐup to four lookups for a 32-byte registerÐthen apply them with a permutation instruction such as pshufb, packing the Base64 characters consecutively to the front of the register [ 24]. Though this general approach is fast, we also test whether the mask contains exactly one set bitÐthat is, whether the block holds a single ignorable character. Because a 64-bit mask 𦠀 is a power of two exactly when 𦠀 ∧ (𦠀 − 1) = 0,\n\n1[https://github.com/simdutf/simdutf](https://github.com/simdutf/simdutf)\n\nACM Trans. Arch. Code Optim.\n\nthis test is two instructions. When it succeeds we compute the shule indices arithmetically instead of loading them, avoiding both the table load and its latency.\n\nThe computation is a compare-and-subtract. Let 𥰀 be the position of the character to remove, 󑀀 = (0, 1, . . . , 𦀀 − 1)\n\nthe identity vector, and j a vector with 𥰀 in every lane. The lane-wise comparison 󑀀 ≥ j yields a vector 𥀀 that is all-onesÐthat is, −1 read as a signed byteÐat positions ≥ 𥰀 and zero elsewhere, so 󑀀 − 𥀀 adds one to every index at or beyond 𥰀 and leaves the others alone. On a four-lane register with 𥰀 = 2, the vectors 󑀀 = (0, 1, 2, 3)\n\nand 𥀀 = (0, 0, −1, −1) give 󑀀 − 𥀀 = (0, 1, 3, 4), a shule that keeps lanes 0 and 1 in place and pulls lane 3 into position 2Ðexactly the removal of lane 2. The last index (4) points past the register; that output lane is meaningless but we never read it, since we advance the bufer pointer by only 𦀀 − 1 bytes.\n\nThe decoded 6-bit values are stored on the stack bufer, or used immediately. Before writing them out to the output, we pack them into consecutive bits. Each 16-byte register produces 12 output bytes; each 32-byte register produces 24 output bytes. This involves rearranging the bit ields from the naturally grouped 6-bit layout to a byte-aligned form. Eicient packing uses multiply-add instructions on x64 systems (e.g., to combine pairs of 6-bit values into 12-bit intermediates). On LoongArch, we use successive shifts (vsrli instruction) and AND/OR operations.",
+    "blockRange": [
+      100,
+      112
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 ARM NEON Implementation",
+    "blockRange": [
+      113,
+      113
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 ARM NEON Implementation"
+    ],
+    "text": "Like LoongArch and SSSE3-capable x64 processors, ARM NEON has a permutation instruction: tbl. Since ARM NEON has no instruction that turns four SIMD registers into a 64-bit mask, we build one: we AND each of the four vectors with the repeating byte pattern (0x01, 0x02, 0x04,..., 0x80) that assigns a distinct bit to each lane within a group of eight, then apply horizontal pairwise byte sums to fold adjacent bytes together, repeating four times to reduce the 64 input bytes to a single 64-bit integer.\n\nThe decoding step also difers. ARM NEON has structured loads and stores that transfer 𦀀 registers at once while interleaving their bytes: loading two registers sends every other byte to the irst and the rest to the second. We exploit this. Decoding loads the 6-bit values into four 16-byte vectors with vld4, which de-interleaves them into four streams; using such loads is an instance of the broader problem of vectorizing strided data layouts [1]. Left and right shifts (shl, ushr) combined with bitwise OR (orr) then recombine bits from adjacent vectors, inverting the encoding of 3 bytes into 4 characters, and vst3 writes the result out while re-interleaving it.",
+    "blockRange": [
+      114,
+      115
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3 AVX-512 Implementation",
+    "blockRange": [
+      116,
+      116
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 AVX-512 Implementation"
+    ],
+    "text": "Muła and Lemire describe Base64 decoding on AVX-512 processors without ignorable characters [15]; we build on their approach. Our AVX-512 implementation speciically requires VBMI2 (Vector Byte Manipulation Instructions 2), which accelerates byte-level compression, expansion and permutation within vectorsÐoperations that would otherwise take several instructions each. VBMI2 is present on AMD Zen 4 and Zen 5 and on Intel Ice Lake, Rocket Lake, Sapphire Rapids and Emerald Rapids. Older AVX-512 processors lack it, and they also sufered from frequency throttling when issuing 512-bit instructions, which newer designs do not. Here a 64-character block its in a single register, so the kernel needs fewer instructions than the others.\n\nFor processing the input characters and deriving the 6-bit values, the AVX-512 VBMI instruction set has a powerful instruction that is ideally suited: vpermi2b. This instruction uses the least signiicant 7 bits of each byte to look up a value among 128 bytes, stored in two 64-byte registers.\n\nWe detect invalid characters as a by-product of this same lookup. We populate the 128-entry table so that every Base64 character maps to its 6-bit value (in the range 0ś63, hence with a clear most signiicant bit), whereas every entry corresponding to a non-Base64 ASCII byte is set to a sentinel value whose most signiicant bit is set (e.g., 0x80). Because vpermi2b only consults the least signiicant 7 bits, a non-ASCII byte (value ≥ 128) could otherwise alias to a valid table entry; we therefore compute the bitwise OR of the translated vector with the\n\nACM Trans. Arch. Code Optim.\n\nTable 3. What each stage of our algorithm needs: łÐž marks the gaps that a scalable implementation would have to work around.",
+    "blockRange": [
+      117,
+      121
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0031",
+    "type": "table",
+    "breadcrumb": [
+      "5.3 AVX-512 Implementation"
+    ],
+    "text": "| Requirement | AVX-512 VBMI2 | SVE2 | RVV 1.0 |\n| --- | --- | --- | --- |\n| Classify bytes | vpermi2b | TBL/MATCH | vrgather.vv |\n| Predicate from comparison | vpmovb2m | native (svbool_t) | native (mask register) |\n| Predicate to scalar mask | kmovq | Ð | vmv.x.s (on vmsXX) |\n| Count surviving bytes | popcnt | CNTP | vcpop.m |\n| Byte-granular compaction | vpcompressb | Ð (32/64-bit COMPACT only) | vcompress.vm at SEW=8 |\n| Bit packing 6 → 8 | vpmultishiftqb | LD4B/ST3B + shifts | vlseg4e8/vsseg3e8 + shifts |\n| Tail handling | \\_\\_mmask64 | WHILELT | vsetvl |",
+    "blockRange": [
+      122,
+      122
+    ],
+    "page": 10,
+    "table": {
+      "rows": 8,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 AVX-512 Implementation"
+    ],
+    "text": "original input bytes, which forces the most signiicant bit whenever the input byte itself has its high bit set. We then gather the most signiicant bit of each of the 64 bytes into a 64-bit mask using vpmovb2m. Any set bit in this mask marks a character that is not a Base64 character. When the mask is non-zero, we compute a second mask identifying the ASCII whitespace charactersÐusing a vpshufb-based table comparison against the whitespace code pointsÐand we take the exclusive OR of the two masks. A non-zero result indicates a character that is neither a Base64 character nor a whitespace character, and we report an error.\n\nFor removing ignorable characters, we use the AVX-512 VBMI2 instruction vpcompressb, which does exactly the work needed without the need for a lookup table.",
+    "blockRange": [
+      123,
+      124
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.4 Extending the Design to Scalable Vector Extensions",
+    "blockRange": [
+      125,
+      125
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "5.4 Extending the Design to Scalable Vector Extensions"
+    ],
+    "text": "The instruction sets above all have a ixed vector length known at compile time. Arm’s SVE/SVE2 [4, 20] and the RISC-V vector extension (RVV) [19] instead leave the vector length VL unspeciied, so a single binary runs on implementations from 128 to 2048 bits. We have not implemented kernels for either. (Although we have implemented Base64 encoding for RVV.) The two extensions difer on the operation our algorithm depends on, so we set out how each stage of Section 4.2 would map onto them. Table 3 summarizes the instructions.\n\nWhat Is Easier on Scalable Vectors. Three stages become simpler. Classiication produces a predicate register directlyÐan SVE2 comparison yields an svbool_t, an RVV comparison a mask registerÐso neither needs the movemask step that costs us several instructions on ARM NEON (Section 5.2) and an extra move on LoongArch; counting the survivors is likewise one instruction (CNTP, vcpop.m). The partial inal block disappears: our ixed- length kernels stop 64 characters before the end and hand the remainder to a scalar tail, whereas WHILELT on SVE2 or a vsetvl of the residual length on RVV lets the same vector code process the last, shorter block under a predicate. That removes a body of scalar code.\n\nAn Obstacle: Byte-Granular Compaction on SVE2. In SVE2 the COMPACT instruction is deined only for 32-bit and 64-bit elements, with no byte-granular form. A byte compaction on SVE2 must therefore be synthesized, at a cost. Reusing the 256-entry shule tables of Section 5.1 requires materializing the predicate as an integer bit mask, and SVE has no movemask. SVE2.2 adds COMPACT support for 8-bit and 16-bit elements but no hardware supports SVE2.2 at this time to our knowledge.\n\nVector-Length Agnosticism and the Block Size. A second, more structural obstacle is that our 64-character block is pinned by the requirement that the classiication mask it in one 64-bit general-purpose register (Section 4.2). Scalable code is free of that constraint but cannot exploit it either: at VL = 2048 bits a block would naturally be 256 characters. A vector-length-agnostic kernel would therefore either keep 64-character blocks and leave\n\nACM Trans. Arch. Code Optim.\n\nlanes idle on wide implementations, or generalize the stack bufer so that its lush granularity is VL rather than\n\n64 bytes.\n\nThus we leave RVV and SVE2 implementations to future work.",
+    "blockRange": [
+      126,
+      133
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Experiments",
+    "blockRange": [
+      134,
+      134
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "6 Experiments"
+    ],
+    "text": "We evaluate our decoder on the seven systems of Table 4 and the datasets of Table 5. We compare against the scalar decoders that browsers used to run, and against the fastest SIMD Base64 libraries we can ind. We pay particular attention to inputs that contain ignorable characters, and we use hardware performance counters to explain the observed throughput diferences across the x64, ARM, and LoongArch platforms.\n\nWe focus solely on decoding. In the JavaScript standard, the encoding functions produce a Base64 string\n\nwithout ignorable charactersÐa problem that received prior attention [14, 15].",
+    "blockRange": [
+      135,
+      137
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1 Sotware",
+    "blockRange": [
+      138,
+      138
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware"
+    ],
+    "text": "We implemented our algorithm in C++ as part of the simdutf library. To help with reproducibility, we make both\n\n2\n\nthe library and all benchmarking code freely available under an open-source license. The code is built using CMAKE with standard RELEASE optimization lags. Performance is measured by repeatedly executing the decoding functions on each test input until the total runtime exceeds one second. We record both the best (peak) throughput and the average throughput across all runs, and we report the average. The median best-versus-average gap is about 1 % on every dataset; the largest outliers are competitor runs that put a scalar whitespace-removal pass in front of a SIMD decoder on the small logos. All measurements are performed in a single-threaded setting with no\n\ndisk or network I/O.\n\nWe compare against two classes of alternative. The irst is the scalar decoders that our work replaces in\n\nproduction:\n\n• the OpenSSL Base64 decoder (version 3.3.x),3\n\n• the conventional (pre-SIMD) Base64 decoder from Node.js 19.9.",
+    "blockRange": [
+      139,
+      146
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware",
+      "• the conventional (pre-SIMD) Base64 decoder from Node.js 19.9."
+    ],
+    "text": "The legacy Node.js Base64 decoder is not naive: it relies on tables to quickly convert and validate inputs. However, it was never used for the Uint8Array.fromBase64 functions. They are the practical baselineÐthey are what the web ran on beforeÐbut they are scalar, so a large speed-up over them is expected. We keep that comparison brief\n\n(Section 6.5) and put the weight of the evaluation on the SIMD libraries.\n\nThe second class is the fast SIMD Base64 libraries of Table 2: fastbase64, aklomp/base64 (version 0.5.2), Turbo-Base64, and base64-simd (version 0.8.0). Only the last implements forgiving semantics; the other three reject ignorable whitespace. A decoder for Uint8Array.fromBase64 cannot assume the input is clean, so we never time those libraries on their own. We place each behind a removal pass, on every dataset including the\n\nGoogle logo, in two conigurations:",
+    "blockRange": [
+      147,
+      150
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware"
+    ],
+    "text": "• behind a scalar whitespace-removal pass, which copies the input to a scratch bufer while skipping ignorable",
+    "blockRange": [
+      151,
+      151
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware",
+      "• behind a scalar whitespace-removal pass, which copies the input to a scratch bufer while skipping ignorable"
+    ],
+    "text": "characters with one branch per byte;",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware"
+    ],
+    "text": "• behind a vectorized whitespace-removal pass, which compacts the input using the same technique and the same tables as our own decoderÐvpcompressb on AVX-512 VBMI2, the table-driven tbl permutation with the single-whitespace fast path on NEON, and the vshuf equivalent on LoongArch LSX.",
+    "blockRange": [
+      153,
+      153
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Sotware",
+      "• behind a vectorized whitespace-removal pass, which compacts the input using the same technique and the same tables as our own decoderÐvpcompressb on AVX-512 VBMI2, the table-driven tbl permutation with the single-whitespace fast path on NEON, and the vshuf equivalent on LoongArch LSX."
+    ],
+    "text": "The 1.8 kB Bing logo is omitted from Tables 9ś11 because it duplicates googlelogo to within the run-to-run variation. We also report the removal pass on its own. For every dataset and coniguration we check that the competitor produces byte-for-byte the same output as our decoder. All of them do. Turbo-Base64 validates only\n\n2[https://github.com/simdutf/simdutf/tree/master/benchmarks/base64](https://github.com/simdutf/simdutf/tree/master/benchmarks/base64) 3[https://www.openssl.org](https://www.openssl.org/)\n\nACM Trans. Arch. Code Optim.\n\npartially in its default build: its unrolled loops check the irst vector of each iteration and skip the rest. We compile it with complete validation (B64CHECK) so that every decoder in the comparison, on every machine, performs the same checking as ours. Further, Turbo-Base64 defers validation: it decodes regardless of errors (thus producing garbage) and does not report the position of the error.",
+    "blockRange": [
+      154,
+      157
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.2 Correctness Validation",
+    "blockRange": [
+      158,
+      158
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "6.2 Correctness Validation"
+    ],
+    "text": "We validate with more than one hundred unit tests per kernel, including TC39 fromBase64 cases and regres- sion tests for reported engine bugs, covering padding before and after =, partial inal quanta under all three lastChunkHandling modes, both alphabets, embedded whitespace, invalid characters, and UTF-8 as well as UTF-16 input; every test is replayed on each SIMD kernel the host supports, including the portable fallback. We also run diferential fuzzing: arbitrary byte strings are decoded under every combination of alphabet and last-chunk mode on all kernels, and any disagreement in output or error code aborts the run. Dedicated fuzz targets exercise the length-bounded safe API and encodeśdecode round trips, campaigns run on multiple ISAs, and the project participates in Google’s OSS-Fuzz service. Production deployment in browsers and runtimes provides further real-world coverage.",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.3 Hardware and Systems",
+    "blockRange": [
+      160,
+      160
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "6.3 Hardware and Systems"
+    ],
+    "text": "Our experiments answer ive questions:\n\n(1) Does the design deliver across instruction sets? (Section 6.5) We use all seven systems of Table 4: three ARM, three x64 and one LoongArch, spanning client and server designs from Apple, Amazon, Intel, AMD and Loongson.\n\n(2) Does it scale with SIMD register width? (Section 6.6) This needs machines on which the same algorithm runs at several widths. The three x64 systems support AVX-512 VBMI2 and so expose all three x64 kernels (128-bit SSSE3, 256-bit AVX2, 512-bit AVX-512 VBMI2) on one processor, and the Loongson-3A6000 exposes both LoongArch kernels (128-bit LSX, 256-bit LASX). The ARM systems have only the 128-bit NEON kernel.\n\n(3) How does it compare with the fastest SIMD Base64 libraries? (Section 6.7) The competing libraries have a diferent kernel per instruction set, so we need one representative of each: the Apple M4 Max for ARM NEON, the Intel Xeon Gold 6548N for AVX-512 VBMI2, and the Loongson-3A6000 for LoongArch. We also ran the same harness on the four AWS metal instances (Graviton4, Graviton5, Granite Rapids, Zen 5).\n\n(4) Where does the time go, and what do the design parameters buy? (Sections 6.8 and 6.9) These require rebuilding the decoder many times with modiied constants, so we run them on the three machines we control directlyÐthe Apple M4 Max, the Intel Xeon Gold 6548N and the Loongson-3A6000Ðwhich also give us a 128-bit, a 512-bit and a 256-bit kernel, enough to separate efects that depend on register width from those that do not.\n\n(5) Does the beneit carry on to a JavaScript runtime? (Sections 6.11 and 6.12) This needs a production Node.js and browser installation: the Apple M4 Max and the Intel Xeon Gold 6548N.",
+    "blockRange": [
+      161,
+      166
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "6.3 Hardware and Systems",
+      "(5) Does the beneit carry on to a JavaScript runtime? (Sections 6.11 and 6.12) This needs a production Node.js and browser installation: the Apple M4 Max and the Intel Xeon Gold 6548N."
+    ],
+    "text": "The systems themselves are speciied in Table 4; we summarize here only the vector execution resources, since these bound the peak decoding throughput of a block-oriented SIMD decoder.\n\nOn ARM, our kernels use 128-bit NEON instructions, and all three ARM cores can retire four 128-bit vec- tor operations per cycle. The Apple M4 provides four 128-bit NEON pipelines. The Graviton4 uses the Arm Neoverse V2 core (a server derivative of the Cortex-X3, Armv9.0-A) and the Graviton5 the newer Neoverse V3 (Cortex-X4 generation, Armv9.2-A); both have four 128-bit SIMD/loating-point pipelines and, although both implement SVE2, both do so with a 128-bit vector length, identical to NEON [2, 3]. The two Graviton instances (c8g.metal-48xl and m9g.metal-48xl) each expose 192 cores, the Graviton4 near 2.8 GHz and the Graviton5\n\nACM Trans. Arch. Code Optim.",
+    "blockRange": [
+      167,
+      169
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0049",
+    "type": "table",
+    "breadcrumb": [
+      "6.3 Hardware and Systems",
+      "(5) Does the beneit carry on to a JavaScript runtime? (Sections 6.11 and 6.12) This needs a production Node.js and browser installation: the Apple M4 Max and the Intel Xeon Gold 6548N."
+    ],
+    "text": "**Table 4. Systems used for benchmarking**\n\n| Processor | Max. Frequency | Microarchitecture | Compiler |\n| --- | --- | --- | --- |\n| Apple M4 Max | 4.5 GHz | unnamed (aarch64, 2024) | Apple clang 17 |\n| AWS Graviton4 | 2.8 GHz | Neoverse V2 (aarch64, 2024) | GCC 16 |\n| AWS Graviton5 | 3.3 GHz | Neoverse V3 (aarch64, 2025) | GCC 16 |\n| Intel Xeon Gold 6548N | 4.1 GHz | Emerald Rapids (x64, 2023) | GCC 16 |\n| Intel Xeon 6975P-C | 3.9 GHz | Granite Rapids (x64, 2025) | GCC 16 |\n| AMD EPYC 9R45 | 4.5 GHz | Zen 5 (x64, 2024) | GCC 16 |\n| Loongson-3A6000 | 2.5 GHz | LA664 (loongarch64, 2023) | GCC 16 |",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 13,
+    "table": {
+      "rows": 8,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0050",
+    "type": "table",
+    "breadcrumb": [
+      "6.3 Hardware and Systems",
+      "(5) Does the beneit carry on to a JavaScript runtime? (Sections 6.11 and 6.12) This needs a production Node.js and browser installation: the Apple M4 Max and the Intel Xeon Gold 6548N."
+    ],
+    "text": "**Table 5. Datasets used for benchmarking**\n\n| Name | Inputs | Base64 Chars | Non-Base64 Chars | Non-Base64 % |\n| --- | --- | --- | --- | --- |\n| DNS | 100000 | 34.4 MB | 600 kB | 1.71 |\n| email | 15 | 1.95 MB | 25.9 kB | 1.31 |\n| googlelogo | 1 | 3.14 kB | 0 | 0.00 |\n| bing | 1 | 1.8 kB | 0 | 0.00 |",
+    "blockRange": [
+      171,
+      171
+    ],
+    "page": 13,
+    "table": {
+      "rows": 5,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "6.3 Hardware and Systems",
+      "(5) Does the beneit carry on to a JavaScript runtime? (Sections 6.11 and 6.12) This needs a production Node.js and browser installation: the Apple M4 Max and the Intel Xeon Gold 6548N."
+    ],
+    "text": "near 3.3 GHz; since our benchmark is single-threaded, the salient diferences are the clock and the per-core improvement of the V3 over the V2.\n\nOn x64, our widest kernel uses 512-bit AVX-512 registers and the VBMI and VBMI2 instructions (notably vpermi2b and vpcompressb); all three x64 processors support AVX-512 VBMI2 and all three have full-width 512-bit datapaths, so a 64-character block its in one register. The Intel Xeon Gold 6548N (Emerald Rapids, Raptor Cove cores) and the Intel Xeon 6975P-C (Granite Rapids, Redwood Cove cores) each expose two 512-bit FMA units; the AMD EPYC 9R45 (Zen 5) implements AVX-512 over a native 512-bit datapathÐunlike Zen 4, which double-pumped a 256-bit unitÐwith four 512-bit vector pipelines and two 512-bit loads per cycle [23].\n\nOn LoongArch, the Loongson-3A6000 is a quad-core, eight-thread LA664 design at up to 2.5 GHz on a 12 nm process, with 64 KB L1 instruction and data caches, a 256 KB private L2 and a shared 16 MB L3 [12]. Each core is superscalar and out-of-order with four integer, four vector and four load/store units. The vector units implement LSX (128-bit) and LASX (256-bit); the 256-bit LASX width matches AVX2, while the Neoverse SVE2 implementations above are narrower at 128 bits. Although the Loongson-3A6000 has the lowest clock and core count of our systems, its per-clock performance is in the range of contemporary x64 cores.\n\nWe use performance counters to monitor the CPU frequencies and ind them stable throughout our experiments; the AWS systems are bare-metal instances, so the counters relect physical hardware rather than a virtualized guest. Frequency stability matters here because Section 6.8 reports times rather than cycles. AVX-512 frequency throttling, which was substantial on Intel Skylake in 2017, has been absent or negligible since Ice Lake and never afected AMD parts; we could detect none on our hardware.",
+    "blockRange": [
+      172,
+      175
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0052",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.4 Datasets",
+    "blockRange": [
+      176,
+      176
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "6.4 Datasets"
+    ],
+    "text": "We make all of our data available online.4 The DNS dataset is the irst 100 000 Base64 payloads of the .se (Sweden) zone ile, each 350 characters in 7 sections separated by spaces; email is ifteen Base64 iles from the Enron\n\n4[https://github.com/lemire/base64data](https://github.com/lemire/base64data)\n\nACM Trans. Arch. Code Optim.\n\nTable 6. Decoding speed of our decoder on all seven systems and four datasets, with the speed-up over the two scalar baselines it replaces (×N over Node.js 19 and ×O over OpenSSL 3.3.x). Higher is beter.",
+    "blockRange": [
+      177,
+      180
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0054",
+    "type": "table",
+    "breadcrumb": [
+      "6.4 Datasets"
+    ],
+    "text": "<table>\n<tr><th>System</th><th>GB s−1</th><th>bing ×N</th><th>×O</th><th colspan=\"2\">googlelogo GB s−1 ×N</th><th>×O</th><th>GB s−1</th><th>email ×N</th><th>×O</th><th>GB s−1</th><th>DNS ×N</th><th>×O</th></tr>\n<tr><td>Apple M4 Max</td><td>18.1</td><td>3.9</td><td>25</td><td>18.4</td><td>4.0</td><td>25</td><td>14.7</td><td>3.7</td><td>21</td><td>9.4</td><td>2.7</td><td>14</td></tr>\n<tr><td>AWS Graviton4</td><td>7.3</td><td>3.5</td><td>15</td><td>7.6</td><td>3.6</td><td>16</td><td>6.2</td><td>3.5</td><td>13</td><td>4.2</td><td>2.6</td><td>9</td></tr>\n<tr><td>AWS Graviton5</td><td>10.3</td><td>3.6</td><td>13</td><td>11.0</td><td>3.8</td><td>13</td><td>8.4</td><td>3.7</td><td>11</td><td>6.2</td><td>3.0</td><td>8</td></tr>\n<tr><td>Intel Xeon Gold 6548N</td><td>38.4</td><td>20.2</td><td>71</td><td>39.2</td><td>20.4</td><td>73</td><td>18.4</td><td>10.3</td><td>37</td><td>11.4</td><td>6.6</td><td>20</td></tr>\n<tr><td>Intel Xeon 6975P-C</td><td>43.0</td><td>20.5</td><td>72</td><td>48.9</td><td>23.2</td><td>81</td><td>17.5</td><td>8.8</td><td>31</td><td>11.0</td><td>5.8</td><td>20</td></tr>\n<tr><td>AMD EPYC 9R45</td><td>72.1</td><td>30.5</td><td>85</td><td>94.0</td><td>39.5</td><td>102</td><td>29.7</td><td>13.0</td><td>41</td><td>16.2</td><td>7.3</td><td>23</td></tr>\n<tr><td>Loongson-3A6000</td><td>5.7</td><td>6.0</td><td>15</td><td>6.0</td><td>6.3</td><td>16</td><td>5.2</td><td>6.4</td><td>14</td><td>2.9</td><td>3.9</td><td>9</td></tr>\n</table>",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 14,
+    "table": {
+      "rows": 8,
+      "cols": 13
+    }
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "6.4 Datasets"
+    ],
+    "text": "corpus,5 in lines of 76 characters; and bing and googlelogo are the Base64-encoded logos of those sites, with no ignorable characters (Table 5).",
+    "blockRange": [
+      182,
+      182
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.5 Absolute Throughput and the Scalar Baselines",
+    "blockRange": [
+      183,
+      183
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "6.5 Absolute Throughput and the Scalar Baselines"
+    ],
+    "text": "We measure decoding speed by repeatedly decoding the input for up to one second, at most a million times, and deine speed from the input size: bytes of Base64 consumed per second. All functions decode into a pre-allocated bufer, so no allocation is timed. We report the average speed and use the relative diference between best and average as a measure of run-to-run variation. For our decoder the median gap is about 1 %; the largest we observed is 16 %, on the Apple M4 Max logos. Unless stated otherwise, each system runs its widest kernel: 512-bit AVX-512 VBMI2 on x64, 256-bit LASX on the Loongson-3A6000, 128-bit NEON on ARM.\n\nTable 6 reports throughput on all seven systems, with the speed-up over the two scalar decoders we replace in production. We reach up to 18.4 GB s−1 on the Apple M4 Max, 7.6 GB s−1 on the Graviton4 and 11.0 GB s−1 on the Graviton5; 39.2 GB s−1 on the Intel Xeon Gold 6548N, 48.9 GB s−1 on the Intel Xeon 6975P-C and 94.0 GB s−1 on the AMD EPYC 9R45, the fastest of our systems; and 6.0 GB s−1 on the Loongson-3A6000. Against the scalar baselines this is 2.6ś39.5 times the throughput of Node.js 19 and 8ś102 times that of OpenSSL 3.3.x. A SIMD decoder is expected to beat scalar code. We report the ratios because they are what browsers and runtimes ran before the ES2026 API; Sections 6.11 and 6.12 show how much of the gap remains in JavaScript. Section 6.7 compares against other SIMD decoders.\n\nA more informative absolute reference is memcpy, which a Base64 decoder cannot beat since it reads four bytes for every three it writes. On the x64 servers we reach roughly a third to two thirds of the single-core memcpy bandwidth: on the AMD EPYC 9R45, 94.0 GB s−1 against 145.3 GB s−1 on the Google logo and 16.2 GB s−1 against30.7 GB s−1 on the larger DNS dataset.\n\nTable 7 shows that the scalar decoders are instruction-bound, executing 28ś38 instructions per input byte (OpenSSL) and 7.6ś13 (Node.js 19) on every platform, whereas our AVX-512 kernels use well under one instruction per byte on the clean datasetsÐabout 0.3 i/b, 33ś46 times fewer than Node.jsÐand our NEON and LASX kernels 1.5ś4 i/b on email and DNS.",
+    "blockRange": [
+      184,
+      187
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.6 Scaling with SIMD Register Width",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "6.6 Scaling with SIMD Register Width"
+    ],
+    "text": "Because we select a kernel at runtime, we can run the same algorithm at several SIMD register widths on one processor, isolating the beneit of wider vectors. Table 8 reports the 128-bit, 256-bit and 512-bit kernels on the clean Google logo dataset, which its in cache so the measurement is compute-bound. On x64, moving from 128-bit\n\n5[https://www.cs.cmu.edu/\\~enron/](https://www.cs.cmu.edu/~enron/)\n\nACM Trans. Arch. Code Optim.\n\nTable 7. Performance-counter results: cycles per byte (c/b) and instructions per byte (i/b). Row labels abbreviate the bench- marked systems: M4 Max (Apple M4 Max), Grav.4 (AWS Graviton4), Grav.5 (AWS Graviton5), 6548N (Intel Xeon Gold 6548N), 6975P-C (Intel Xeon 6975P-C), 9R45 (AMD EPYC 9R45), and 3A6000 (Loongson-3A6000). OpenSSL is omited; it executes 28ś38 instructions per input byte on every system.",
+    "blockRange": [
+      189,
+      192
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0060",
+    "type": "table",
+    "breadcrumb": [
+      "6.6 Scaling with SIMD Register Width"
+    ],
+    "text": "<table>\n<tr><th></th><th colspan=\"2\">bing googlelogo c/b i/b c/b</th><th colspan=\"2\">email DNS i/b c/b i/b c/b</th><th>i/b</th></tr>\n<tr><td></td><td>node 19 0.88</td><td>7.60 0.87</td><td>7.58 0.99</td><td>8.75 1.13</td><td>9.40</td></tr>\n<tr><td>M4 Max</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.24</td><td>1.39 0.23</td><td>1.21 0.27</td><td>1.47 0.42</td><td>3.46</td></tr>\n<tr><td></td><td>node 19 1.30</td><td>8.82 1.29</td><td>8.79 1.54</td><td>9.79 1.68</td><td>10.43</td></tr>\n<tr><td>Grav.4</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.37</td><td>1.31 0.36</td><td>1.20 0.44</td><td>1.68 0.65</td><td>3.19</td></tr>\n<tr><td></td><td>node 19 1.15</td><td>8.82 1.13</td><td>8.79 1.43</td><td>9.79 1.58</td><td>10.43</td></tr>\n<tr><td>Grav.5</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.32</td><td>1.31 0.30</td><td>1.20 0.39</td><td>1.68 0.54</td><td>3.19</td></tr>\n<tr><td></td><td>node 19 1.83</td><td>11.56 1.82</td><td>11.54 1.94</td><td>12.40 2.03</td><td>12.95</td></tr>\n<tr><td>6548N</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.09</td><td>0.34 0.08</td><td>0.25 0.19</td><td>0.50 0.31</td><td>1.33</td></tr>\n<tr><td></td><td>node 19 1.85</td><td>11.57 1.85</td><td>11.54 1.96</td><td>12.46 2.05</td><td>13.07</td></tr>\n<tr><td>6975P-C</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.09</td><td>0.35 0.08</td><td>0.26 0.22</td><td>0.50 0.35</td><td>1.36</td></tr>\n<tr><td></td><td>node 19 1.91</td><td>11.57 1.89</td><td>11.54 1.97</td><td>12.46 2.04</td><td>13.07</td></tr>\n<tr><td>9R45</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.06</td><td>0.35 0.05</td><td>0.26 0.15</td><td>0.50 0.28</td><td>1.36</td></tr>\n<tr><td></td><td>node 19 2.64</td><td>11.07 2.64</td><td>11.04 3.05</td><td>12.05 3.33</td><td>12.73</td></tr>\n<tr><td>3A6000</td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td>ours 0.44</td><td>2.07 0.42</td><td>1.95 0.48</td><td>2.45 0.85</td><td>4.13</td></tr>\n</table>",
+    "blockRange": [
+      193,
+      193
+    ],
+    "page": 15,
+    "table": {
+      "rows": 22,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "6.6 Scaling with SIMD Register Width"
+    ],
+    "text": "Table 8. Decoding speed (GB s−1) of the same algorithm at increasing SIMD register width, on the clean Google logo dataset. The widest available kernel is selected by default at runtime.",
+    "blockRange": [
+      194,
+      194
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0062",
+    "type": "table",
+    "breadcrumb": [
+      "6.6 Scaling with SIMD Register Width"
+    ],
+    "text": "| Processor | 128-bit | 256-bit | 512-bit |\n| --- | --- | --- | --- |\n| Intel Xeon Gold 6548N | 10.8 | 20.1 | 39.2 |\n| Intel Xeon 6975P-C | 12.2 | 22.8 | 48.9 |\n| AMD EPYC 9R45 | 15.6 | 29.6 | 94.0 |\n| Loongson-3A6000 | 3.5 | 6.0 | Ð |",
+    "blockRange": [
+      195,
+      195
+    ],
+    "page": 15,
+    "table": {
+      "rows": 5,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "6.6 Scaling with SIMD Register Width"
+    ],
+    "text": "SSSE3 through 256-bit AVX2 to 512-bit AVX-512 VBMI2 improves throughput by 3.6ś6.0×Ðfrom 15.6 GB s−1 through 29.6 GB s−1 to 94.0 GB s−1 on the AMD EPYC 9R45Ðand on LoongArch the 256-bit LASX kernel is about 1.7× the 128-bit LSX one. Throughput therefore increases with register width, which is why we select the widest available kernel at runtime.",
+    "blockRange": [
+      196,
+      196
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.7 Comparison with Fast SIMD Base64 Libraries",
+    "blockRange": [
+      197,
+      197
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "6.7 Comparison with Fast SIMD Base64 Libraries"
+    ],
+    "text": "We benchmark against the four SIMD libraries of Table 2 on one system per instruction set: the Apple M4 Max for ARM NEON, the Intel Xeon Gold 6548N for AVX-512 VBMI2, and the Loongson-3A6000 for LoongArch (Table 9). The same harness also ran on the four AWS metal instances (Tables 10 and 11). These tables come from a diferent binary than Table 6. On ive of the seven systems the two agree to within a few percentÐso the abstract’s 94 GB s−1 and the 97.6 GB s−1 in Table 11 are the same decoder on the same machine, measured two\n\nACM Trans. Arch. Code Optim.\n\nways. The exceptions are Loongson DNS (18 %) and the Graviton4 (13ś22 % across the three datasets). On x64, fastbase64 is measured with its AVX2 kernel; Turbo-Base64 uses AVX-512 VBMI.\n\nSemantics. We probed each library with inputs exercising the forgiving-base64 rules. The fastbase64,\n\naklomp/base64 and Turbo-Base64 libraries all reject an embedded line feed or space as invalid, so none can implement Uint8Array.fromBase64 without an external whitespace-removal step. Compiled with complete validation, Turbo-Base64 rejects every invalid input we probe; its default partial-validation build instead accepts SGV=bG8h on our x64 machines, an input in which a padding character precedes the inal chunk and which the speciication requires to be rejected. The base64-simd library passes every probe, as does our decoder. On all four datasets, every competitor, in every coniguration, produces byte-for-byte the same output as ours.\n\nClean Input. The Google logo contains no ignorable characters, but a forgiving decoder is not told that in advance, so every whitespace-unaware library still goes through a removal pass. Against the strongest such pipelineÐTurbo-Base64 behind our vectorized stripÐwe are 1.7ś3.5× faster on that dataset: 6.6 GB s−1 against 3.9 GB s−1 on the Graviton4, 18.6 GB s−1 against 7.7 GB s−1 on the Apple M4 Max, 40.1 GB s−1 against 17.4 GB s−1 on the Xeon Gold 6548N, 49.1 GB s−1 against 19.3 GB s−1 on Granite Rapids, and 97.6 GB s−1 against 28.0 GB s−1 on Zen 5. On LoongArch, where Turbo-Base64 has no vector kernel and falls back to scalar code, we are 2.3× on googlelogo (5.7 GB s−1 against 2.5 GB s−1). The extra pass over memory is the whole gap: our decoder still classiies the block, but it never leaves the direct path and never writes a stripped copy.\n\nInput with Whitespace. The email and DNS columns are the relevant ones for ES2026. Against the strongest strip-then-decode baseline we can buildÐTurbo-Base64 preceded by a whitespace-removal pass using our own vectorized compactionÐthe picture depends on the machine. On ARM we lead every baseline, by 1.1ś2.0×: 14.8 GB s−1 on email against 7.6 GB s−1 on the Apple M4 Max, 8.3 GB s−1 against 5.2 GB s−1 on the Graviton5, 4.8 GB s−1 against 3.3 GB s−1 on the Graviton4; the low end of the range is DNS on the Graviton4 (3.3 GB s−1 against 3.0 GB s−1). On the Intel Xeon Gold 6548N we reach 17.8 GB s−1 against 12.1 GB s−1 on email. On the two AVX-512 AWS servers Turbo-Base64 behind our strip pass is close. On Granite Rapids DNS our average is 10.74 GB s−1 against Turbo-Base64’s 11.13 GB s−1, but the best rates are 11.68 GB s−1 and 11.19 GB s−1: the 4 % gap on the mean is within run-to-run noise. On Zen 5 email we lead (27.3 GB s−1 against 25.1 GB s−1). With a scalar removal pass instead, every baseline is at most 2.3 GB s−1 on the whitespace-containing datasets: the removal step has to be vectorized before the comparison is interesting.\n\nBecause the removal pass in these baselines is our own compaction code, the remaining diference is the extra pass over memory. The “whitespace removal alonež row prices that pass. On the Apple M4 Max it runs at 12.5 GB s−1 on email, which is slower than our complete decoder at 14.8 GB s−1: on that machine a strip-then-decode pipeline cannot beat us, no matter how fast its decoder. On the Intel machine the strip pass alone is faster than our decoder (20.2 GB s−1 against 17.8 GB s−1), so a faster decoder behind that pass could still win; the actual Turbo-Base64 pipeline does not (12.1 GB s−1).\n\nThe base64-simd library is the only competitor that implements the same semantics. Its forgiving_decode reaches 2.0 GB s−1 on email and 2.5 GB s−1 on DNS on the Apple M4 Max, against our 14.8 GB s−1 and 9.5 GB s−1, and on the Intel machine 1.3 GB s−1 and 1.6 GB s−1 against our 17.8 GB s−1 and 10.8 GB s−1. Across all ARM and x64 machines the factor is 2.2ś14×, lowest on Graviton4 DNS. Its speed on whitespace-containing input is close to the scalar strip-then-decode rows of Table 9.",
+    "blockRange": [
+      198,
+      206
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.8 Timing Profile: Where Does the Decoding Time Go?",
+    "blockRange": [
+      207,
+      207
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?"
+    ],
+    "text": "The main loop takes one of two paths per 64-character block. Let 𤰀 be the fraction of blocks that contain at least one ignorable character. With a line break every 🰀 characters, 𤰀 = min(1, 64/(🰀 + 1)). We encode a ixed 256 kB binary payloadÐsmall enough to stay in cache, so the measurement is compute-boundÐat line lengths from 16 to\n\nACM Trans. Arch. Code Optim.\n\nTable 9. Decoding speed (GB s−1, higher is beter) against the fast SIMD Base64 libraries, on one system per instruction set. Whitespace-unaware libraries are timed only behind a removal pass, including on googlelogo: a forgiving decoder cannot assume the input is clean. Turbo-Base64 ships no LoongArch kernel and falls back to scalar code on the Loongson-3A6000; fastbase64 has no LoongArch kernel at all.",
+    "blockRange": [
+      208,
+      210
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0068",
+    "type": "table",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">Apple M4 Max Intel Xeon Gold 6548N NEON AVX-512 VBMI2 Decoder googlelogo email DNS googlelogo</th><th>email</th><th>DNS</th><th colspan=\"3\">Loongson-3A6000 LASX googlelogo email DNS</th></tr>\n<tr><td>this work (fused, forgiving) 18.6 14.8 9.5</td><td>40.1</td><td>17.8</td><td>10.8</td><td>5.7</td><td>5.2</td><td>2.4</td></tr>\n<tr><td>whitespace-unaware libraries behind a scalar whitespace-removal pass</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 2.9 2.1 2.2</td><td>1.8</td><td>1.4</td><td>1.4</td><td>0.8</td><td>0.8</td><td>0.8</td></tr>\n<tr><td>Turbo-Base64 2.9 2.1 2.2</td><td>2.0</td><td>1.4</td><td>1.6</td><td>0.9</td><td>0.9</td><td>0.8</td></tr>\n<tr><td>fastbase64 2.7 2.0 2.2</td><td>1.7</td><td>1.4</td><td>1.6</td><td>Ð</td><td>Ð</td><td>Ð</td></tr>\n<tr><td>same libraries behind our vectorized whitespace-removal pass</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 7.4 6.8 7.6</td><td>10.5</td><td>9.9</td><td>5.8</td><td>2.0</td><td>1.7</td><td>1.6</td></tr>\n<tr><td>Turbo-Base64 7.7 7.6 7.9</td><td>17.4</td><td>12.1</td><td>9.5</td><td>2.5</td><td>2.1</td><td>1.8</td></tr>\n<tr><td>fastbase64 6.8 6.4 6.9</td><td>11.4</td><td>10.1</td><td>7.5</td><td>Ð</td><td>Ð</td><td>Ð</td></tr>\n<tr><td>base64-simd forgiving_decode 8.3 2.0 2.5</td><td>8.5</td><td>1.3</td><td>1.6</td><td>Ð</td><td>Ð</td><td>Ð</td></tr>\n<tr><td>vectorized whitespace removal alone 13.6 12.5 13.2</td><td>26.6</td><td>20.2</td><td>14.3</td><td>9.7</td><td>5.7</td><td>4.7</td></tr>\n<tr><td>memcpy 114.0 83.7 67.9</td><td>137.9</td><td>25.0</td><td>31.6</td><td>51.0</td><td>21.7</td><td>15.3</td></tr>\n</table>",
+    "blockRange": [
+      211,
+      211
+    ],
+    "page": 17,
+    "table": {
+      "rows": 13,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0069",
+    "type": "table",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?"
+    ],
+    "text": "**Table 10. Same comparison as Table 9, on the two AWS ARM servers. Units are GB s−1.**\n\n<table>\n<tr><th colspan=\"2\">AWS Graviton4 AWS Graviton5 NEON Decoder googlelogo email DNS googlelogo</th><th>NEON email</th><th>DNS</th></tr>\n<tr><td>this work (fused, forgiving) 6.6 4.8 3.3</td><td>11.1</td><td>8.3</td><td>6.1</td></tr>\n<tr><td>whitespace-unaware libraries behind a scalar whitespace-removal pass</td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 1.1 1.2 1.2</td><td>1.4</td><td>1.4</td><td>1.4</td></tr>\n<tr><td>Turbo-Base64 1.2 1.1 1.2</td><td>1.4</td><td>1.5</td><td>1.5</td></tr>\n<tr><td>fastbase64 1.1 1.1 1.1</td><td>1.3</td><td>1.3</td><td>1.4</td></tr>\n<tr><td>same libraries behind our vectorized whitespace-removal pass</td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 3.8 3.3 2.8</td><td>4.9</td><td>4.8</td><td>4.3</td></tr>\n<tr><td>Turbo-Base64 3.9 3.3 3.0</td><td>5.3</td><td>5.2</td><td>4.5</td></tr>\n<tr><td>fastbase64 3.0 2.7 2.5</td><td>3.9</td><td>3.8</td><td>3.7</td></tr>\n<tr><td>base64-simd forgiving_decode 3.8 1.3 1.5</td><td>5.1</td><td>1.9</td><td>2.1</td></tr>\n<tr><td>vectorized whitespace removal alone 7.7 6.1 5.5</td><td>9.8</td><td>9.4</td><td>8.6</td></tr>\n<tr><td>memcpy 48.7 28.9 22.4</td><td>102.2</td><td>57.8</td><td>48.8</td></tr>\n</table>",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 17,
+    "table": {
+      "rows": 13,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?"
+    ],
+    "text": "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,",
+    "blockRange": [
+      213,
+      213
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?",
+      "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,"
+    ],
+    "text": "𨐀 ( 𤰀 ) = 𨐀buf + 𤰀 Δ,\t(1) to within the run-to-run variation. The variable Δ is the extra cost of a block that contains at least one ignorable characterÐthe compaction of Stage 2. The variable 𨐀buf is the intercept of that it. Write 𨐀fast for the cost of a clean block on the direct fast path (the hollow markers at 𤰀 = 0). The direct fast path requires an empty stack bufer, and after the irst ignorable character the bufer almost never holds a multiple of 64 bytes, so that path is unavailable for the rest of the input.\n\nACM Trans. Arch. Code Optim.\n\nTable 11. Same comparison as Table 9, on the two AWS x64 servers. Units are GB s−1. On x64, fastbase64 uses its AVX2 kernel.",
+    "blockRange": [
+      214,
+      216
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?",
+      "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">Intel Xeon 6975P-C AMD EPYC 9R45 AVX-512 VBMI2 AVX-512 VBMI2 Decoder googlelogo email DNS googlelogo</th><th>email</th><th>DNS</th></tr>\n<tr><td>this work (fused, forgiving) 49.1 18.3 10.7</td><td>97.6</td><td>27.3</td><td>15.2</td></tr>\n<tr><td>whitespace-unaware libraries behind a scalar whitespace-removal pass</td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 2.7 1.9 1.7</td><td>3.1</td><td>2.1</td><td>2.3</td></tr>\n<tr><td>Turbo-Base64 3.1 2.0 1.9</td><td>3.4</td><td>2.2</td><td>2.3</td></tr>\n<tr><td>fastbase64 2.8 1.9 1.8</td><td>3.2</td><td>2.1</td><td>2.3</td></tr>\n<tr><td>same libraries behind our vectorized whitespace-removal pass</td><td></td><td></td><td></td></tr>\n<tr><td>aklomp/base64 11.2 10.5 7.1</td><td>16.1</td><td>17.2</td><td>8.7</td></tr>\n<tr><td>Turbo-Base64 19.3 12.2 11.1</td><td>28.0</td><td>25.1</td><td>12.5</td></tr>\n<tr><td>fastbase64 12.3 10.4 8.3</td><td>18.1</td><td>17.6</td><td>10.8</td></tr>\n<tr><td>base64-simd forgiving_decode 9.1 1.4 1.5</td><td>12.8</td><td>2.4</td><td>2.4</td></tr>\n<tr><td>vectorized whitespace removal alone 28.0 20.0 17.3</td><td>37.9</td><td>37.6</td><td>20.0</td></tr>\n<tr><td>memcpy 118.2 24.6 26.9</td><td>143.2</td><td>79.3</td><td>30.2</td></tr>\n</table>",
+    "blockRange": [
+      217,
+      217
+    ],
+    "page": 18,
+    "table": {
+      "rows": 13,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?",
+      "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,"
+    ],
+    "text": "Table 12. Timing profile in nanoseconds per input byte. The quantity 𨐀fast is the cost of a clean block on the direct fast path, 𨐀buf its cost in bufered mode, and Δ the extra cost of a block carrying an ignorable character. The cost 𨐀 (𤰀 =0.83) is measured at MIME line length. The last column is 𤰀 Δ/𨐀, the share of decoding time atributable to compaction at that line length.",
+    "blockRange": [
+      218,
+      218
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0074",
+    "type": "table",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?",
+      "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,"
+    ],
+    "text": "| System | Kernel | 𨐀fast (ns/B) | 𨐀buf (ns/B) | Δ<br>(ns/B) | 𨐀 (𤰀 =0.83)<br>(ns/B) | whitespace share at MIME |\n| --- | --- | --- | --- | --- | --- | --- |\n| Apple M4 Max | NEON (128-bit) | 0.0464 | 0.0483 | 0.0130 | 0.0591 | 18 % |\n| Intel Xeon Gold 6548N | AVX-512 VBMI2 (512-bit) | 0.0199 | 0.0448 | 0.0034 | 0.0469 | 6 % |\n| Loongson-3A6000 | LASX (256-bit) | 0.1569 | 0.1667 | 0.0404 | 0.1966 | 17 % |",
+    "blockRange": [
+      219,
+      219
+    ],
+    "page": 18,
+    "table": {
+      "rows": 4,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "6.8 Timing Profile: Where Does the Decoding Time Go?",
+      "4096. We also add one input with no line breaks. We measure the decoding time per input byte (Fig. 2a, Table 12). Over 0 < 𤰀 ≤ 1 the measurements lie on a straight line,"
+    ],
+    "text": "AVX-512. On the Intel Xeon Gold 6548N we measure Δ = 0.0034 ns B−1: small next to a clean block, since vpcompressb does the Stage-2 compaction in one instruction. A clean block costs 𨐀fast = 0.0199 ns B−1 on the fast path. The intercept 𨐀buf = 0.0448 ns B−1 is about twice that, so at MIME line lengths almost all of the whitespace penalty is the loss of the direct-to-output path. We conirmed this by disabling the fast path and rebuilding: whitespace-free throughput falls from 39.8 GB s−1 to 27.5 GB s−1, while every 𤰀 > 0 measurement is unchanged, as expected if that path was already unused whenever 𤰀 > 0. The intercept 𨐀buf is slower still (22.3 GB s−1): it is itted on input that contains whitespace, so each block contributes fewer than 64 bytes, the bufer lushes at irregular ofsets, and the copy that slides the remainder to the front is no longer of length zero.\n\nNEON and LASX.. On the Apple M4 Max, 𨐀fast = 0.0464 ns B−1 and 𨐀buf = 0.0483 ns B−1 difer by 4 %, while Δ = 0.0130 ns B−1 is 28 % of a clean block’s cost. The Loongson-3A6000 is similar: the two clean-block costs agree to within 6 %, and Δ = 0.0404 ns B−1. That is why our ARM NEON and LSX kernels have no direct fast path and always write blocks to the stack bufer. NEON’s decoding step uses the structured load vld4, which de-interleaves four byte streams from memory, whereas classiication wants four contiguous 16-byte loads. Decoding a block straight from the registers that hold it would require an in-register transpose; on these cores, storing 64 bytes to an L1-resident bufer and reloading them with vld4 is cheaper.\n\nACM Trans. Arch. Code Optim.\n\n512 bytes = 8 blocks\n\n20\n\n18\n\n16\n\n14\n\n12\n\n10\n\n8\tApple M4 Max, NEON (128-bit registers)\n\n6\tXeon Gold 6548N, AVX-512 (512-bit registers)\n\ndecoding speed (GB/s), 76-character lines 27\t28\t29\t210\t211 stack buffer size (bytes)\n\n0.200\n\n0.175\n\n0.150\n\n0.125 Apple M4 Max\n\nIntel Xeon Gold 6548N\n\n0.100 Loongson-3A6000\n\nMIME (76-char lines)\n\n0.075\n\n0.050\n\ndecoding time (ns per input byte) 0.025\n\n0.0 0.2 0.4 0.6 0.8 1.0 fraction f of 64-character blocks containing whitespace\n\n(a) Decoding time per input byte against 𤰀 , obtained by (b) Decoding speed against stack bufer size at MIME line varying the line length; dashed lines are the fits of Eq. 1 over length.\n\n0 < 𤰀 ≤ 1. The hollow markers at 𤰀 = 0 are inputs with no\n\nline breaks.\n\nFig. 2. Timing profile (a) and stack-bufer ablation (b).",
+    "blockRange": [
+      220,
+      247
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0076",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.9 C++ Ablation",
+    "blockRange": [
+      248,
+      248
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "6.9 C++ Ablation"
+    ],
+    "text": "We ablate the two design parameters of Section 4.2.\n\nThe Single-Whitespace Path. When the classiication mask has exactly one set bit, we build the shule indices arithmetically rather than loading them from a table (Section 5.1). Removing this specialization, so that every block with whitespace takes the general table-driven path,6 costs nearly 30 % on the Apple M4 Max: in that rebuild the email dataset falls from 15.2 GB s−1 to 10.7 GB s−1. The size of the efect is expected from Section 6.8: with 76-character lines, 83 % of blocks contain an ignorable character and almost all of those contain exactly one, so the specialized path handles most of the blocks that compact at all.\n\nStack Bufer Size. The bufer must hold at least 128 bytes; beyond that, the size is a parameter. Fig. 2b sweeps it from 128 to 2048 B at MIME line length on two systems: the Apple M4 Max runs the NEON kernel with 128-bit registers, the Intel Xeon Gold 6548N the AVX-512 kernel with 512-bit registers. Both latten around 512 B.\n\nThe mechanism is amortization. With a bufer of 𠐀 × 64 bytes, each lush decodes 𠐀 − 1 groups and performs one copy of the fewer than 64 bytes left over, so the bookkeeping cost per decoded group falls like 1/(𠐀 − 1). How much it matters difers: at 128 B (𠐀 = 2) the AVX-512 kernel drops from 19.2 GB s−1 to 5.9 GB s−1, a factor of 3.2, while the NEON kernel drops only from 16.9 GB s−1 to 15.3 GB s−1. That matches the timing proile: on AVX-512 the bufer traic dominates the whitespace penalty, on NEON the compaction does. We use 𠐀 = 6 (384 B) in the AVX-512 and LASX kernels and 𠐀 = 10 (640 B) in the NEON and LSX kernels. Beyond 512 B the speed is insensitive to the exact size; a larger bufer only wastes stack and cache.\n\n6[The modiied code is available online at https://github.com/simdutf/simdutf/tree/ablation.](https://github.com/simdutf/simdutf/tree/ablation)\n\nACM Trans. Arch. Code Optim.\n\n16\n\n14\n\n12\n\n10\n\n1\n\n8\n\nGB s\n\nline length 16\n\n6\n\nline length 32\n\n4\tline length 64 line length 72\n\n2\tline length 128 line length 1024\n\n0 102 103 104 105 106 107 108 109 bytes\n\nFig. 3. Decoding speed on the Apple M4 Max for synthetic inputs of a fixed number of binary bytes, Base64-encoded with a newline every 16, 32, 64, 72, 128 or 1024 characters. The x-axis is logarithmic.\n\nTable 13. JavaScript decoding speed in gigabytes per second (Enron dataset, Node.js 25.5 (ours) vs. Node.js 19.9 (conventional))",
+    "blockRange": [
+      249,
+      269
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0078",
+    "type": "table",
+    "breadcrumb": [
+      "6.9 C++ Ablation"
+    ],
+    "text": "|  |  |  | Node.js 19.9 Node.js 25.5 (ours) speed-up |  |  |\n| --- | --- | --- | --- | --- | --- |\n|  |  | −1 |  | −1 |  |\n| Intel Xeon Gold 6548N | 1.2 GB s |  | 7.8 GB s |  | 6× |\n|  |  | −1 |  | −1 |  |\n| Apple M4 Max | 2.0 GB s |  | 9.3 GB s |  | 4.7× |",
+    "blockRange": [
+      270,
+      270
+    ],
+    "page": 20,
+    "table": {
+      "rows": 5,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0079",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.10 C++ Scalability Results",
+    "blockRange": [
+      271,
+      271
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "6.10 C++ Scalability Results"
+    ],
+    "text": "To see how performance varies with input size and with the density of ignorable characters, we Base64-encoded random binary inputs from 1 kilobyte to 1 gigabyteÐyielding encoded inputs of 1.3 kilobytes to 1.3 gigabytesÐinserting a newline every 16, 32, 64, 72, 128 or 1024 characters.7 Fig. 3 gives the results on the Apple M4 Max. Decoding speed rises with input size until a few kilobytes and is then stable until hundreds of megabytes, where a moderate slowdown appears as the data outgrows the 32 MB L2 cache shared by the high-performance cores. The line length matters as Section 6.8 predicts: 16-character lines are about twice as slow as 1024-character lines, while the gap between the more realistic 72-character lines and 1024-character lines is 25 %.",
+    "blockRange": [
+      272,
+      272
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0081",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.11 Node.js Results",
+    "blockRange": [
+      273,
+      273
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "6.11 Node.js Results"
+    ],
+    "text": "Major JavaScript runtimes rely on our implementation for ES2026 Base64 decoding. We wrote a JavaScript benchmark for Node.js,8 which calls the v8 engine used by Chromium browsers; a similar browser benchmark is available online.9 It decodes with the native Uint8Array.fromBase64, falling back on newUint8Array(Buffer.from(str,’base64’)) for older Node.js versions. To limit garbage-collector jitter we pass the lags --max-old- space-size=1000, --max-semi-space-size=512 and --noconcurrent_sweeping, and after loading the data we measure 1000 iterations following a 1000-iteration warm-up, reporting the median.\n\nWe show our results in Table 13. These numbers relect decoding speeds using the Enron email dataset. On the Intel Xeon Gold 6548N system, decoding throughput increases by over 6 × (from 1.2 GB s−1 in Node.js 19.9 to\n\n7.8 GB s−1 in Node.js 25.5), while on the Apple M4 Max, we observe a 4.7 × gain (from 2.0 GB s−1 to 9.3 GB s−1).\n\n7[The benchmark is available online at https://github.com/lemire/base64scale](https://github.com/lemire/base64scale)\n\n8[https://github.com/lemire/fromBase64](https://github.com/lemire/fromBase64)\n\n9[https://simdutf.github.io/browserbase64/](https://simdutf.github.io/browserbase64/)\n\nACM Trans. Arch. Code Optim.\n\nThese gains stem primarily from the adoption of our high-performance Base64 decoding routines, which Node.js 25+ uses through the native Uint8Array.fromBase64 method. Older Node.js versions, such as Node.js 19, fall back to slower scalar implementations.\n\nDecoding in Node.js 25 remains slower than the raw C++ speed on the same hardware and data: 7.8 GB s−1 versus 18.4 GB s−1 on Intel, and 9.3 GB s−1 versus 14.7 GB s−1 on Apple, or 37ś58 % slower. Part of this is un- avoidable, since the JavaScript function allocates a new Uint8Array for every call whereas our C++ benchmark decodes into a pre-allocated bufer. Our proiling attributes the rest to data copying and initialization: in the v8 engine10 the decoded data is irst written to a newly allocated std::unique_ptr\\<char[]> and then copied into a MaybeDirectHandle\\<JSArrayBuffer>. We expect future v8 releases to remove that copy.",
+    "blockRange": [
+      274,
+      282
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0083",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.12 In-Browser Benchmarks",
+    "blockRange": [
+      283,
+      283
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "6.12 In-Browser Benchmarks"
+    ],
+    "text": "Browsers expose the same Uint8Array.fromBase64 API. On the Apple M4 Max we benchmark two production engines: Firefox fully headless, and Safari through safaridriver. Safari’s WebKit uses our decoder, whereas Firefox’s SpiderMonkey has an independent implementation and serves as a reference. On the Enron email data Safari reaches 10.2 GB s−1 against Firefox’s 3.3 GB s−1: below the native C++ igures, but the engine that adopts our decoder is 3× faster than the independent one. Chromium (V8), which also ships our decoder, reaches 6.6 GB s−1 on the same machine and data.",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0085",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Conclusion",
+    "blockRange": [
+      285,
+      285
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "7 Conclusion"
+    ],
+    "text": "We have described a SIMD Base64 decoder that implements the ES2026/WHATWG forgiving-base64 rules of Section 4.1Ðalphabet selection, ignorable whitespace, padding placement, and lastChunkHandling. Prior SIMD decoders assumed whitespace-free input. Against Turbo-Base64 preceded by our own vectorized whitespace-removal pass, we are up to 3.5× faster on clean input (97.6 GB s−1 against 28.0 GB s−1 on Zen 5) and up to 2.5× on whitespace-containing input (5.2 GB s−1 against 2.1 GB s−1 on the Loongson-3A6000, Tables 9ś11). Against base64-simd, the only other library with forgiving semantics, we are 2.2ś14 times faster on whitespace-containing input.\n\nThe cost of the forgiving rules is modest and depends on the architecture (Section 6.8). At MIME line lengths, whitespace handling accounts for 18 % of decoding time on ARM NEON and 17 % on LoongArch LASX, where the compaction dominates. On AVX-512 VBMI2 the compaction is essentially freeÐvpcompressb is one instructionÐand almost the whole penalty is the loss of the direct-to-output fast path once the stack bufer becomes non-empty. That is why our NEON and LSX kernels always bufer while the AVX-512, AVX2 and LASX kernels do not. On wide-vector machines, the store-to-load round trip through the stack bufer is the remaining bottleneck, not the compaction.\n\nSince mid-2025 our SIMD decoder has shipped in Safari, Chromium-based browsers, and major runtimes (Node.js 25+, Deno, and Bun), backing the ES2026 Uint8Array.fromBase64 and Uint8Array.toBase64 APIs.\n\nThe natural next targets are the scalable vector extensions discussed in Section 5.4: RVV, where vcompress.vm supplies byte-granular compaction and the segment loads match NEON’s structured loads, and SVE2, which would simplify predication and tail handling but has no byte-granular COMPACT until SVE2.2.",
+    "blockRange": [
+      286,
+      289
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0087",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Acknowledgments",
+    "blockRange": [
+      290,
+      290
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "Acknowledgments"
+    ],
+    "text": "We received funding from the Natural Sciences and Engineering Research Council of Canada, Grant Number: RGPIN-2024-03787. Our work would not have been possible without the simdutf library community, including Wojciech Muła, Yagiz Nizipli, and Paul Dreik. Muła provided an optimization for the case where whitespace\n\n10[https://github.com/v8/v8/](https://github.com/v8/v8/)\n\nACM Trans. Arch. Code Optim.\n\ncharacters are isolated. Nizipli optimized the Google v8 implementation. Dreik provided crucial testing code. Our work would also not have been possible without the collaboration of the Apple WebKit and Google v8 engineers.",
+    "blockRange": [
+      291,
+      294
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      295,
+      295
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "[1] Andrew Anderson, Avinash Malik, and David Gregg. 2016. Automatic Vectorization of Interleaved Data Revisited. ACM Trans. Archit. Code Optim. 12, 4, Article 50 (2016), 25 pages. doi:10.1145/2838735\n\n[2] Arm. 2022. Arm Neoverse V2 Core: Technical Reference Manual. https://developer.arm.com/documentation/102375/ [last checked June 2026].\n\n[3] Arm. 2024. Arm Neoverse V3 Core: Technical Reference Manual. https://developer.arm.com/documentation/107734/ [last checked June 2026].\n\n[4] Arm Limited. 2025. Arm Architecture Reference Manual for A-proile Architecture. https://developer.arm.com/documentation/ddi0487/latest/ [last checked September 2026]. SVE2 instruction descriptions, including COMPACT, TBL,HISTSEG and MATCH.\n\n[5] Michel Dubois, Murali Annavaram, and Per Stenström. 2025. Parallel Computer Organization and Design (2 ed.). Cambridge University [Press, Cambridge, UK. doi:10.1017/9781009447621](https://doi.org/10.1017/9781009447621)\n\n[6] Ned Freed and Nathaniel S. Borenstein. 1996. Multipurpose Internet Mail Extensions (MIME) Part One: Format of Internet Message Bodies. RFC 2045. Internet Engineering Task Force. [https://datatracker.ietf.org/doc/html/rfc2045](https://datatracker.ietf.org/doc/html/rfc2045)\n\n[7] Manuel Hohenauer, Felix Engel, Rainer Leupers, Gerd Ascheid, and Heinrich Meyr. 2009. A SIMD Optimization Framework for Retargetable Compilers. ACM Trans. Archit. Code Optim. 6, 1, Article 2 (2009), 27 pages. doi:10.1145/1509864.1509866\n\n[8] Simon Josefsson. 2006. The Base16, Base32, and Base64 Data Encodings. RFC 4648. Internet Engineering Task Force. [https://datatracker.](https://datatracker.ietf.org/doc/html/rfc4648) [ietf.org/doc/html/rfc4648](https://datatracker.ietf.org/doc/html/rfc4648)\n\n[9] Alfred Klomp. 2024. Fast Base64 Stream Encoder/Decoder. https://github.com/aklomp/base64 [last checked June 2026].\n\n[10] Daniel Lemire. 2025. Scanning HTML at Tens of Gigabytes Per Second on ARM Processors. Softw. Pract. Exper. 55, 7 (2025), 1256ś1265. [doi:10.1002/spe.3420](https://doi.org/10.1002/spe.3420)\n\n[11] Daniel Lemire and Wojciech Muła. 2018. fastbase64: SIMD-Accelerated Base64 Codecs. https://github.com/lemire/fastbase64 [last checked September 2026]. Reference implementation of Muła and Lemire [14].\n\n[12] Loongson Technology. 2023. Loongson 3A6000 Processor. https://www.loongson.cn/EN/product/show?id=11 [last checked June 2026].\n\n[13] MDN contributors. 2025. Uint8Array.fromBase64()[. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global\\_](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/fromBase64) [Objects/Uint8Array/fromBase64 [last checked June 2026].](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/fromBase64)\n\n[14] Wojciech Muła and Daniel Lemire. 2018. Faster Base64 Encoding and Decoding Using AVX2 Instructions. ACM Trans. Web 12, 3, Article\n\n[17 (2018), 26 pages. doi:10.1145/3226224](https://doi.org/10.1145/3226224)\n\n[15] Wojciech Muła and Daniel Lemire. 2020. Base64 Encoding and Decoding at Almost the Speed of a Memory Copy. Softw. Pract. Exper. 50, [2 (2020), 89ś97. doi:10.1002/spe.2743](https://doi.org/10.1002/spe.2743)\n\n[16] Yagiz Nizipli and Daniel Lemire. 2024. Parsing Millions of URLs per Second. Softw. Pract. Exper. 54, 5 (2024), 744ś758. doi:10.1002/spe.4723\n\n[17] Nugine. 2022. base64-simd: SIMD-Accelerated Base64 Encoding and Decoding. https://docs.rs/base64-simd/0.8.0/base64_simd/ [last\n\nchecked September 2026]. Version 0.8.0.\n\n[18] powturbo. 2023. Turbo-Base64: Fastest Base64 SIMD Encoding/Decoding. https://github.com/powturbo/Turbo-Base64 [last checked September 2026].\n\n[19] RISC-V International. 2021. RISC-V “Vž Vector Extension, Version 1.0. https://github.com/riscvarchive/riscv-v-spec [last checked September 2026].\n\n[20] Nigel Stephens, Stuart Biles, Matthias Boettcher, Jacob Eapen, Mbou Eyole, Giacomo Gabrielli, Matt Horsnell, Grigorios Magklis, Alejandro Martinez, Nathanael Premillieu, et al .2017. The ARM Scalable Vector Extension. IEEE Micro 37, 2 (2017), 26ś39. doi:10.1109/[MM.2017.037095811](https://doi.org/10.1109/MM.2017.037095811)\n\n[21] WHATWG. 2026. Fetch Standard. https://fetch.spec.whatwg.org/ [last checked June 2026].\n\n[22] WHATWG. 2026. Infra Standard. https://infra.spec.whatwg.org/ [last checked June 2026].\n\n[23] [Alexander Yee. 2024. Zen 5’s AVX-512 Teardown. https://www.numberworld.org/blogs/2024_8_7_zen5_avx512_teardown/ [last checked](https://www.numberworld.org/blogs/2024_8_7_zen5_avx512_teardown/) June 2026].\n\n[24] Feng Zhang and Jingling Xue. 2019. Poker: Permutation-Based SIMD Execution of Intensive Tree Search by Path Encoding. ACM Trans. Archit. Code Optim. 15, 4, Article 46 (2019), 28 pages. doi:10.1145/3280850\n\nReceived 17 June 2026; revised 9 October 2026; accepted 10 October 2026\n\nACM Trans. Arch. Code Optim.",
+    "blockRange": [
+      296,
+      323
+    ],
+    "page": 22
+  }
+]

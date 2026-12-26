@@ -39,7 +39,7 @@ Windows. `node_modules/` hanya diperlukan untuk renderer diagram.
 
 ```powershell
 # 1) rasterisasi master SVG figur pada resolusi submission
-python scripts/Grapher/rasterize_diagrams.py --scale 9
+python scripts/Grapher/rasterize_diagrams.py --scale 10
 
 # 2) build DOCX dari template resmi
 python scripts/Builder/build_docx.py
@@ -57,6 +57,41 @@ python scripts/FinalAudit/verify_final_manuscript.py
 Audit naskah terkini berada di
 `drafts/final-audit/final-report-2026-11-25.md`; provenance bibliografi
 terkini berada di `drafts/final-audit/bibliography-provenance-2026-11-26.md`.
+
+### Figur 1–2 dari PowerPoint (300 dpi)
+
+```powershell
+python scripts/Grapher/build_ppt_diagrams.py
+pwsh -File scripts/Grapher/export_ppt_diagrams.ps1
+```
+
+Sumber diagram ada di `scripts/Grapher/diagram_src/`; ekspor menghasilkan
+`scripts/Grapher/diagram/fig1-boundaries.png` dan
+`fig2-measurement-protocol.png` pada 1200 dpi melalui PowerPoint COM.
+
+### Naskah format JITK
+
+```powershell
+python scripts/Builder/build_docx_jitk.py
+pwsh -File scripts/Builder/export_pdf.ps1 `
+  -Docx article/drafts/article-jitk.docx `
+  -Pdf article/drafts/article-jitk.pdf
+python scripts/FinalAudit/verify_jitk_manuscript.py
+```
+
+Template JITK pristine ada di `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`;
+output `drafts/article-jitk.docx/.pdf` tidak menimpa arsip AVITEC maupun
+template. Detail hasil dan keputusan tertunda (panjang halaman, kebaruan
+referensi) ada di `drafts/jitk-migration-report.md`.
+
+### Slide alur berpikir
+
+```powershell
+python scripts/Presentation/build_thinking_flow.py
+pwsh -File scripts/Presentation/export_pptx_pdf.ps1
+```
+
+Output: `presentation/ze-thinking-flow.pptx` dan `.pdf` (10 slide, 16:9).
 
 ## Provenance snapshot
 

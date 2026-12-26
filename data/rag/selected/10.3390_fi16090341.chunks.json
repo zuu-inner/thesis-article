@@ -1,0 +1,1034 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "[future internet](https://www.mdpi.com/journal/futureinternet)\n\nArticle",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Efficient Data Exchange between WebAssembly Modules",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "Lucas Silva 1, José Metrôlho 1,2 and Fernando Ribeiro 1,2, \\*\n\n1 Polytechnic Institute of Castelo Branco, 6000-081 Castelo Branco, Portugal; inkeliz@inkeliz.com (L.S.);\n\nmetrolho@ipcb.pt (J.M.)\n\n2 CISeD—Research Center in Digital Services, Instituto Politécnico de Viseu, 3504-510 Viseu, Portugal\n\n\\* Correspondence: fribeiro@ipcb.pt\n\nAbstract: In the past two decades, there has been a noticeable decoupling of machines and operating systems. In this context, WebAssembly has emerged as a promising alternative to traditional virtual machines. Originally designed for execution in web browsers, it has expanded to executing code in restricted and secure environments, and it stands out for its rapid startup, small footprint, and porta- bility. However, WebAssembly presents significant challenges in data transfer and the management of interactions with the module. Its specification requires each module to have its own memory, re- sulting in a “share-nothing” architecture. This restriction, combined with the limitations of importing and exporting functions that only handle numerical values, and the absence of an application binary interface (ABI) for sharing more complex data structures, leads to efficiency problems; these are exacerbated by the variety of programming languages that can be compiled and executed in the same environment. To address this inefficiency, the Karmem was designed and developed. It includes a new interface description language (IDL) aimed at facilitating the definition of data, functions, and relationships between modules. Additionally, a proprietary protocol—an optimized ABI for efficient data reading and minimal decoding cost—was created. A code generator capable of producing code for various programming languages was also conceived, ensuring harmonious interaction with the ABI and the foreign function interface. Finally, the compact runtime of Karmem, built atop a WebAssembly runtime, enables communication between modules and shared memory. Results of the experiments conducted show that Karmem represents an innovation in data communication for WASM in multiple environments and demonstrates the ability to overcome challenges of efficiency and interoperability.\n\nCitation: Silva, L.; Metrôlho, J.;\tKeywords: Data-Oriented Design; inter-process communication; performance optimization; serialization;\n\nRibeiro, F. Efficient Data Exchange WebAssembly\n\nbetween WebAssembly Modules.\n\nFuture Internet 2024, 16, 341.\n\n[https://doi.org/10.3390/fi16090341](https://doi.org/10.3390/fi16090341)\n\n1. Introduction",
+    "blockRange": [
+      3,
+      14
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "1. Introduction"
+    ],
+    "text": "Academic Editor: Franco Davoli\n\nFor years, web development was almost exclusively in JavaScript (JS). Although\n\nReceived: 4 July 2024\n\nvarious technologies such as Microsoft Silverlight, Java Applets, and Google Native Client\n\nRevised: 25 August 2024\n\n(NaCL) have been used to support other languages in the browser, these solutions have\n\nAccepted: 11 September 2024\n\nnever been universally adopted natively by all browsers. WebAssembly (WASM) has\n\nPublished: 20 September 2024\n\nrecently emerged as a complementary solution to JS. It is a new bytecode with instructions closely resembling those of a conventional processor, but it runs in a sandbox, which limits access to memory and communication with the external world; this makes it secure and fast. The instructions are like those found in most processor architectures, somewhat akin to the\n\nCopyright: © 2024 by the authors.\n\nLicensee MDPI, Basel, Switzerland. Dis Virtual Machine used in InfernoOS [1]. WASM was designed to be general-purpose and This article is an open access article usable in any language, although it initially emphasizes C/C++. This concept differs from distributed under the terms and other bytecodes, such as the Java Virtual Machine (JVM), which was originally developed conditions of the Creative Commons for just one language, Java, and may have limitations when used to express programs in\n\nAttribution (CC BY) license [(https://](https://creativecommons.org/licenses/by/4.0/) other languages [2].\n\n[creativecommons.org/licenses/by/](https://creativecommons.org/licenses/by/4.0/)\tDue to the security and portability features of WASM, and its growing adoption as a 4.0/).\tcompilation target by various languages, the technology has been used in other scenarios\n\nFuture Internet 2024, 16[, 341. https://doi.org/10.3390/fi16090341](https://doi.org/10.3390/fi16090341)\n\n[https://www.mdpi.com/journal/futureinternet](https://www.mdpi.com/journal/futureinternet)\n\n\n![image](images/10.3390_fi16090341/image_001.png)\n\nbeyond the browser context. Currently, it can be found in cloud computing [3], edge computing [4], embedded devices [5], and blockchain [ 6]. However, with these new possibilities, new challenges have also emerged. The issue of efficient data communication between WASM modules has become a clear obstacle. Transferring data, such as text or vectors, between different modules is not a trivial task for many programmers [7], and the binary format of WASM 1.0 does not provide native features for transferring more complex data structures. In some applications, this can imply serious performance issues when communicating with the module’s external environment [8]. The specification of this technology, with its “share-nothing” nature, requires frequent copying to the memory of each of the modules [9]. This need for copying and data transformations has been observed as a problem in some applications, such as Proxy-WASM [ 10]. The requirement to copy for each individual module can be particularly exacerbated in computational architectures with a “one-to-many” (fanout) pattern, or when large volumes of data need to be transferred to multiple distinct modules.\n\nKarmem aims to overcome the limitations of WASM by disregarding the share-nothing concept [11] and enabling more efficient communication. Its goal is to facilitate improved communication between WebAssembly modules through the implementation of a new interface description language (IDL) and its own communication protocol. Therefore, Karmem makes a meaningful contribution to the realm of WASM development by pro- viding solutions for effective data communication among modules written in different languages. This holds practical significance for distributed applications built on WASM, thereby enhancing efficiency and interoperability.\n\nIn addition to the research objective, motivation, and identification of the main con- tributions presented in this section, this article consists of five further sections. Section 2 provides a theoretical contextualization of WASM. Then, Section 3 summarizes the current state of alternative solutions and their goals, such as Karmem, in the context of communica- tion in WASM. Section 4 elaborates on the goals and priorities of the Karmem approach. It introduces the features of the IDL designed to describe types, data structures, functions, and shared memory regions. The section also outlines the communication protocol specification and introduces a multifunctional development tool employed for code generation in vari- ous languages. Section 5 describes the tests conducted using Karmem to assess its ability to address challenges related to efficiency and interoperability in data communication be- tween modules written in different languages. Finally, Section 6 concludes by summarizing the conclusions, limitations, and challenges that remain for future explorations.",
+    "blockRange": [
+      15,
+      34
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 2. Background",
+    "blockRange": [
+      35,
+      35
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "2. Background"
+    ],
+    "text": "The development of WebAssembly began in 2015, drawing inspiration from ASM.js and NaCL. WASM’s primary goal was to enable web browser applications to achieve performance levels comparable to native applications [12]. WASM is supported by all major web browsers, such as Chrome, Firefox, Safari, and Edge, to ensure consistent execution across various browser environments.\n\nWASM is a virtual instruction set architecture (ISA), consisting of a set of instructions, memory, and a system for communicating with the external environment, and it is executed by a virtual machine (VM). The interaction between the VM and the module can follow certain patterns. As it is a binary format, the WebAssembly Text Format (WAT) was also created, where instructions are written in text, in a more understandable way for humans. The VM, also referred to as “runtime”, is responsible for executing WASM, which is either compiled or interpreted. The bytecode must be loaded and validated to ensure functionality and compatibility with supported extensions. Generally, there are three execution strategies: interpreted; Just-In-Time (JIT); and Ahead-Of-Time (AOT). The operating mode can affect Karmem, with only AOT being considered due to its superior runtime performance. By definition, WASM only allows access to information within an isolated and unique memory for each module, which makes it impossible to read the memory regions of other modules. Furthermore, communication with the external environment is conducted through imported functions exposed by the VM.\n\nFor a module to communicate with the external environment, it is necessary for it to import functions, and for another module to export those functions. This is the basic operating principle, like a dynamic-link library (DLL). Conversely, the opposite is also possible: the module can be called and utilized by the VM.\n\nThe bytecode’s design also addresses the challenge of data transmission over the internet by emphasizing a compact size to allow faster parsing and compilation without the need to download the entire file. This is because bytecode lacks instructions and native support for AES-NI. The WASM bytecode was designed to serve as a unified format, capable of execution across diverse processor architectures, operating systems, and various browsers. Thus, the instructions and operations available in WASM are generally common to all platforms or are virtually possible. WASM extensions introduce additional instructions, some of which align with the introduction of instructions by processors. New instructions are regularly integrated [13], thereby enabling native software to achieve faster execution for specific tasks, while WASM may not have this advantage.\n\nLike JS, this technology runs in its own isolated sandbox. WASM is restricted from accessing information and data from other addresses or programs, and it cannot violate the constraints imposed by the browser, including cross-origin limitations. Its behavior is intended to be highly predictable and deterministic, maintaining consistency across all architectures. This requirement is more stringent than mere portability; WASM outlines specific contexts that might lead to non-deterministic behavior [14]. Examples of such scenarios include the use of shared memory, multiple threads, or attempts to allocate additional memory. Its capability to deliver near-native performance, portability, language independence, and security has made WASM a versatile and powerful technology for web development.",
+    "blockRange": [
+      36,
+      40
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 3. Related Work",
+    "blockRange": [
+      41,
+      41
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3. Related Work"
+    ],
+    "text": "Inter-module communication in WASM is a common difficulty. Thus, various technolo- gies exist to mitigate this issue. Among them, we will categorize two types: technologies developed for inter-module communication, and technologies for data serialization. The former technologies address protocols that allow data sharing between different modules, compiled to WASM. Serialization technologies focus on the characteristics of each serializa- tion format and are very common for enabling data transfer between different languages and software. Hence, there is an overlap between both technologies.",
+    "blockRange": [
+      42,
+      42
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 3.1. Inter-Module Communication",
+    "blockRange": [
+      43,
+      43
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3.1. Inter-Module Communication"
+    ],
+    "text": "Currently, WASM Interface Type (WIT) [15] is the most popular technology for defining types and interfaces, as used by WASI Preview 1 [16,17]. Alternatives such as waPC use MessagePack for serialization to enable host–WASM communication, with ease of implementation and support across multiple languages [18]. Language-specific options, including Go-Plugin, use Google Protobuf for communication between the host and TinyGo modules [19].\n\nThe component model extends WASM, using WIT for description and establishing a specific ABI termed “Canonical ABI” [20], which features a sophisticated type conversion system, “Lifting and Lowering Values”, for interoperability across different languages and binary representations. However, it requires a specialized code generator and new WASM instructions and, thus, demands adaptability from languages, compilers, and runtimes to support the proposed extensions. Currently, this extension is still under development and is not fully implemented or defined [21].\n\nOther projects like Extism [22] simplify data transfer for simple data types such as text, and JSON is suggested as one means of sharing more complex data [ 23], but this may be inefficient for data-conversion needs. The rise of WASM in cloud and edge computing services has led to companies creating their own communication protocols and defining their own foreign function (FFI) and ABI interfaces. Projects like Envoy and WasmCloud are examples of such solutions [3,24].\n\nAll alternatives follow the “share-nothing” philosophy, which prevents data sharing by reference and requires data to be copied. Communication from guest to host can be zero-copy, but communication from host to guest or guest to another guest requires memory copies, and, in some cases, serializations such as JSON, Google Protobuf, or MessagePack are still necessary, which potentially impacts performance.",
+    "blockRange": [
+      44,
+      47
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 3.2. Serialization",
+    "blockRange": [
+      48,
+      48
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3.2. Serialization"
+    ],
+    "text": "Considering that WASM is a compilation target for many programming languages and compilers, which implies different memory representations for each language, serializers can be used to establish a standardized data organization. This enables different languages to interpret and access information regardless of their internal memory structure.\n\nIn this field, Google reported that 5% of its data center’s computational cycles were ded- icated to data serialization in 2015 [ 25], with estimates suggesting a potential increase [26].Meta, formerly Facebook, disclosed that a mere 18% of CPU cycles were used for core application logic, with the remainder spent on common operations not central to app logic, such as I/O processing, logging, and compression. Serialization and deserialization alone could account for up to 14% of CPU cycles [27].\n\nWe compare several data serialization types most used in WASM and IPC:\n\nJSON (JavaScript Object Notation): JSON is widely recognized for its human-friendly text format and adaptability. It is schema-less, with no need for predefined data structures, and thus offers flexibility in data types and structures at the expense of computational efficiency. Its high readability and adaptability entail higher memory consumption for parsing and lack of random access, which make it less suitable for scenarios with heavy binary and numeric data communication.\n\nGoogle Protocol Buffers (Protobuf): A binary serialization framework that requires predefining data schemas. This enables more efficient data access due to the use of known data types. It has greater data compactness than JSON and is a superior choice for data transfer across networked devices. It requires generated code for each data structure [28] and often outperforms other serializers in resourceful environments but lacks random access reads and partial reads.\n\nMessagePack: This binary format aims to combine the best of JSON and Protobuf. It avoids the need for predefined schemas and operates in binary mode [29]. In general, Mes- sagePack offers better efficiency than JSON without compromising on the self-describing feature. However, MessagePack does include metadata, which may lead to larger sizes than Protobuf, and it does not support random or partial decoding.\n\nGoogle FlatBuffers: Designed for performance, FlatBuffers allows in-place data access without a parsing step, making it fast and suitable for environments with limited resources. It demands predefined schemas but allows for partial data reads without full decoding, which enhances its efficiency. However, security concerns arise due to the absence of bounds checking. This potentially leads to sensitive data exposure or application crashes [30]. The generated code can be complex, as the optional bounds checking, when available, impacts performance and negates the advantage of random access [31]. Furthermore, each access may require one lookup-table due to dynamic structures and the possibility of omitting non-used fields.\n\nCap’n’Proto: Developed by a former Google Protobuf developer, Cap’n’Proto is a binary serialization format that enables data reading without prior decoding while allowing for random and partial reads. It needs a schema and uses code generation for various languages and offers security benefits over FlatBuffers through built-in memory bounds checking. Although it introduces a slight performance penalty, it maintains efficiency by not requiring a full data scan for access [32].\n\nKarmem: The initial versions of Karmem shared objectives with FlatBuffers and Cap’n’Proto. Karmem emphasized memory reuse and enabled random data access without the need for decoding. It used its schema and description language and supported various programming languages. Compared to other alternatives, initial versions of Karmem did not require any data transformation between big-endian and little-endian formats, and while it was limited to 4 GB and could not directly support arrays of arrays, it included bounds checking for each accessed field. Dynamic structures were already supported.\n\nTable 1 provides a comprehensive comparison of various serialization formats, detail- ing each feature and its level of support across the different serializers. The table highlights key characteristics, such as schema requirements, schema evolution, compression, security, random access, availability, and other specific capabilities.",
+    "blockRange": [
+      49,
+      58
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0013",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3.2. Serialization"
+    ],
+    "text": "**Table 1. Comparison between serializers.**\n\n| Feature | JSON | MessagePack | ProtoBuf | FlatBuffers | Cap’n’Proto | Karmem |\n| --- | --- | --- | --- | --- | --- | --- |\n| Requires schema description | No | No | Yes | Yes | Yes | Yes |\n| Schema evolution | N/A | N/A | Yes | Yes | Yes | Yes |\n| Compression | None | Low | High | Low | None | None |\n| Supports random access | No | No | No | Yes | Yes | Yes |\n| Security | High | High | High | Low | High | Medium |\n| Languages coverage | High | High | High | Medium | Medium | Low |\n| Generator integration | N/A | N/A | External | Built-In | External | Built-In |\n| Reference implementation | JS | C | C++ | C++ | C++ | Go and Zig |\n| Maximum Size | N/A | N/A | N/A | 2 GB | 16 EB | 4 GB |\n| Supports custom default value | N/A | N/A | Yes | Yes | Yes | No |\n| Supports fixed-size vector | N/A | N/A | Yes | Yes | No | Yes |\n| Supports vector of vectors | N/A | N/A | No | No | Yes | No |\n| Supports map/dictionary | N/A | N/A | Yes | No | No | No |",
+    "blockRange": [
+      59,
+      59
+    ],
+    "page": 5,
+    "table": {
+      "rows": 14,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3.2. Serialization"
+    ],
+    "text": "Since JSON and MessagePack do not offer schema definitions, evaluating features such as fixed-size vectors, vectors of vectors, and dictionaries is not feasible. The com- pression aspect attempts to highlight potential output sizes: ProtoBuf provides variable size integers and omits undefined values, while FlatBuffers only omits undefined values. Security considerations are challenging to synthesize due to varying attack models. No- tably, FlatBuffers lacks built-in boundary checks, which implies the highest risk. In contrast, Karmem and Cap’n’Proto offer these verifications, though Karmem lacks a mechanism for limiting recursion depth in arrays, potentially leading to infinite loops. Cap’n’Proto addresses this issue by allowing for a customizable threshold.",
+    "blockRange": [
+      60,
+      60
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 3.3. Conclusions",
+    "blockRange": [
+      61,
+      61
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "3.3. Conclusions"
+    ],
+    "text": "Considering that different standards have different objectives, they are difficult to compare directly. However, all popular solutions define specific functions to be imported by the module and exported by the host. A common issue among these systems is potential incompatibility, which is notably seen in WASI. As standards evolve and new functions are added, outdated hosts may not support these functionalities. This potentially renders the module inoperable. By contrast, the component model attempts to handle evolution and extend the communication between modules, but it is still under development and requires copying and transforming data between each module.\n\nWhen analyzing existent serialization formats, JSON is versatile and popular due to its wide support across programming languages. However, it is inefficient for inter-process communication (IPC) and does not allow for partial reading. MessagePack and Protobuf are efficient in compression and performance, requiring a description language and generating specific code for each data field. They excel in scenarios with full data reads and efficient memory management.\n\nZero-copy serializers such as FlatBuffers, Cap’n’Proto, and Karmem enable direct data reading, making them useful for random access without full message decoding. FlatBuffers support the omission of empty fields, unlike Karmem and Cap’n’Proto. However, Flat- Buffers’ default lacks data verification, which poses security risks, and its generated code may be less efficient in some languages. Additionally, table lookups and multiple pointer traversals can introduce performance penalties, especially with large amounts of data.",
+    "blockRange": [
+      62,
+      64
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4. Karmem Approach",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4. Karmem Approach"
+    ],
+    "text": "The primary goal of Karmem is to enable efficient communication between WASM modules. It aims to establish a high level of portability and ensure compatibility with many programming languages and with WASM 1.0 without requiring any additional extensions. This is achieved by creating a new protocol for binary representation and decoding.\n\nPerformance and security are also a priority. Instead of using “share-nothing”, Karmem aims to improve performance through memory mapping techniques, thus en- abling direct access to data without the need for additional decoding or copying. Karmem prioritizes error handling over crash susceptibility and emphasizes data integrity and runtime safety with bounds checks. Karmem is designed to be adaptable, supporting both fixed and dynamic structures in its description language. This ensures backward compatibility and allows for careful evolution without disrupting communication with older module versions. As stability is paramount post-standardization, Karmem maintains consistency across various versions and enables the creation of third-party generators, which is currently a common issue for WIT.",
+    "blockRange": [
+      66,
+      67
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.1. Schema Language",
+    "blockRange": [
+      68,
+      68
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.1. Schema Language"
+    ],
+    "text": "Karmem uses its own description language, KarmemIDL. Other alternatives and strategies were considered, which might avoid the need for a new language but would introduce different problems. Among the possibilities, KarmemIDL could be replaced by pre-compilation attributes (known as decorators/hints/annotations) being integrated into a programming language (Section 4.1.1), or the use of an existing description language (Section 4.1.2).\n\n4.1.1. Compilation Attributes\n\nSome programming languages, such as Rust, Java, C#, and PHP, allow the definition of “decorators” (the functionality may have different names depending on the language). It is also possible to analyze the syntax tree of any language and interpret comments and custom attributes. However, the use of this implementation method was discarded because of the direct link to a specific programming language. Karmem aims to support multiple languages, and defining it within a specific language could hinder understanding and cause greater problems for feature equivalences. This alternative could offer a better user experience when used exclusively in that language.\n\n4.1.2. Existing Language\n\nAnother option is to employ other description languages, such as WIT and Protobuf, which are well-known. Although using an existing language may have advantages in terms of ease of use and implementation, it might not be adequate to express the functionalities of Karmem. Thus, creating a language enables a more natural expression of Karmem’s features and usage characteristics.\n\n4.1.3. KarmemIDL\n\nKarmemIDL is a custom IDL, specifically made for Karmem. This language is designed to be easily understandable, like C++ and Java, which are widely used for educational purposes [33]. However, it overcomes the syntax limitations of these languages by drawing inspiration from Zig and Odin.\n\nKarmem adopts numeric type names, such as “u64”, for greater clarity and less ambiguity, in contrast to terms like “long” or “long long”. Unlike many programming languages, Karmem lacks native support for strings, similarly to C and Zig. Strings are\n\nFuture Internet 2024, 16, 341\n\ntional purposes [33]. However, it overcomes the syntax limitations of these languages by drawing inspiration from Zig and Odin.\n\nKarmem adopts numeric type names, such as “u64”, for greater clarity and less am- biguity, in contrast to terms like “long” or “long long”. Unlike many programming lan- guages, Karmem lacks native support for strings, similarly to C and Zig. Strings are rep- resented as arrays of “u8” or “u16”, depending on the encoding. There is an additional7 of 31 attribute to flag them as strings, but sentinels are not used to identify their ending.\n\nThe major difference between KarmemIDL and other types of IDL and programming represented as arrays of “u8” or “u16”, depending on the encoding. There is an additional languages is the ability to specify the layout of the array, such as Struct-of-Arrays (SoA) attribute to flag them as strings, but sentinels are not used to identify their ending.\n\nand Arrays-of-Struct (AoS), as well as representation of Unions arrays, which can also use The major difference between KarmemIDL and other types of IDL and programming new technics named Bunch-of-Values-of-Arrays (BoVoA) and Bunch-of-Values-of-Struct languages is the ability to specify the layout of the array, such as Struct-of-Arrays (SoA) (BoVoS). The ways of exporting or importing interfaces are not only limited by functions and Arrays-of-Struct (AoS), as well as representation of Unions arrays, which can also use (or methods) but extend further to support shared memories and communications pat- new technics named Bunch-of-Values-of-Arrays (BoVoA) and Bunch-of-Values-of-Struct terns, such as FanOut, Direct, Singleton, and Pool.\n\n(BoVoS). The ways of exporting or importing interfaces are not only limited by functions Figure 1 describes one struct and one interface, using some unique features from (or methods) but extend further to support shared memories and communications patterns, Karmem. The “struct_name” struct contains two fields, which are arrays of “an- such as FanOut, Direct, Singleton, and Pool.\n\nother_struct”; the usage of “#aos” and “#soa” changes the memory layout. The “dynamic” Figure 1 describes one struct and one interface, using some unique features from Karmem. The “struct_name” struct contains two fields, which are arrays of “another_struct”;flag makes it possible to extend the struct with new fields after the last existent one. The the usage of “#aos” and “#soa” changes the memory layout. The “dynamic” flag makes“updater” interface is also a “dynamic” interface, enabling extension with more methods it possible to extend the struct with new fields after the last existent one. The “updater”and memories, and “fanout” is the communication pattern, which defines how other interface is also a “dynamic” interface, enabling extension with more methods and memo-packages will communicate with them. ries, and “fanout” is the communication pattern, which defines how other packages willThe memory regions can be declared using “memory” and later declared in the func- communicate with them.tion argument to enforce that such data must live in that memory zone.\n\nFigure 1. Description of one struct and one interface with Karmem.\n\nThe memory regions can be declared using “memory” and later declared in the function argument to enforce that such data must live in that memory zone.",
+    "blockRange": [
+      69,
+      85
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.2. Data Layout",
+    "blockRange": [
+      86,
+      86
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.2. Data Layout"
+    ],
+    "text": "Each programming language and serialization format defines its own ABI and memory layout, as previously discussed. Karmem attempts to take advantage of this data layout to improve its performance and interoperability.\n\nIn this context, Karmem aims to follow the Data-Oriented Design (DOD) paradigm, which prioritizes data organization while avoiding abstractions that do not consider the hardware and execution environment, aiming for better performance and easier data processing. Noel Llopis popularized the term in 2009 [34]. This paradigm is widely used in high-performance computing, especially in games and game engines, such as Titanfall, Battlefield 3, and Sunset Overdrive [35–37]. The Unity Engine developed the Data-Oriented Technology Stack (DOTS) to leverage the performance advantages of DOD, utilizing the Unity Burst compiler and the High-Performance C# (HPC#) language [38,39].\n\nAdditionally, new languages such as Odin, Jai, and Zig, which are still in develop- ment, facilitate the use of DOD [40–42]. Richard Fabian highlights that, despite being controversial, DOD can coexist with other programming paradigms [43]. However, there is little formal and academic definition of DOD, as it is more discussed in the video game industry [ 44,45]. Implementations of Object-Oriented Design (OOD) can cause performance issues due to the coupling of data with behaviors, thereby compromising cache efficiency and the use of SIMD [46–48]. Karmem is designed to optimize data communication by proposing an appropriate memory layout, minimizing overheads in reading large volumes of data, and offering the flexibility to describe data optimally for different platforms, such as WASM.\n\n\n![image](images/10.3390_fi16090341/image_002.png)\n\n\n![image](images/10.3390_fi16090341/image_003.png)\n\nKarmem is focused on WASM, and due to limitations inherent in that technology, offsets (also named pointers) are limited to 32 bits, which restricts the maximum size to 4 GB.\n\n4.2.1. Structs\n\nStructs can store different data types and can be either inline or dynamic. Inline structs are the most basic as they do not support evolution and will be in line with the parent structure. In contrast, dynamic structs can be modified by adding new fields at the end to maintain backward compatibility with previous versions.\n\nThe resulting memory layout is similar to C but uses a fixed padding size of 64 bits, the ordering of the declaration is the same as the memory layout, and no optimization or reordering is performed. However, when the struct is used as a type for arrays, we offer different kinds of optimizations.\n\n4.2.2. Arrays\n\nArrays represent a common data structure that allows for the storage of multiple items and iterations through them. In this document, we will consider “arrays” as dynamic- sized arrays. Each programming language can implement this feature differently, but, usually, we can distinguish between three types of implementations: Arrays-of-Struct (AoS), Struct-of-Arrays (SoA), and Arrays-of-Pointers (AoP).\n\nUsually, OOD tends to use AoP or AoS, which makes it harder to use SIMD instruc- tions [46,47] and also introduces additional performance penalties in handling scheme evolutions. KarmemIDL allows the programmer to specify the layout type. The default one is SoA, which is a method of representing homogeneous data structures in vectors instead of representing a vector of heterogeneous data structures. This technique offers several advantages, particularly by enabling the use of SIMD and always having a fixed step size. Due to the data-access pattern, SoA can be beneficial by allowing partial data reads and avoiding cache pollution with unnecessary data. Furthermore, it can save space by eliminating paddings between each field. This method is particularly useful in scenarios that benefit from sequential data access and efficient cache usage, as was highlighted in a study by Mattias Karlsson [45]. While DOD has received limited research attention, we hypothesize that Karmem can benefit from DOD. This approach simplifies implementation across multiple languages and leverages compiler optimizations such as auto-vectorization. This advantage is due to the usage of a stable homogeneous array representation, which is native in most programming languages, unlike the abstracted representations offered by other serializers such as FlatBuffers and Cap’n’Proto.\n\nKarmem also uses consistent alignment across all languages and architectures. Ar- rays are aligned by 512 bits, which is a recommendation from Intel to take advantage of AVX512 [49]. It is important to note that WASM is currently limited to 128-bit SIMD lanes. Considering the shared-memory aspect of Karmem and the potential reusability of such arrays, they include not only the size but also the capacity. This design helps to avoid reallocations and reduces the performance cost associated with copying and shifting data. Figure 2 illustrates the binary representation of an array of 2D Point (X, Y), ignoring padding and additional data (such as sizes) for simplification. The AoS method (A) is used in C, Go, Zig, and many other languages, whereas the AoP method (C) is commonly found in languages based on OOD, such as Java. Karmem uses the SoA (B) by default.\n\n4.2.3. Unions\n\nUnions are one of the most basic data structures to enable polymorphism, even though each programming language names this type differently. It can be classified as Tagged- Union or Untagged-Union, relative to the explicit knowledge of the type being stored. It can\n\nFuture Internet 2024, 16, 341\n\ntions offered by other serializers such as FlatBuffers and Cap’n’Proto.\n\nKarmem also uses consistent alignment across all languages and architectures. Ar- rays are aligned by 512 bits, which is a recommendation from Intel to take advantage of AVX512 [49]. It is important to note that WASM is currently limited to 128-bit SIMD lanes. Considering the shared-memory aspect of Karmem and the potential reusability of9 of 31 such arrays, they include not only the size but also the capacity. This design helps to avoid reallocations and reduces the performance cost associated with copying and shifting data. also be classified as direct or indirect, relative to how it uses the space and how much spaceFigure 2 illustrates the binary representation of an array of 2D Point (X, Y), ignoring it can take. For instance, C uses the largest value size as the union size and for additionalpadding and additional data (such as sizes) for simplification. The AoS method (A) is used paddings, and it does not store the type of data. Languages such as Go or Java implementin C, Go, Zig, and many other languages, whereas the AoP method (C) is commonly found their interface using a fixed size and use pointers to the actual data and metadata.in languages based on OOD, such as Java. Karmem uses the SoA (B) by default.\n\nFigure 2. Comparing AoS, SoA, and AoP.\n\n4.2.3. UnionsKarmem stores the metadata of the current type inline but does not necessarily use the naïve approach of Go, which stores two words (one pointer to metadata and anotherUnions are one of the most basic data structures to enable polymorphism, even to the actual data). Instead, we can also gain some advantages when combining unions\n\nthough each programming language names this type differently. It can be classified as with arrays.Tagged-Union or Untagged-Union, relative to the explicit knowledge of the type being stored. It can also be classified as direct or indirect, relative to how it uses the space andWhen used as a single value, Karmem’s storage mechanism includes an identifier number (a tag) and the offset to the actual data. By default, the tag is 32 bits, though this\n\nhow much space it can take. For instance, C uses the largest value size as the union size can be adjusted in the schema. While using smaller numeric types (such as uint8) does\n\nand for additional paddings, and it does not store the type of data. Languages such as Go not provide an advantage in this context, the feature is supported for reasons that will be\n\nor Java implement their interface using a fixed size and use pointers to the actual data and discussed later.\n\nmetadata.\n\nUsing unions within arrays allows for various memory layout configurations. Karmem Karmem stores the metadata of the current type inline but does not necessarily use enables programmers to define these arrays using different layouts such as AoS, SoA, and\n\nthe naïve approach of Go, which stores two words (one pointer to metadata and another Bunch of Values (BoV). Due to the lack of formal nomenclature, we name BoV a data type, to the actual data). Instead, we can also gain some advantages when combining unions which contains multiple vectors for each of the data types represented in a union; this\n\nwith arrays.\n\nmethod lacks the proper insertion ordering. BoV’s name is inspired by “Just a Bunch of\n\nWhen used as a single value, Karmem’s storage mechanism includes an identifier Disks” (JBOD), which is used in data-storage systems where multiple hard drives operate\n\nnumber (a tag) and the offset to the actual data. By default, the tag is 32 bits, though this independently without any interrelation. This definition can be extended to BoVoA (Bunch\n\ncan be adjusted in the schema. While using smaller numeric types (such as uint8) does not of Values of Arrays) and BoVoS (Bunch of Values of Structures), which combines the\n\nprovide an advantage in this context, the feature is supported for reasons that will be dis- representation of the inner union as AoS or SoA, respectively.\n\ncussed later.\n\nThe code, in Figure 3, defines a structure for a particle that contains an array, “pos”, Using unions within arrays allows for various memory layout configurations. which can consist of either 2D or 3D points. The union definition (any_point) employs an\n\nKarmem enables programmers to define these arrays using different layouts such as AoS, 8-bit tag, with each tag explicitly defined, although this is entirely optional.\n\nSoA, and Bunch of Values (BoV). Due to the lack of formal nomenclature, we name BoV a Figures 4–7 illustrate the memory layout of each representation, with padding and size data type, which contains multiple vectors for each of the data types represented in a un- considerations omitted for simplicity. The AoS (depicted in Figure 4) is the most common\n\nion; this method lacks the proper insertion ordering. BoV’s name is inspired by “Just a method. However, searching for a specific tag can be inefficient due to the constant 32-bit\n\nBunch of Disks” (JBOD), which is used in data-storage systems where multiple hard offset between each tag. Additionally, AoS cannot leverage shorter tag types effectively, resulting in an additional 24 bits of padding when using an 8-bit tag.drives operate independently without any interrelation. This definition can be extended SoA can optimize linear search and enable the use of SIMD (single instruction, multiple data) instructions. Specifically, with an 8-bit tag, it is possible to compare one tag against\n\n64 tags per loop using a single AVX512 instruction. In contrast, using the same AVX512\n\ninstruction with AoS limits the comparison to a maximum of eight tags due to padding and\n\npointer data. Furthermore, accessing the pointer can lead to cache misses if prefetching is\n\nnot employed for the second array.\n\nIn cases where the order is not important, BoV (either BoVoA or BoVoS) can be advantageous. These configurations create separate arrays for each type declared in the\n\nunion, thus eliminating the need for searching and enabling the use of non-polymorphic\n\nfunctions. Figures 6 and 7 illustrate this type of construction.\n\n\n![image](images/10.3390_fi16090341/image_004.png)\n\nFuture Internet 2024, 16, 341\n\nto BoVoA (Bunch of Values of Arrays) and BoVoS (Bunch of Values of Structures), which combines the representation of the inner union as AoS or SoA, respectively.\n\nThe code, in Figure 3, defines a structure for a particle that contains an array, “pos”, which can consist of either 2D or 3D points. The union definition (any_point) employs an10 of 31 8-bit tag, with each tag explicitly defined, although this is entirely optional.\n\nFigure 3. Example of a union capable of holding either a 2D point or a 3D point.\n\nFigures 4–7 illustrate the memory layout of each representation, with padding and size considerations omitted for simplicity. The AoS (depicted in Figure 4) is the most com- mon method. However, searching for a specific tag can be inefficient due to the constant 32-bit offset between each tag. Additionally, AoS cannot leverage shorter tag types effec- Figure 3.tively, resulting in an additional 24 bits of padding when using an 8-bit tag.Example of a union capable of holding either a 2D point or a 3D point.\n\nFigures 4–7 illustrate the memory layout of each representation, with padding and size considerations omitted for simplicity. The AoS (depicted in Figure 4) is the most com- mon method. However, searching for a specific tag can be inefficient due to the constant 32-bit offset between each tag. Additionally, AoS cannot leverage shorter tag types effec- tively, resulting in an additional 24 bits of padding when using an 8-bit tag.\n\nFigure 4. Simplified memory layout of AoS of unions.\n\nFigure 4. Simplified memory layout of AoS of unions.\n\nFigure 4. Simplified memory layout of AoS of unions. Future Internet 2024, 16, x FOR PEER REVIEW\n\nFuture Internet 2024, 16, x FOR PEER REVIEW\n\nFigure 5. Simplified memory layout of SoA of unions.\n\nFigure 5. Simplified memory layout of SoA of unions.\n\nFigure 6. Simplified memory layout of BoVoA. Figure 6. Simplified memory layout of BoVoA.\n\n. 11 of 35\n\n11 of 35\n\n.\n\nFigure 7. Simplified memory lLayout of BoVoS.\n\nFigure 7. Simplified memory lLayout of BoVoS.\n\nSoA can optimize linear search and enable the use of SIMD (single instruction, mul- SoA can optimize linear search and enable the use of SIMD (single instruction, mul- tiple data) instructions. Specifically, with an 8-bit tag, it is possible to compare one tag tiple data) instructions. Specifically, with an 8-bit tag, it is possible to compare one tag against 64 tags per loop using a single AVX512 instruction. In contrast, using the same against 64 tags per loop using a single AVX512 instruction. In contrast, using the same AVX512 instruction with AoS limits the comparison to a maximum of eight tags due to AVX512 instruction with AoS limits the comparison to a maximum of eight tags due to 4.2.4. Evolution\n\n\n![image](images/10.3390_fi16090341/image_005.png)\n\n\n![image](images/10.3390_fi16090341/image_006.png)\n\n\n![image](images/10.3390_fi16090341/image_007.png)\n\n\n![image](images/10.3390_fi16090341/image_008.png)\n\n\n![image](images/10.3390_fi16090341/image_009.png)\n\n\n![image](images/10.3390_fi16090341/image_010.png)\n\nTypically, the evolution of structures is not a concern for compiled languages with- out an IPC requirement, since types are well-known at the time of compilation and only consumed by the application itself. However, for Karmem, it is possible to have multiple versions of the same definition, all of which must be able to communicate seamlessly across multiple applications. Changing an existent structure usually changes paddings and dis- tances between each field in an array or demands the usage of pointers and indirect access. The construction of dynamic structures may impose performance issues since each structure can have an unknown internal layout. The strategy employed by FlatBuffers is to use one pointer to an internal lookup table for each structure. This can be useful for omitting unused fields and reducing the space required for the serialization format. However, it introduces new steps, prevents the usage of SIMD instructions, and can populate the CPU cache with unnecessary data.\n\nKarmem takes advantage of SoA, which enforces a consistent memory layout and a single lookup table. It requires only three bound checks independent of the number of items in one array. This allows the program to take advantage of SIMD while fully ignoring the existence of newer fields. In this case, a single table lookup is responsible for returning a pointer of an array of homogenous-type data (numbers).\n\nDynamic structs can store different types of data and can be modified by adding new fields at the end, thereby maintaining backward compatibility with previous versions. This functionality is implemented by checking the size of the structs and comparing it with the offset of the data to be read. However, checking the size of each item in one large array can be inefficient; this is how Cap’n’Proto works.\n\nFigures 8–10 demonstrate this functionality by adding new fields while preserving compatibility with previous versions. Although this technique is widely used for IPC, it\n\nFuture Internet 2024 , 16, x FOR PEER REVIEW\t13 of 35\n\nFuture Internet 2024, 16, x FOR PEER REVIEWrequires the use of pointers, which can cause inefficiencies in data access, especially in the13 of 35 case of arrays.\n\nFigure 8. Struct dynamic example, version 1. Figure 8. Struct dynamic example, version 1.\n\nFigure 9. Struct dynamic example, version 2. Figure 9. Struct dynamic example, version 2.\n\nFigure 10. Struct dynamic example, version 3.\n\nFigure 10. Struct dynamic example, version 3.\n\nWhen dealing with a single struct, there is only one offset to access that single struct, When dealing with a single struct, there is only one offset to access that single struct, as shown in Figure 11. The total size is stored in 29 bits, while the remaining three bits as shown in Figure 11. The total size is stored in 29 bits, while the remaining three bits store the unused space (up to seven bytes). By applying delta encoding, the used value store the unused space (up to seven bytes). By applying delta encoding, the used value can be determined based on the total size (which is always multiplied by eight bytes): can be determined based on the total size (which is always multiplied by eight bytes): (size_total × 8)(size_total × 8) − size_wasted.size_wasted.\n\n(size_total × 8) − size_wasted.\n\n\n![image](images/10.3390_fi16090341/image_011.png)\n\n\n![image](images/10.3390_fi16090341/image_012.png)\n\n\n![image](images/10.3390_fi16090341/image_013.png)\n\n\n![image](images/10.3390_fi16090341/image_014.png)\n\n\n![image](images/10.3390_fi16090341/image_015.png)\n\n\n![image](images/10.3390_fi16090341/image_016.png)\n\n\n![image](images/10.3390_fi16090341/image_017.png)\n\n\n![image](images/10.3390_fi16090341/image_018.png)\n\n\n![image](images/10.3390_fi16090341/image_019.png)\n\nFuture Internet 2024, 16, 341",
+    "blockRange": [
+      87,
+      180
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## When dealing with a single struct, there is only one offset to access that single struct,",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "When dealing with a single struct, there is only one offset to access that single struct,"
+    ],
+    "text": "as shown in Figure 11. The total size is stored in 29 bits, while the remaining three bits as shown in Figure 11. The total size is stored in 29 bits, while the remaining three bitsWhen dealing with a single struct, there is only one offset to access that single struct, store the unused space (up to seven bytes). By applying delta encoding, the used value store the unused space (up to seven bytes). By applying delta encoding, the used valueas shown in Figure 11. The total size is stored in 29 bits, while the remaining three bits can be determined based on the total size (which is always multiplied by eight bytes): can be determined based on the total size (which is always multiplied by eight bytes):store the unused space (up to seven bytes). By applying delta encoding, the used value (size_total × 8) − size_wasted.\n\n(size_total × 8)can be determined based on the total size (which is always multiplied by eight bytes):− size_wasted.\t12 of 31 (size_total × 8) − size_wasted.\n\nFigure 11. Memory layout of a single dynamic struct.\n\nFigure 11. Memory layout of a single dynamic struct.\n\nFigure 11. Memory layout ofMemory layout of a single dynamic struct.a single dynamic struct.\n\nAssuming the data definition in Figure 4, which has 16 bytes with 10 bytes used, it Assuming the data definition in Figure 4, which has 16 bytes with 10 bytes used, it would result in Figure 12.Assuming the data definition in Figure 4, which has 16 bytes with 10 bytes used, it would result in Figure 12.Assuming the data definition in Figure 4, which has 16 bytes with 10 bytes used, it would result in Figure 12.\n\nwould result in Figure 12.\n\nFigure 12. Memory layout example assuming the definition of Figure 13. Figure 12. Memory layout example assuming the definition of Figure 13. Figure 12. Memory layout example assuming the definition of Figure 13. Future Internet 2024, 16, x FOR PEER REVIEW\n\n14 of 35\n\nFigure 13.If the structure is used in a SoA, it is represented by an additional structure contain-Struct using example as array.Memory layout of SoA. Figure 13. Struct using example as array.\n\ning the offsets of each vector. All offsets are always multiplied by 512 bits, as shown in Figure 13.If the Struct using example as array.structure is used in a SoA, it is represented by an additional structure containing Figure 14.\n\nthe offsets of each vector. All offsets are always multiplied by 512 bits, as shown in Figure 14. To maintain compatibility and support for structure evolution, an auxiliary lookup To maintain compatibility and support for structure evolution, an auxiliary lookup structure was created. The lookup consists of two arrays: one for the hash and another for structure was created. The lookup consists of two arrays: one for the hash and another for the respective offsets of each array. The hash considers the position of each element de- the respective offsets of each array. The hash considers the position of each element defined fined in the struct, following one hash-chain for flattening structs, to ensure stability re- in the struct, following one hash-chain for flattening structs, to ensure stability regardless gardless of modifications to other intermediate structs.\n\nof modifications to other intermediate structs.\n\nKarmem uses a linear search to find the entry point of each array in the SoA. This Karmem uses a linear search to find the entry point of each array in the SoA. This linear linear search is optimized with SIMD, when possible, to drastically reduce the number of search is optimized with SIMD, when possible, to drastically reduce the number of required required comparisons. Therefore, such arrays are always a multiple of 64 bytes, which comparisons. Therefore, such arrays are always a multiple of 64 bytes, which enables enables the use of AVX512. The hash value is limited to 4 bytes, allowing up to 16 com- the use of AVX512. The hash value is limited to 4 bytes, allowing up to 16 comparisons parisons per loop. Once a matching hash value is found, it retrieves the pointer, as shownper loop. Once a matching hash value is found, it retrieves the pointer, as shown in in Figure 15. To prevent malicious crafted message to exhaust resources with large linearFigure 15. To prevent malicious crafted message to exhaust resources with large linear search, a maximum number of fields can be defined. This limitation can cause legitimate search, a maximum number of fields can be defined. This limitation can cause legitimate messages to be invalidated if the threshold is too tight. However, a similar issue also exists on Cap’n’Proto when decoding deeply nested messages, and a traversal limit is used to prevent such exploit [32].\n\nFigure 14.Memory layout of SoA.Illustration of SoA.\n\n\n![image](images/10.3390_fi16090341/image_020.png)\n\n\n![image](images/10.3390_fi16090341/image_021.png)\n\nFigure 14. Memory layout of SoA.\n\nFigure 15.Struct using example as array.Illustration of SoA.",
+    "blockRange": [
+      182,
+      200
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.2.5. Flatten",
+    "blockRange": [
+      201,
+      201
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.2.5. Flatten"
+    ],
+    "text": "4.2.5. Flatten\n\nThe technique known as “flatten” involves removing the intermediate internal struc- tures of a more complex inner structure. This approach has the benefit of simplifying data tures of a more complex inner structure. This approach has the benefit of simplify- ing data reading by eliminating heterogeneous internal structures.reading by eliminating heterogeneous internal structures. Karmem uses this technique toKarmem uses this technique to facilitate faster data access and simplify implementation across variousfacilitate faster data access and simplify implementation across various programming lan- programming languages.guages.\n\nThis method is combined with SoA, as previously mentioned, which reduces the number of table lookups and pointers to traverse.number of table lookups and pointers to traverse. However, the generated code can beHowever, the generated code can be confusing.confusing.",
+    "blockRange": [
+      202,
+      204
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.3. Communication",
+    "blockRange": [
+      205,
+      205
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.3. Communication"
+    ],
+    "text": "Karmem enables communication between different WASM modules that are on the same virtual machine. Due to its serialization format, it also allows reading in any language. In the current state of WASM, it is mandatory to copy data for each instance. The existence of shared memory, which is a proposal part of Threads [21], is not supported by all programming languages, compilers, or runtimes. Also, shared memory is insufficient because it requires all programs to know the stack area of each program and carefully orchestrates memory allocations. Accordingly, another extension can be used, such as multiple memories, but that can be challenging to implement and is usually not supported by multiple languages and compilers.\n\nKarmem consists of two steps: code generator and runtime. The code generator generates code in multiple languages. This is restricted to a pre-compiler and does not require patching the bytecode. Karmem also has a new runtime, which is built on top of a WASM runtime, such as Wazero. The runtime is responsible for managing shared memories and handling calls between different modules.\n\n4.3.1. Code Generator\n\nLike other technologies such as FlatBuffers, Protobuf, and Cap’n’Proto, Karmem also requires a custom code generator, which enables the program to read and write data in a consistent layout while disregarding specific internal memory representations. Acting as a pre-compiler, it does not alter the generated bytecode or introduce new instructions or opcodes. Currently, the prototype can generate code for Go, Zig, and C, with plans to support Swift, Python, Odin, and Rust in the future. Language selection is based on popularity within the WASM scope [50], maturity of the supported compilers, and the programming language paradigm.\n\nSome programming languages can be difficult to implement and, in some cases, might offer limited features. To briefly mention some issues, Java, PHP, and JS cannot handle unsigned integers with a 64-bit size. Languages such as Java and C# use mark-and-compact garbage collectors, which can move the used memory, whereas Go uses a mark-and-sweep approach, but this might change in the future [51].\n\nThe generated code can provide better performance and mitigate security issues. In the 2021 OWASP report, deserialization of untrusted data is listed among the top 10 security issues. It can lead to a potential application of logic abuse, denial of service, or arbitrary code execution, especially in PHP, Java, and C# [52,53]. Oracle acknowledges that Java’s serialization poses significant security risks. Indeed, it accounts for over one-third of its security issues [54] due to the nature of dynamic programming.\n\nWhile a sandbox like WASM can mitigate some security concerns, internal security checks, such as bound checks, remain essential to prevent unauthorized data access and application logic issues. However, the generated code cannot provide a native way to manage concurrent or conflicting access in a shared-memory region. That responsibility lies with the modules themselves, and non-parallel operation is the default.\n\nUnlike protocols such as WebStorage [55], Karmem does not treat stored and trans- ferred data as confidential and sensitive by default. To prioritize performance, the generated code does not fully erase data between serializations and thus potentially allows access to partial or complete data through paddings and unused areas. The generated code supports in-place mutability of data, including resizing an array when it is smaller than the initially allocated capacity. In such cases, the code will only erase the remaining bytes of the last 512-bit block of the array to prevent SIMD instructions from reading potentially dirty data. However, any other data will not be erased, and it is the programmer’s responsibility to evaluate if such action is required and can be performed manually.\n\nIn a WASM environment, the host system is responsible for executing the guest code. Consequently, encryption and authentication of communication are useful in lim- ited scenarios. However, in a networked environment, counter-based stream ciphers like ChaCha20 can be employed to encrypt data while maintaining the random-access capa- bilities of Karmem without requiring the decryption of the entire message. However, verifying the integrity and authenticity of the message may require analyzing the entire encrypted message.\n\nThe generated code, particularly for the host, allows the programmer to specify a custom timeout to prevent resource exhaustion when running untrusted WASM modules, which will be later discussed in Section 4.3.3. However, synchronization features such as atomic operations over shared memories are not available and might cause undefined behavior. The host is solely responsible for the synchronization and schedule of execution of multiple concurrent guests.\n\n4.3.2. Interface and Patterns\n\nSimilarly to WASM, Karmem allows import and export functions through interfaces. Such interfaces are also dynamic and mutable, allowing for the addition of new functions. Furthermore, Karmem was inspired by RabbitMQ applications.\n\nRabbitMQ defines some communication patterns such as “Fanout”, “Direct”, or “Topic” message exchanges [56]. Additionally, initialization types such as “Singleton” and “Multion” were considered, along with considerations for parallelism, similar to forking processes. While not exhaustive, communication patterns can be categorized in multiple ways. Notably, the well-known “Gangs of Four” design patterns [ 57] are some- times critiqued as compensating for a lack of such features in the language itself [33, 58,59]. Although Karmem is not a programming language, its ability to define communication, initialization, and parallelization patterns within an interface may simplify usage and enhance performance by reducing unnecessary inter-module calls.\n\nThe direct mode is the most common, in which a WASM module communicates with another WASM module, even if multiple modules export the same interface. Figure 16 illustrates this scenario. The selection of a module can be decided by the host and the importing module itself.\n\nThe fanout mode aims to communicate with multiple different modules that imple- ment the same interface. Figure 17 demonstrates how this feature works. In this mode, whenever a new WASM module exports an interface that is imported by the module, it\n\nFuture Internet 2024, 16, 341\n\nSimilarly to WASM, Karmem allows import and export functions through interfaces.\n\nSuch interfaces are also dynamic and mutable, allowing for the addition of new functions.\n\nFurthermore, Karmem was inspired by RabbitMQ applications.\n\nRabbitMQ defines some communication patterns such as “Fanout”, “Direct”, or\n\n“Topic” message exchanges [56]. Additionally, initialization types such as “Singleton”15 of 31 \\~\\~and “Multion” were considered, along with considerations for parallelism, similar to fork-\\~\\~\n\ning processes. While not exhaustive, communication patterns can be categorized in mul-\n\nwill automatically bind and be called along with all the others. The Singleton mode istiple ways. Notably, the well-known “Gangs of Four” design patterns [57] are sometimes an initialization method that has only one instance, meaning that all imports are directedcritiqued as compensating for a lack of such features in the language itself [33,58,59]. Alt- to the same module. This does not prevent multiple modules from exporting the samehough Karmem is not a programming language, its ability to define communication, ini- interface. In essence, it is the opposite of fanout, where all importers use the same exporter.tialization, and parallelization patterns within an interface may simplify usage and en- Figure 18 illustrates its operation, assuming there is only one exported module. The keyhance performance by reducing unnecessary inter-module calls. difference here is that when the module does not use pure functions, the altered state isThe direct mode is the most common, in which a WASM module communicates with persistent between “Importer 1” and “Importer 2”. This method can cause performanceanother WASM module, even if multiple modules export the same interface. Figure 16 issues when frequently called, as there is only one instance for handling all calls from allillustrates this scenario. The selection of a module can be decided by the host and the importing modules.importing module itself.\n\nFuture Internet 2024, 16, x FOR PEER REVIEW Future Internet 2024, 16, x FOR PEER REVIEW\n\n17 of 35\n\n17 of 35\n\nissues when frequently called, as there is only one instance for handling all calls from all issues when frequently called, as there is only one instance for handling all calls from all Figure 16. Example of direct interface.\n\nimporting modules.\n\nimporting modules.\n\nThe fanout mode aims to communicate with multiple different modules that imple- ment the same interface. Figure 17 demonstrates how this feature works. In this mode, whenever a new WASM module exports an interface that is imported by the module, it will automatically bind and be called along with all the others. The Singleton mode is an initialization method that has only one instance, meaning that all imports are directed to the same module. This does not prevent multiple modules from exporting the same inter- face. In essence, it is the opposite of fanout, where all importers use the same exporter. Figure 18 illustrates its operation, assuming there is only one exported module. The key difference here is that when the module does not use pure functions, the altered state is persistent between “Importer 1” and “Importer 2”. This method can cause performance\n\nFigure 17. Example of fanout.\n\nFigure 17. Example of fanout.\n\nFigure 18. Example of Singleton.\n\nFigure 18. Example of Singleton.",
+    "blockRange": [
+      206,
+      239
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.3.3. Shared Memories",
+    "blockRange": [
+      240,
+      240
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 4.3.3. Shared Memories",
+    "blockRange": [
+      241,
+      241
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.3.3. Shared Memories"
+    ],
+    "text": "Using KarmemIDL, it is possible to describe memory areas that will be shared across Using KarmemIDL, it is possible to describe memory areas that will be shared across the imports and exports of such an interface. Unlike a Threads extension, Karmem offersthe imports and exports of such an interface. Unlike a Threads extension, Karmem the imports and exports of such an interface. Unlike a Threads extension, Karmem offers a minimum permission level, thereby restricting modules from writing into the sharedoffers a minimum permission level, thereby restricting modules from writing into the a minimum permission level, thereby restricting modules from writing into the shared memory.shared memory.\n\nmemory.\n\nMemories can be defined within the interface. This should include the access level Memories can be defined within the interface. This should include the access level from the perspective of both importers and exporters, as well as their maximum size, de- from the perspective of both importers and exporters, as well as their maximum size, de- fined in 64 KB pages, the same as WASM. Although this memory limitation might seem fined in 64 KB pages, the same as WASM. Although this memory limitation might seem significant, it is necessary to analyze the context of WASM usage, especially in serverless significant, it is necessary to analyze the context of WASM usage, especially in serverless computing. In this scenario, services such as Amazon Lambda@Edge, Vercel Functions, computing. In this scenario, services such as Amazon Lambda@Edge, Vercel Functions, and Shopify Functions, among others, also have limitations regarding memory and pro- and Shopify Functions, among others, also have limitations regarding memory and pro-\n\n\n![image](images/10.3390_fi16090341/image_022.png)\n\n\n![image](images/10.3390_fi16090341/image_023.png)\n\n\n![image](images/10.3390_fi16090341/image_024.png)\n\nMemories can be defined within the interface. This should include the access level from the perspective of both importers and exporters, as well as their maximum size, defined in 64 KB pages, the same as WASM. Although this memory limitation might seem significant, it is necessary to analyze the context of WASM usage, especially in serverless computing. In this scenario, services such as Amazon Lambda@Edge, Vercel Functions, and Shopify Functions, among others, also have limitations regarding memory and processing time [60–63]. While processing time is important, defining it in an IDL does not seem appropriate since processing times can vary due to the underlying hardware and business logic. Therefore, the generated codes and communication system may contain options to add some timeout.\n\n4.3.4. Runtime\n\nKarmem introduces a specialized runtime that deviates from traditional WASM by managing module memory uniquely, focusing on shared memory regions. It leverages the existing Wazero virtual machine, which offers JIT/AOT compilation capabilities but allows for customization to suit various programming languages. This approach ensures optimized performance across different hosts. Karmem requires specific OS functionalities, Future Internet 2024, 16, x FOR PEER REVIEWsuch as mmap for shared memory management, which constrains its deployment based on18 of 35 available OS resources and needs custom implementation for each OS.\n\nRuntime prioritizes Linux and FreeBSD due to their popularity [64] and license, re- spectively. Windows, while being the most popular OS for desktops, has inconsistencies in Windows. These inconsistencies can complicate the implementation of the Karmem\n\nits support for certain memory allocation techniques across different versions of Windows. runtime and its tests, particularly when the process involves allocating memory addresses\n\nThese inconsistencies can complicate the implementation of the Karmem runtime and its without the immediate commitment of physical memory. Some operating systems intro-\n\ntests, particularly when the process involves allocating memory addresses without the duce significant limitations. iOS/iPadOS/tvOS are noticeable examples due to a lack of\n\nimmediate commitment of physical memory. Some operating systems introduce signif- MAP_JIT support, which prevents WASM runtimes from creating executable memory.\n\nicant limitations. iOS/iPadOS/tvOS are noticeable examples due to a lack of MAP_JIT The feasibility of Karmem on mobile and non-traditional platforms such as gaming con-\n\nsupport, which prevents WASM runtimes from creating executable memory. The feasi- soles and other BSD variants remains largely unexplored, but they potentially align with\n\nbility of Karmem on mobile and non-traditional platforms such as gaming consoles and existing Linux and FreeBSD implementations. The integration challenges across different\n\nother BSD variants remains largely unexplored, but they potentially align with existing platforms emphasize the need for adaptable and flexible software solutions within diverse\n\nLinux and FreeBSD implementations. The integration challenges across different plat- hardware environments.\n\nforms emphasize the need for adaptable and flexible software solutions within diverse Communication between modules, whether guest–guest or guest–host, is facilitated\n\nhardware environments.\n\nby the host. This enables the calling of WASM modules that implement the interfaces de-\n\nCommunication between modules, whether guest–guest or guest–host, is facilitated fined in KarmemIDL.\n\nby the host. This enables the calling of WASM modules that implement the interfaces To allow communication and function calls, a common interface has been defined so\n\ndefined in KarmemIDL.\n\nthat all WASM must export all functions described, as shown in Figure 19. This commu-\n\nTo allow communication and function calls, a common interface has been defined so nication interface is similar to waPC as it allows for the dynamic invocation of other func-\n\nthat all WASM must export all functions described, as shown in Figure 19. This communica- tions.\n\ntion interface is similar to waPC as it allows for the dynamic invocation of other functions.\n\nFigure 19. Functions exported or imported by the guest.\n\nFigure 19. Functions exported or imported by the guest.\n\nWhen a WASM module is loaded and initialized via \\_start, the runtime calls the When a WASM module is loaded and initialized via \\_start, the runtime calls the “KarmemInit()” function. This function must report the number of interfaces it exports “KarmemInit()” function. This function must report the number of interfaces it exports and imports. Subsequently, the runtime calls the “KarmemImport()” and “KarmemEx- and imports. Subsequently, the runtime calls the “KarmemImport()” and “Karme- mExport()” functions to obtain information about the interfaces that are imported and exported. Memory allocations are handled by KarmemAlloc functions.\n\n5. Results and Discussion",
+    "blockRange": [
+      242,
+      274
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "4.3.3. Shared Memories",
+      "5. Results and Discussion"
+    ],
+    "text": "![image](images/10.3390_fi16090341/image_025.png)\n\nport()” functions to obtain information about the interfaces that are imported and exported. Memory allocations are handled by KarmemAlloc functions.",
+    "blockRange": [
+      275,
+      276
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 5. Results and Discussion",
+    "blockRange": [
+      277,
+      277
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5. Results and Discussion"
+    ],
+    "text": "This section presents the tests conducted using Karmem to assess its ability to address challenges related to efficiency and interoperability in data communication between mod- ules written in different languages. The section is divided into two subsections. The first contains the initial experiments conducted in multiple environments to evaluate Karmem’s efficiency in reading and writing data. The second subsection presents the tests conducted to evaluate Karmem’s performance regarding serialization times, comparing it to the performance achieved by FlatBuffers and JSON.",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 5.1. Performance Analysis",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1. Performance Analysis"
+    ],
+    "text": "The main priority of Karmem is performance and memory layout. Therefore, it has been carefully developed to reduce the overhead caused by dynamic structures. Using DOD also allows for greater efficiency in reading and writing data and avoids the additional cost of size checks. Some studies related to the use of DOD confirm the performance difference compared to the OOD model [65], but these tests were conducted on fixed-size structures, consequently with a fixed stride, at compilation time (i.e., the native structs of the language), which allowed for more aggressive optimizations.\n\nKarmem needs to provide backward compatibility and data-structure evolution. Al- lowing for the evolution of structures is achieved by creating them without a fixed size at compilation time. However, this may sacrifice performance when used in the Array of Structures (AoS). Therefore, the hypothesis that DOD could still offer better performance in the Karmem context also needs to be evaluated. This hypothesis is proposed because vectors always have a fixed spacing between elements, and adding new vectors at the end does not affect the existing ones. In this section, we will test this hypothesis and its motivations.\n\n5.1.1. Methodology\n\nThe tests conducted follow some of the recommendations described in the article “Producing wrong data without doing anything obviously wrong!” [66], which recommends conducting tests in multiple environments and mentions the impact of the linker’s order and the operating system’s “environment variables”. Based on this article, a simplified variation was created by modifying Wazero, the WASM virtual machine. The modification consists of placing each WASM function, in assembly, on a different memory page. This means there is a 64 KB padding between each WASM function. This approach should prevent potential advantage due to instruction cache, ensuring that the observed performance is attributable to the code itself rather than incidental compiler and runtime optimizations, such as the placement of frequently executed functions in contiguous memory or the inadvertent alignment of dependent functions within the same instruction cache line. To increase the diversity of the tests, different devices and virtual machines were used. While virtual machines can cause greater variation in results, it is essential to recognize that cloud computing is an important execution environment. All tests were conducted using four different processors, with the configurations listed in Table 2. PC1 and PC2 are identical, differing only in their operating systems, running FreeBSD and Ubuntu, respectively, on two virtual machines. PC5 represents a cloud server. It is an expandable series server from Azure, which has a base CPU performance of 10% but allows for short bursts of higher CPU usage [67]. We chose to test on as many operating systems and architectures as possible. The operating systems were selected based on their popularity, license, availability, and compatibility with the CPU architecture and Karmem runtime. Tests on Windows were not conducted due to limitations, as previously discussed in Section 4.3.4. Tests on macOS were performed because it is the only compatible OS for the Apple M2 Max processor at the time of writing.",
+    "blockRange": [
+      280,
+      283
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0037",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1. Performance Analysis"
+    ],
+    "text": "<table>\n<tr><th></th><th colspan=\"3\">Table 2. Hardware configurations of the devices used for testing.</th><th></th></tr>\n<tr><td>Configurations</td><td>PC1 PC2</td><td>PC3</td><td>PC4</td><td>PC5</td></tr>\n<tr><td>Operating System</td><td>FreeBSD 13.2 Ubuntu 22.04.3</td><td>Debian 10</td><td>macOS 14.0</td><td>Ubuntu 22.04.3</td></tr>\n<tr><td>Virtualization</td><td>Proxmox (7.3-6)</td><td>None</td><td>None</td><td>Azure (B1s)</td></tr>\n<tr><td>RAM size</td><td>8192 MB</td><td>65,536 MB</td><td>32,768 MB</td><td>1024 MB</td></tr>\n<tr><td>RAM type</td><td>DDR4</td><td>DDR4</td><td>LPDDR5</td><td>- 1</td></tr>\n<tr><td>ECC</td><td>Multi-bit</td><td>Multi-bit</td><td>- 2</td><td>- 2</td></tr>\n<tr><td>RAM Bandwidth</td><td>2400 MT/s</td><td>3200 MT/s</td><td>6400 MT/s</td><td>- 2</td></tr>\n<tr><td></td><td>AMD</td><td>AMD</td><td>Apple</td><td>Intel Xeon</td></tr>\n<tr><td>CPU</td><td>EPYC 7551P</td><td>Ryzen 7 3700X</td><td>M2 Max</td><td>Platinum 8272CL</td></tr>\n<tr><td></td><td>(2017)</td><td>(2019)</td><td>(2023)</td><td>(2019)</td></tr>\n<tr><td>Threads number</td><td>4 3</td><td>16</td><td>12</td><td>14 4</td></tr>\n<tr><td>CPU clock speed</td><td>2000.00<br>MHz</td><td>2194.70<br>MHz</td><td>2424.00<br>MHz</td><td>2600.00<br>MHz</td></tr>\n<tr><td>Cache size</td><td>L1: 96 KB L2: 512 KB L3: 64 MB 4</td><td>L1: 512 KB L2: 4 MB L3: 32 MB 5</td><td>L1: 192 KB L2: 32 MB 5 L3: 48 MB 5</td><td>L1: 64 KB L2: 1 MB L3: 36 MB 5</td></tr>\n<tr><td>Cache line size</td><td>64 bytes</td><td>64 bytes</td><td>128 bytes</td><td>64 bytes</td></tr>\n<tr><td>TLB size</td><td>2560 4KB Page</td><td>3072 4KB Page</td><td>2048 16KB Page</td><td>1536 4KB Page</td></tr>\n</table>",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 18,
+    "table": {
+      "rows": 16,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1. Performance Analysis"
+    ],
+    "text": "1 Due to virtualization, this information cannot be obtained. 2 There is no publicly available information regarding the type of error correction present in the memory integrated into the Apple M2 Max. 3 This number differs from the maximum number of threads of the processor due to virtualization. 4 Shared across all cores. 5 The last commit has the hash 27624049dc46c307f0fc6c4771b7df0609c63ff1.\n\nAll tests were conducted using Go 1.21, with Wazero 1.6.0 as the WASM virtual machine modified to create functions in different memory pages. Additionally, all tests were implemented using Go’s built-in testing tool [68]. The WASM modules were compiled using Zig 0.11.0 and TinyGo 0.30.0 for Zig and Go, respectively.\n\n5.1.2. Dynamic Structures Test\n\nThis test aims to validate the tests previously conducted in another article [65], as well as to validate the hypothesis that DOD could be even better considering dynamic structures, which will be used in Karmem. The test consists of the structure demonstrated in Figure 20. Within it, there are three data structures, in AoS, SoA, and AoP, used in the variables “scooters_aos”, “scooters_soa”, and “scooters_aop”. Additionally, there is “scooters_aos_u32”, which uses AoS as a vector of u32. This vector points to the same location as “scooters_aos”. The structure is exactly 64 bits (8 bytes) to allow for SIMD use, as WASM only supports 128 bits, although this may be subject to change in the future.\n\nThe function to be executed is demonstrated in Figure 20, where all fields of “distance” are updated by a single variable at runtime. The host is responsible for providing the values, and the guest exports the functions, which always receive an input value.\n\nSince there are tests in shared environments (PC1, PC2, and PC5), all tests were executed in random order and repeatedly. All tests were performed 64 times, except for the native test, which was executed 65 times.\n\nDifferent variations were created to achieve the goal of adding value to all distances. These different implementations allow for an analysis of the impact of data organization and the possible optimizations performed automatically by the compiler, which may not be ap- plicable to non-native (or non-fixed) structures. The implementations are explained below. Native: The native test aims to test the performance of the language’s native structure in AoS format. Its implementation is as natural as possible, as can be seen in Figure 21. This code iterates through each scooter and increments its velocity without any explicit optimization. This code is automatically vectorized by the compiler, which will utilize SIMD when possible.\n\nFuture Internet 2024, 16, 341\n\nstructures, which will be used in Karmem. The test consists of the structure demonstrated in Figure 20. Within it, there are three data structures, in AoS, SoA, and AoP, used in the variables “scooters_aos”, “scooters_soa”, and “scooters_aop”. Additionally, there is “scooters_aos_u32”, which uses AoS as a vector of u32. This vector points to the same location as “scooters_aos”. The structure is exactly 64 bits (8 bytes) to allow for SIMD use,19 of 31 as WASM only supports 128 bits, although this may be subject to change in the future.\n\nFuture Internet 2024, 16, x FOR PEER REVIEW\n\n21 of 35\n\nThe function to be executed is demonstrated in Figure 20, where all fields of “dis- tance” are updated by a single variable at runtime. The host is responsible for providing the values, and the guest exports the functions, which always receive an input value.\n\nthe values, and the guest exports the functions, which always receive an input value.\n\nSince there are tests in shared environments (PC1, PC2, and PC5), all tests were exe- cuted in random order and repeatedly. All tests were performed 64 times, except for the native test, which was executed 65 times.\n\nDifferent variations were created to achieve the goal of adding value to all distances. These different implementations allow for an analysis of the impact of data organization and the possible optimizations performed automatically by the compiler, which may not and the possible optimizations performed automatically by the compiler, which may not be applicable to non-native (or non-fixed) structures. The implementations are explained below.\n\nNative: The native test aims to test the performance of the language’s native structure in AoS format. Its implementation is as natural as possible, as can be seen in Figure 21. This code iterates through each scooter and increments its velocity without any explicit This code iterates through each scooter and increments its velocity without any explicit optimization. This code is automatically vectorized by the compiler, which will utilize Figure 20.SIMD when possible.The code of the structures used for the tests, in Zig.\n\nFigure 21. Code implementing the native test, in Zig.\n\nFigure 21. Code implementing the native test, in Zig.\n\nFixed: This has the same objective but uses “scooter_aos_u32” and directly utilizes “u32” instead of the language’s native struct. This would resemble an implementation of reading serialized binary data. Figure 22 demonstrates the operation of this test, with the values of stride and offset constant at compilation time.\n\nvalues of stride and offset constant at compilation time.\n\nFigure 22. Code implementing the fixed test, in Zig.\n\nFigure 22. Code implementing the fixed test, in Zig.\n\nStride: Similar to the fixed test, but the jump sizes are not known at compilation time Stride: Similar to the fixed test, but the jump sizes are not known at compilation time and are defined at runtime in a global variable “scooters_runtime_stride”. Figure 23 is and are defined at runtime in a global variable “scooters_runtime_stride”. Figure 23 is similar to Figure 3, with the difference that the stride is not a constant and is initialized at similar to Figure 3, with the difference that the stride is not a constant and is initialized at runtime, thus preventing potential optimizations.\n\nruntime, thus preventing potential optimizations.\n\n\n![image](images/10.3390_fi16090341/image_026.png)\n\n\n![image](images/10.3390_fi16090341/image_027.png)\n\n\n![image](images/10.3390_fi16090341/image_028.png)\n\n\n![image](images/10.3390_fi16090341/image_029.png)\n\n\n![image](images/10.3390_fi16090341/image_030.png)\n\n\n![image](images/10.3390_fi16090341/image_031.png)\n\n\n![image](images/10.3390_fi16090341/image_032.png)\n\n\n![image](images/10.3390_fi16090341/image_033.png)\n\n\n![image](images/10.3390_fi16090341/image_034.png)\n\n\n![image](images/10.3390_fi16090341/image_035.png)\n\n\n![image](images/10.3390_fi16090341/image_036.png)\n\n\n![image](images/10.3390_fi16090341/image_037.png)\n\n\n![image](images/10.3390_fi16090341/image_038.png)\n\n\n![image](images/10.3390_fi16090341/image_039.png)\n\nFuture Internet 2024, 16, x FOR PEER REVIEW\n\nFuture Internet 2024, 16, , 341, x FOR PEER REVIEW\n\n22 of 35\n\n22 of 3520 of 31\n\nFigure 23. Code implementing the stride test, in Zig.\n\nFigure 23. Code implementing the stride test, in Zig.\n\nFixed+SIMD: This has an implementation identical to fixed but uses the manualFixed+SIMD: This has an implementation identical to fixed but uses the manual vec- Fixed+SIMD: This has an implementation identical to fixed but uses the manual vec- vectorization feature of the Zig programming language.torization feature of the Zig programming language. This allows for SIMD usage, conse-This allows for SIMD usage, torization feature of the Zig programming language. This allows for SIMD usage, conse- consequently adding two elements at a time, which are the second and fourth elements ofquently adding two elements at a time, which are the second and fourth elements of a lane quently adding two elements at a time, which are the second and fourth elements of a lane aof 4xu32.lane of 4xu32.\n\nof 4xu32.\n\nFigure 24 represents the implementation of this test. Since the size is fixed, we know Figure 24 represents the implementation of this test. Since the size is fixed, we know that the second number is the distance. SIMD can operate with up to four numbers of\n\nthat the second number is the distance. SIMD can operate with up to four numbers of “u32”, so it is possible to create a mask and add four numbers. However, we need to ignore“u32”, so it is possible to create a mask and add four numbers. However, we need to ig- “u32”, so it is possible to create a mask and add four numbers. However, we need to ig- the “id”. To do so, we use zero, then summed with zero, as exemplified in Figure 25.nore the “id”. To do so, we use zero, then summed with zero, as exemplified in Figure 25. nore the “id”. To do so, we use zero, then summed with zero, as exemplified in Figure 25.\n\nFigure 24. Code implementing the fixed+SIMDCode implementing the fixed+SIMD test, in Zig.test, in Zig. Figure 24. Code implementing the fixed+SIMD test, in Zig.\n\nFigure 25. Example of two SIMD lanes being added (fixed+SIMD test).\n\nFigure 25. Example of two SIMD lanes being added (fixed+SIMD test).\n\nSoA: This performs the same functionality as the other tests but uses a different form SoA: This performs the same functionality as the other tests but uses a different form of data organization, as demonstrated in Figure 26, where each field becomes a vector.\n\nof data organization, as demonstrated in Figure 26, where each field becomes a vector.\n\nSoA+SIMD: Similar to fixed+SIMD, this uses the SoA data organization structure but manually employs SIMD using the features available in Zig. This function, unlike Fixed+SIMD, allows the addition of four numbers at a time instead of two due to the continuity of the values.\n\nFigure 27 demonstrates the implementation of this test. A mask is created, containing four numbers, and then added to another four numbers in a single instruction with the help of SIMD, as illustrated in Figure 28.\n\n\n![image](images/10.3390_fi16090341/image_040.png)\n\n\n![image](images/10.3390_fi16090341/image_041.png)\n\n\n![image](images/10.3390_fi16090341/image_042.png)\n\n\n![image](images/10.3390_fi16090341/image_043.png)\n\n\n![image](images/10.3390_fi16090341/image_044.png)\n\n\n![image](images/10.3390_fi16090341/image_045.png)\n\n\n![image](images/10.3390_fi16090341/image_046.png)\n\n\n![image](images/10.3390_fi16090341/image_047.png)\n\n\n![image](images/10.3390_fi16090341/image_048.png)\n\nFuture Internet 2024, 16, 341, x FOR PEER REVIEW\n\n23 of 35\n\n21 of 31\n\nFigure 26. Code implementing the SoA test, in Zig.\n\nFigure 26. Code implementing the SoA test, in Zig.\n\nSoA+SIMD: Similar to fixed+SIMD, this uses the SoA data organization structure but SoA+SIMD: Similar to fixed+SIMD, this uses the SoA data organization structure but manually employs SIMD using the features available in Zig. This function, unlike manually employs SIMD using the features available in Zig. This function, unlike Fixed+SIMD, allows the addition of four numbers at a time instead of two due to the con- Fixed+SIMD, allows the addition of four numbers at a time instead of two due to the con- tinuity of the values.\n\ntinuity of the values.\n\nFigure 27 demonstrates the implementation of this test. A mask is created, containing Figure 27 demonstrates the implementation of this test. A mask is created, containing four numbers, and then added to another four numbers in a single instruction with the four numbers, and then added to another four numbers in a single instruction with the Figure 26.help of SIMD, as illustrated in Figure 28.Code implementing the SoA test, in Zig.\n\nhelp of SIMD, as illustrated in Figure 28.\n\nSoA+SIMD: Similar to fixed+SIMD, this uses the SoA data organization structure but manually employs SIMD using the features available in Zig. This function, unlike Fixed+SIMD, allows the addition of four numbers at a time instead of two due to the con- tinuity of the values.\n\nFigure 27 demonstrates the implementation of this test. A mask is created, containing four numbers, and then added to another four numbers in a single instruction with the help of SIMD, as illustrated in Figure 28.\n\nFigure 27. Code implementing the SoA+SIMD test, in Zig. Figure 27. Code implementing the SoA+SIMD test, in Zig.\n\nFigure 27.Figure 28. Code implementing the SoA+SIMD test, in Zig.Example of two SIMD lanes being added (SoA+SIMD test).\n\nFigure 28. Example of two SIMD lanes being added (SoA+SIMD test).\n\nAoP: Finally, AoP uses a different data structure, where all the values in a vector are AoP: Finally, AoP uses a different data structure, where all the values in a vector are pointers to the structs. This is also the traditional organization in object-oriented lan- pointers to the structs. This is also the traditional organization in object-oriented languages.pointers to the structs. This is also the traditional organization in object-oriented lan- guages. Figure 29 demonstrates the implementation of this test.\n\nFigure 29 demonstrates the implementation of this test.guages. Figure 29 demonstrates the implementation of this test.\n\nFigure 28. Example of two SIMD lanes being added (SoA+SIMD test).\n\nAoP: Finally, AoP uses a different data structure, where all the values in a vector are pointers to the structs. This is also the traditional organization in object-oriented lan- Figure 29. Code implementing the AoP test, in Zig.\n\nguages. Figure 29 demonstrates the implementation of this test.Figure 29. Code implementing the AoP test, in Zig.",
+    "blockRange": [
+      285,
+      367
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0039",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 5.1.3. Dynamic Structures Test Results",
+    "blockRange": [
+      368,
+      368
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1.3. Dynamic Structures Test Results"
+    ],
+    "text": "All tests were conducted as defined in Sections 5.1.1 and 5.1.2, and the results were obtained using Go and benchstat [69]. Figure 30 shows the comparison with different types of implementations using the same amount of data. In general, it confirms that the Stride version is the slowest among all methods. The Fixed+SIMD has less precise results but typically maintains the performance of the native, which confirms the use of Figure 29. Code implementing the AoP test, in Zig.\n\nauto-vectorization in the native version.\n\n\n![image](images/10.3390_fi16090341/image_049.png)\n\n\n![image](images/10.3390_fi16090341/image_050.png)\n\n\n![image](images/10.3390_fi16090341/image_051.png)\n\n\n![image](images/10.3390_fi16090341/image_052.png)\n\n\n![image](images/10.3390_fi16090341/image_053.png)\n\n\n![image](images/10.3390_fi16090341/image_054.png)\n\n\n![image](images/10.3390_fi16090341/image_055.png)\n\n\n![image](images/10.3390_fi16090341/image_056.png)\n\n\n![image](images/10.3390_fi16090341/image_057.png)\n\nFuture Internet 2024 , 16, x FOR PEER REVIEW\n\n24 of 34\n\n3500.00 3000.00 2500.00 2000.00 Time (μs ) 1500.00 1000.00 500.00 0.00 Fixed+SI SoA+SIM Native Fixed Stride SoA AoP MD D Average 153.70 268.74 293.82 168.64 64.38 40.11 213.83 PC5 1114.33 1908.88 2059.99 1013.77 453.97 290.40 1564.40 PC4 53.46 78.39 80.74 39.07 19.57 14.33 68.34 PC3 63.18 133.43 137.47 74.74 29.24 16.82 95.55 PC2 152.26 266.26 307.70 214.49 65.74 39.18 212.09 PC1 149.67 263.66 311.24 214.83 64.73 37.83 206.35 Tests\n\nFigure 30. Performance comparison chart between different tests and machines, running the code\n\nCommented [M63]: To\n\nFigure 30. Performancedescribed at Sections 5.1.1 and 5.1.2. PC1, PC2, PC3, PC4, and average use the vertical scale on thecomparison chart between different tests and machines, running the code\n\nleft, while PC5 uses the vertical scale on the right, with time in microseconds. The X-axis describes position changes, please\n\ndescribed at Sections 5.1.1 and 5.1.2. PC1, PC2, PC3, PC4, and average use the vertical scale on the\n\neach type of test: “Native”, “Fixed”, “Stride”, “Fixed+SIMD”, “SoA”, “SoA+SIMD”, and “AoP”, as image instead of editabl\n\nleft, while PC5 usespreviously mentioned in Section 5.1.2.the vertical scale on the right, with time in microseconds. The X-axis describes\n\nCommented [M64]: Ple\n\neach type of test: “Native”, “Fixed”, “Stride”, “Fixed+SIMD”, “SoA”, “SoA+SIMD”, and “AoP”, as\n\nThe results of this test coincide with the results of another study [65], thus demon-\n\nunnecessary and can be\n\npreviously mentioned in Section 5.1.2.strating that SoA, even without any manual optimization, offers better performance across\n\nall architectures. The SoA+SIMD implementation manages to be even more efficient due\n\nThe results of this test coincide with the results of another study [to a simplified SIMD implementation. This indicates that this data layout is particularly65], thus demon-\n\nefficient for the type of computations being measured. This efficiency can be attributed to\n\nstrating that SoA, even without any manual optimization, offers better performance acrossbetter cache utilization, reduced memory access overhead, and the ability to leverage\n\nall architectures. The SoA+SIMD implementation manages to be even more efficient dueSIMD instructions effectively. Notably, this performance improvement was consistent\n\nacross all tested CPU architectures.\n\nto a simplified SIMD implementation. This indicates that this data layout is particularly\n\nAn extra observation can be made about PC5, an Azure virtual machine with low\n\nefficient for the type of computations being measured. This efficiency can be attributed tocomputational power, which shows the same performance gains as the others. Further-\n\nbetter cache utilization, reduced memory access overhead, and the ability to leverage SIMDmore, the SoA test on PC5 takes an average of 290 microseconds, while on PC1, it takes\n\n311 microseconds in the dynamic size test (“Stride”).\n\ninstructions effectively. Notably, this performance improvement was consistent across allTable 3 summarizes the performance differences, in proportion, relative to the native.\n\ntested CPU architectures.Table 4 shows the variation in performance between different runs of the same test, which\n\nhighlights the performance instability of fixed+SIMD on PC1 and PC2.\n\nAn extra observation can be made about PC5, an Azure virtual machine with low computational power, which shows the same performance gains as the others. Further-\n\nmore, the SoA test on PC5 takes an average of 290 microseconds, while on PC1, it takes\n\n311 microseconds in the dynamic size test (“Stride”).\n\nTable 3 summarizes the performance differences, in proportion, relative to the native.\n\nTable 4 shows the variation in performance between different runs of the same test, which highlights the performance instability of fixed+SIMD on PC1 and PC2.",
+    "blockRange": [
+      369,
+      413
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1.3. Dynamic Structures Test Results"
+    ],
+    "text": "**Table 3. Performance comparison between different tests.**\n\n|  | Fixed | Stride | Fixed+SIMD | SoA | SoA+SIMD | AoP |\n| --- | --- | --- | --- | --- | --- | --- |\n| PC1 | +76.15% | +107.95% | \\~ | −56.75% | −74.72% | +37.87% |\n| PC2 | +74.87% | +102.09% | \\~ | −56.82% | −74.27% | +39.30% |\n| PC3 | +111.19% | +117.58% | +18.29% | −53.72% | −73.37% | +51.22% |\n| PC4 | +46.64% | +51.03% | −26.91% | −63.39% | −73.19% | +27.84% |\n| PC5 | +71.30% | +84.86% | −9.02% | −59.26% | −73.94% | +40.39% |\n| M | +74.85% | +91.17% | +9.72% | −58.12% | −73.91% | +39.12% |",
+    "blockRange": [
+      414,
+      414
+    ],
+    "page": 22,
+    "table": {
+      "rows": 7,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.1.3. Dynamic Structures Test Results"
+    ],
+    "text": "<table>\n<tr><th></th><th></th><th colspan=\"4\">Table 4. Comparison of performance difference between executions.</th><th></th><th></th></tr>\n<tr><td></td><td>Native</td><td>Fixed</td><td>Stride</td><td>Fixed+SIMD</td><td>SoA</td><td>SoA+SIMD</td><td>AoP</td></tr>\n<tr><td>PC1</td><td>±1%</td><td>±2%</td><td>±14%</td><td>±38%</td><td>±1%</td><td>±1%</td><td>±1%</td></tr>\n<tr><td>PC2</td><td>±1%</td><td>±1%</td><td>±11%</td><td>±36%</td><td>±1%</td><td>±2%</td><td>±0%</td></tr>\n<tr><td>PC3</td><td>±0%</td><td>±3%</td><td>±4%</td><td>±9%</td><td>±6%</td><td>±1%</td><td>±1%</td></tr>\n<tr><td>PC4</td><td>±1%</td><td>±1%</td><td>±1%</td><td>±0%</td><td>±1%</td><td>±1%</td><td>±0%</td></tr>\n<tr><td>PC5</td><td>±1%</td><td>±1%</td><td>±0%</td><td>±1%</td><td>±1%</td><td>±1%</td><td>±1%</td></tr>\n</table>",
+    "blockRange": [
+      415,
+      415
+    ],
+    "page": 23,
+    "table": {
+      "rows": 7,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 5.2. Generated Code",
+    "blockRange": [
+      416,
+      416
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.2. Generated Code"
+    ],
+    "text": "To evaluate the performance of Karmem, a prototype was developed with the purpose of generating the codes and a simplified runtime. As a prototype, it contains the main functionalities, but not all of them as yet.\n\nTesting the performance is a complex task, as it may be biased and favorable to Karmem. For this very reason, Cap’N’Proto mentions that it does not perform or pub- lish benchmarks [70]. Moreover, the current state of the project may not represent the performance of the finished project, considering that changes for security and stability reasons may impact performance. Therefore, comparisons will be made against FlatBuffers and JSON.\n\n5.2.1. Experiment\n\nConsidering the structures defined in Figures 31 and 32, the code generated by Karmem differs from the code generated by FlatBuffers, and, thus, results in distinct usage. One of the major differences is the way data are initialized. Karmem uses top-down initialization, while FlatBuffers has a bottom-up approach. Figures 33 and 34 show an example of how to interact with the generated code to serialize data. A similar method is used for reading data. Other notable differences can be observed in terms of error handling, the use of SoA, and Karmem’s conversion to vectors without copying.\n\nFlatBuffers lacks any native support for WASM or ways to create exported or imported functions. For this reason, to keep the comparison focused on read/write performance, no\n\nFuture Internet 2024, 16, x FOR PEER REVIEW\t26 of 35\n\nsuch features were used in Karmem. All tests were conducted by exporting and copying information to the WASM module’s memory.\n\nFigure 31. Description of structure in FlatBuffers.\n\n\n![image](images/10.3390_fi16090341/image_058.png)\n\n\n![image](images/10.3390_fi16090341/image_059.png)\n\n\n![image](images/10.3390_fi16090341/image_060.png)\n\n\n![image](images/10.3390_fi16090341/image_061.png)\n\n\n![image](images/10.3390_fi16090341/image_062.png)\n\n\n![image](images/10.3390_fi16090341/image_063.png)\n\n\n![image](images/10.3390_fi16090341/image_064.png)\n\n\n![image](images/10.3390_fi16090341/image_065.png)\n\n\n![image](images/10.3390_fi16090341/image_066.png)\n\n\n![image](images/10.3390_fi16090341/image_067.png)\n\nFigure 31. Description of structure in FlatBuffers.\n\nFuture Internet 2024, 16, x FOR PEER REVIEW\n\nFigure 32. Description of structure in Karmem. Figure 32. Description of structure in Karmem.\n\n27 of 35\n\nFigure 33. Example of serialization with FlatBuffers.\n\n5.2.2. Performance\n\nIn initial tests, even without any use of shared memories, Karmem demonstrates superior performance to JSON and FlatBuffers. The size of the generated WASM is also slightly smaller compared to FlatBuffers, even with excessive use of inlining. Table 5 shows the performance comparison for writing data (Figures 33 and 34), assuming different sizes for the internal vector.\n\n\n![image](images/10.3390_fi16090341/image_068.png)\n\n\n![image](images/10.3390_fi16090341/image_069.png)\n\n\n![image](images/10.3390_fi16090341/image_070.png)\n\n\n![image](images/10.3390_fi16090341/image_071.png)\n\n\n![image](images/10.3390_fi16090341/image_072.png)\n\n\n![image](images/10.3390_fi16090341/image_073.png)\n\n\n![image](images/10.3390_fi16090341/image_074.png)\n\n\n![image](images/10.3390_fi16090341/image_075.png)\n\n\n![image](images/10.3390_fi16090341/image_076.png)\n\n\n![image](images/10.3390_fi16090341/image_077.png)",
+    "blockRange": [
+      417,
+      451
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0045",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.2. Generated Code"
+    ],
+    "text": "| Future Internet | 2024, | 16, x FOR PEER REVIEW | 28 of 35 |\n| --- | --- | --- | --- |\n| Future Internet | 2024, | 16, 341 | 25 of 31 |",
+    "blockRange": [
+      452,
+      452
+    ],
+    "page": 25,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.2. Generated Code"
+    ],
+    "text": "Figure 34. Example of serialization with Karmem.\n\n5.2.2. PerformanceTable 5. Comparison of serialization time, where the size represents the number of items in the “Readings” vector.\n\nIn initial tests, even without any use of shared memories, Karmem demonstrates su- perior performance to JSON and FlatBuffers. The size of the generated WASM is also Size\tKarmem\tFlatBuffers\tJSON \\~\\~slightly smaller compared to FlatBuffers, even with excessive use of inlining. Table 5\\~\\~ 10\t194.9 ns\t1215.5 ns\t5383.0 ns\n\nshows the performance comparison for writing data (Figures 33 and 34), assuming differ- 10,000\t77.19 μs\t928.70 μs\t4308.86 μs\n\nent sizes for the internal vector.\n\nTable 5.The WASM module should also read and process data efficiently, and Karmem enablesComparison of serialization time, where the size represents the number of items in the “Readings” vector.this in two ways: a copy-free reading format and memory sharing. Additionally, a perfor- \\~\\~mance advantage arises from the reduced indirection required due to the SoA layout. The\\~\\~ Size\tKarmem\tFlatBuffers\tJSON\n\n\\~\\~code generated by Karmem can be manipulated as native homogenous arrays, allowing\\~\\~ the compiler to easily optimize it. Table 6 shows the comparison of data-processing time10\t194.9 ns\t1215.5 ns\t5383.0 ns described in Figures 31 and 32. The comparison with JSON was excluded because TinyGo10,000\t77.19 μs\t928.70 μs\t4308.86 μs has additional host resources to use JSON.\n\nThe WASM module should also read and process data efficiently, and Karmem ena- bles this in two ways: a copy-free reading format and memory sharing. Additionally, aTable 6. Comparison of reading serialized data as a WASM module. \\~\\~performance advantage arises from the reduced indirection required due to the SoA lay-\\~\\~ Size\tKarmem\tFlatBuffers\tJSON\n\nout. The code generated by Karmem can be manipulated as native homogenous arrays, allowing the compiler to easily optimize it. Table 6 shows the comparison of data-pro-10\t316.4 ns\t5787.0 ns\t- cessing time described in Figures 31 and 32. The comparison with JSON was excluded10,000\t68.15 μs\t1325.57 μs\t- because TinyGo has additional host resources to use JSON.\n\n\n![image](images/10.3390_fi16090341/image_078.png)\n\n\n![image](images/10.3390_fi16090341/image_079.png)\n\n\n![image](images/10.3390_fi16090341/image_080.png)\n\n\n![image](images/10.3390_fi16090341/image_081.png)\n\n\n![image](images/10.3390_fi16090341/image_082.png)\n\n\n![image](images/10.3390_fi16090341/image_083.png)\n\n\n![image](images/10.3390_fi16090341/image_084.png)\n\n\n![image](images/10.3390_fi16090341/image_085.png)\n\n\n![image](images/10.3390_fi16090341/image_086.png)\n\n\n![image](images/10.3390_fi16090341/image_087.png)\n\n\n![image](images/10.3390_fi16090341/image_088.png)\n\n\n![image](images/10.3390_fi16090341/image_089.png)\n\nThe code generated by Karmem is extensive, consisting of 1286 lines, while FlatBuffers has 254 lines but requires an external library to function and is thus not self-contained. The size of the compiled WASM file is also different, with Karmem being the smallest. This is unexpected considering that the code contains various inlining and duplications. The module using Karmem is 8.7 KB, while FlatBuffers is 9.1 KB, and JSON requires 262 KB. JSON uses runtime reflection techniques, which make it not only inefficient but also significantly larger.\n\nKarmem achieves better performance, even with the use of bound checking, which is not present in FlatBuffers. Additionally, all structures used in the example are dynamic, which corresponds exactly with the FlatBuffers table. Preliminary tests indicate that adding new fields to an existing struct does not significantly impact performance, as these addi- tional fields can be entirely ignored by the reader.\n\n5.2.3. Integrity\n\nSince Karmem generates code for multiple programming languages and facilitates cross-language communication through WASM via the Karmem runtime, tests are con- ducted using Karmem itself. The primary objective of these tests is to ensure compatibility and data integrity across languages. While this testing approach introduces potential challenges related to bootstrapping and bug propagation, it provides the flexibility to dynamically modify and compile new versions of the same schema.\n\nFigure 35 illustrates the interface used for communication between modules, whose host is responsible to call the producer and then call all consumers. In this setup, a producer generates an arbitrary message, serializes it using Karmem, and the corresponding consumers parse and process the message. The processing involves reading all fields, converting each value to a string, and then adding the converted value to a hash digest, which is SHA-2. The final hash result is then compared with the expected checksum provided by the producer. The rationale behind converting to strings is to ensure accurate value interpretation, instead of relying on just the binary representation.\n\nThe integrated testing framework currently supports the creation and modification of simple schemas, iterating and testing all fields. It also accommodates manually writ- ten tests and allows for the reuse of pre-compiled WASM modules, which is crucial for ensuring backward compatibility between different versions of Karmem. Additionally, the framework can incorporate malicious producers to generate specially crafted messages, helping identify potential vulnerabilities.\n\nDue to the deterministic behavior of WASM and the lack of access to OSes features, such as date–time and random number generators, tests are always deterministic, and random data can only be derived from the entropy of “producer_input”. In case of a bug, it is possible to regenerate the exact output. Tests must be conducted on each Karmem update, but not exclusively. It also should be executed when new compilers and language versions are available, ensuring forward compatibility with upstream changes.\n\n5.2.4. Usage\n\nKarmem is being used in a multiplayer game currently under development. In this game, players take on the role of a programmer, where each player can write their own code to control a character. This use case requires multiple modules to read the same game state, which highlights one of the best uses of shared memory provided by Karmem and the isolation and safety of WASM, allowing for untrusted code to be run without locking into a single programming language.\n\nComparing against existent alternatives is difficult. Technologies like waPC do not handle communications between WASM modules, do not provide zero-copy serialization, and do not handle shared memory. The component model is not currently supported by Wazero or WAMR, and few languages support the component model. It also does not offer shared memory.",
+    "blockRange": [
+      453,
+      483
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.2. Generated Code"
+    ],
+    "text": "| Future Internet | 2024, | 16, x FOR PEER REVIEW | 30 of 35 |\n| --- | --- | --- | --- |\n| Future Internet | 2024, | 16, 341 | 27 of 31 |",
+    "blockRange": [
+      484,
+      484
+    ],
+    "page": 27,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "5.2. Generated Code"
+    ],
+    "text": "Figure 35. Definition of test interface with Karmem.\n\n5.2.4. UsageKarmem supports multiple languages but has usability challenges like Object–Relational Impedance Mismatch (ORIM) [71]. Although ORIM is typically associated with databases, Karmem is being used in a multiplayer game currently under development. In this Karmem encounters comparable issues due to the incompatibility between different pro- game, players take on the role of a programmer, where each player can write their own gramming paradigms. Specifically, it lacks object identity, meaning identical datasets are code to control a character. This use case requires multiple modules to read the same game not distinguished as separate entities, unlike in languages such as Java, Swift, and C#. The state, which highlights one of the best uses of shared memory provided by Karmem and absence of encapsulation allows unrestricted access and the modification of shared data the isolation and safety of WASM, allowing for untrusted code to be run without locking across modules, which contrasts with object-oriented.\n\ninto a single programming language.\n\nAdditionally, while Karmem’s approach to avoiding data copies enhances perfor- Comparing against existent alternatives is difficult. Technologies like waPC do not mance, it can come at the cost of usability. Developers may need to manually manage handle communications between WASM modules, do not provide zero-copy serializa- data copying and fully understand the implications of this behavior, adding complexity tion, and do not handle shared memory. The component model is not currently supported to the development process and potential issues like Use-After-Free (UAF). In some lan- by Wazero or WAMR, and few languages support the component model. It also does not guages, strings, fixed-size arrays, and similar data types are assumed to be immutable. offer shared memory.\n\nHowever, the generated code may use type punning from shared memory, which lacks Karmem supports multiple languages but has usability challenges like Object–Rela- the immutability property, further complicating the handling of data and increasing the tional Impedance Mismatch (ORIM) [71]. Although ORIM is typically associated with da- potential for errors. Another issue is the potential misuse of set/write operations over tabases, Karmem encounters comparable issues due to the incompatibility between dif- read-only shared memory.\n\nferent programming paradigms. Specifically, it lacks object identity, meaning identical Unlike FlatBuffers and Cap’n Proto, Karmem does not support default custom values, datasets are not distinguished as separate entities, unlike in languages such as Java, Swift, resulting in a default value of zero or its equivalent. Consequently, relying on such default values in a meaningful way is not recommended. Checking the existence of a field of dynamic structs is possible but not publicly exposed by the generated code.\n\n\n![image](images/10.3390_fi16090341/image_090.png)\n\n\n![image](images/10.3390_fi16090341/image_091.png)",
+    "blockRange": [
+      485,
+      492
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## 6. Conclusions and Future Work",
+    "blockRange": [
+      493,
+      493
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "6. Conclusions and Future Work"
+    ],
+    "text": "Karmem represents an innovation in data communication within WASM and demon- strates the ability to overcome challenges of efficiency and interoperability. This project developed its own IDL and an optimized communication protocol to facilitate interaction between WASM modules. Karmem contributes to WASM development by offering so- lutions for data communication between modules in different programming languages. The innovations have practical implications for distributed applications based on WASM, making them more efficient and interoperable. With the implementation of a code gener- ator that supports multiple programming languages, Karmem mitigates one of WASM’s inefficiencies. This paves the way for a wide range of applications, from games to complex systems. The main limitation faced by the project is the inherent complexity of supporting different programming languages and the need for continuous optimization to maintain security and efficiency. Therefore, future research should focus on enhancing security and performance and investigating the possibility of expanding to more programming languages. The impact of Karmem on WASM application development is significant and marks an important step toward more efficient and secure data interaction in constrained execution environments.\n\nHowever, there are additional aspects that require more in-depth study related to usability and testing. First, Karmem uses a custom IDL. Therefore, to improve the user experience, the Language Server Protocol (LSP) should be developed. It could greatly assist developers by providing features such as autocomplete, syntax highlighting, and error detection within Integrated Development Environments (IDEs). This would streamline the coding process and reduce errors, especially for those unfamiliar with KarmemIDL. Second, Karmem already uses continuous integration/continuous deployment (CI/CD) processes with tests written for both the code generator and individual language imple- mentations. However, improving test coverage is crucial, especially because Karmem uses unsafe features, bypasses type protection, and uses type punning, which depends on the specific memory layout of each language. These techniques are often employed to enhance performance and usability, but we acknowledge that they introduce potential security risks. Continuous testing is not solely in response to updates in the Karmem source code, but it is also crucial for maintaining compatibility with evolving languages and compilers. Regular tests are conducted using known good, malicious, and malformed data to ensure that the system behaves as expected under various conditions. These tests are designed to verify that the guest does not read data out of bounds, modify read-only memory, or cause resource exhaustion. Additionally, they ensure that all modules are correctly initialized and mitigation techniques (timeouts, memory size limits) function as intended.\n\nContinuous fuzzing must be implemented to identify potential security vulnerabilities, and the usage of limited memory and WASM runtime can help identify issues previously described. Additionally, Karmem runtime relies on an existing WASM runtime, Karmem runtime is responsible for memory management mapping and invoking WASM functions. This separation of responsibilities reduces the attack surface by delegating complex exe- cution tasks to a well-tested runtime, thereby minimizing the potential for vulnerabilities within Karmem itself.\n\nTo facilitate quick experimentation with Karmem, a dedicated website will be devel- oped. The existing code generator is already compatible with WASM, enabling users to gen- erate code from IDL directly in the browser without the need for any additional software. At present, Karmem is a prototype that does not have all of its features imple- mented due to time constraints and the need for viability validation. Therefore, it is still necessary to implement all the features described in this document and review the existing implementations.\n\nThe development of these future work lines, along with the implementation of a use-case scenario for the Karmen application, will play an important role in confirming performance improvements and assessing the generalization of the results.\n\nAuthor Contributions: Conceptualization, L.S.; methodology, L.S.; software, L.S.; investigation, L.S.; supervision, J.M., F.R.; funding acquisition, J.M., F.R.; writing—original draft preparation L.S., J.M., F.R.; writing—review and editing L.S., J.M., F.R. All authors have read and agreed to the published version of the manuscript.\n\nFunding: This research received no external funding.\n\nData Availability Statement: Data is contained within the article.\n\nAcknowledgments: This work was funded by National Funds through the Foundation for Science and Technology (FCT), I.P., within the scope of the project UIDB/05583/2020 and DOI identifier https://doi.org/10.54499/UIDB/05583/2020. Furthermore, we would like to thank the Research Centre in Digital Services (CISeD) and the Instituto Politécnico de Viseu for their support.\n\nConflicts of Interest: The authors declare no conflicts of interest.",
+    "blockRange": [
+      494,
+      503
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules"
+    ],
+    "text": "## References",
+    "blockRange": [
+      504,
+      504
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "1. Dis Virtual Machine Specification. Available online: https://www.vitanuova.com/inferno/papers/dis.html (accessed on 16 October 2023).\n2. Rose, J.R. Bytecodes meet Combinators: Invokedynamic on the JVM. In Proceedings of the Third Workshop on Virtual Machines and Intermediate Languages, Orlando, FL, USA, 25–29 October 2009; pp. 1–11.\n3. Hickey, P. Lucet Takes WebAssembly Beyond the Browser\\|Fastly\\|Fastly. Available online: https://www.fastly.com/blog/[announcing-lucet-fastly-native-webassembly-compiler-runtime (accessed on 16 October 2023).](https://www.fastly.com/blog/announcing-lucet-fastly-native-webassembly-compiler-runtime)\n4. Varda, K. WebAssembly on Cloudflare Workers. Available online: https://blog.cloudflare.com/webassembly-on-cloudflare- workers/ (accessed on 16 October 2023).\n5. Bytecodealliance/Wasm-Micro-Runtime: WebAssembly Micro Runtime (WAMR). Available online: [https://github.com/](https://github.com/bytecodealliance/wasm-micro-runtime)[bytecodealliance/wasm-micro-runtime (accessed on 16 October 2023).](https://github.com/bytecodealliance/wasm-micro-runtime)\n6. Dale, B. Gavin Wood: WebAssembly Is the Future, EVM Is Right Now—CoinDesk. Available online: https://www.coindesk.com/[tech/2021/05/25/polkadots-gavin-wood-webassembly-is-the-future-of-smart-contracts-but-legacy-evm-is-right-now/ (ac-](https://www.coindesk.com/tech/2021/05/25/polkadots-gavin-wood-webassembly-is-the-future-of-smart-contracts-but-legacy-evm-is-right-now/) cessed on 16 October 2023).\n7. Charriere, P. Give Super Powers to Java with WebAssembly by Philippe Charriere @ Wasm I/O 2023—YouTube. Available online: [https://www.youtube.com/watch?v=5HBglrvHtWg (accessed on 16 October 2023).](https://www.youtube.com/watch?v=5HBglrvHtWg)\n8. Shuralyov, D. Syscall/js: Performance Considerations—Issue #32591—Golang/Go. Available online: https://github.com/golang/go/issues/32591 (accessed on 16 October 2023).\n9. Denis. [Interface Types] Avoid Memory Copy—Issue #88—WebAssembly/Interface-Types. Available online: https://github.[com/WebAssembly/interface-types/issues/88 (accessed on 16 October 2023).](https://github.com/WebAssembly/interface-types/issues/88)\n10. [Sikora, P. WebAssembly in Envoy. Available online: https://github.com/proxy-wasm/spec/blob/master/docs/WebAssembly-](https://github.com/proxy-wasm/spec/blob/master/docs/WebAssembly-in-Envoy.md#drawbacks) in-Envoy.md#drawbacks (accessed on 16 October 2023).\n11. Fioretti, M. How and Why to Link WebAssembly Modules. Available online: https://training.linuxfoundation.org/blog/how- [and-why-to-link-webassembly-modules/ (accessed on 16 October 2023).](https://training.linuxfoundation.org/blog/how-and-why-to-link-webassembly-modules/)\n12. WebAssembly\\|web.dev. Available online: https://web.dev/explore/webassembly?hl=pt-br (accessed on 16 October 2023).\n13. Intel Confirms Arrow Lake-S & Lunar Lake CPUs will Support Instructions for AVX-VNNI, SHA512, SM3, SM4 and LAM— [VideoCardz.com. Available online: https://videocardz.com/newz/intel-confirms-arrow-lake-s-lunar-lake-cpus-will-support-](https://videocardz.com/newz/intel-confirms-arrow-lake-s-lunar-lake-cpus-will-support-instructions-for-avx-vnni-int16-sha512-sm3-sm4-and-lam) [instructions-for-avx-vnni-int16-sha512-sm3-sm4-and-lam (accessed on 18 November 2023).](https://videocardz.com/newz/intel-confirms-arrow-lake-s-lunar-lake-cpus-will-support-instructions-for-avx-vnni-int16-sha512-sm3-sm4-and-lam)\n14. Design/Nondeterminism.md at Main—WebAssembly/Design—GitHub. Available online: https://github.com/WebAssembly/[design/blob/main/Nondeterminism.md (accessed on 10 November 2023).](https://github.com/WebAssembly/design/blob/main/Nondeterminism.md)\n15. WIT—The WebAssembly Component Model. Available online: https://component-model.bytecodealliance.org/design/wit.html#options (accessed on 26 January 2023).\n16. WASI/legacy/preview1/witx/wasi_snapshot_preview1.witx. Available online: https://github.com/WebAssembly/WASI/[blob/41c4383548ba7a06df5df7232b68a6f0bbb93e2d/legacy/preview1/witx/wasi_snapshot_preview1.witx (accessed on 16 Octo-](https://github.com/WebAssembly/WASI/blob/41c4383548ba7a06df5df7232b68a6f0bbb93e2d/legacy/preview1/witx/wasi_snapshot_preview1.witx) ber 2023).\n17. Denis, F. Jedisct1/Witx-Codegen: WITX Code and Documentation Generator for AssemblyScript, Zig, Rust and More. Available [online: https://github.com/jedisct1/witx-codegen (accessed on 16 October 2023).](https://github.com/jedisct1/witx-codegen)\n18. waPC.io\\|waPC.io. Available online: https://wapc.io/ (accessed on 16 October 2023).\n19. Fukuda, T. knqyf263/go-plugin: Go Plugin System over WebAssembly. Available online: https://github.com/knqyf263/go- plugin (accessed on 16 October 2023).\n20. Canonical ABI—The WebAssembly Component Model. Available online: https://component-model.bytecodealliance.org/design/canonical-abi.html (accessed on 26 January 2023).\n21. WebAssembly Contributors. WebAssembly/Proposals: Tracking WebAssembly Proposals. Available online: https://github.com/WebAssembly/proposals (accessed on 17 October 2023).\n22. Overview\\|Extism—Make all Software Programmable. Extend from within. Available online: [https://extism.org/docs/](https://extism.org/docs/overview/#example-in-action)overview/#example-in-action (accessed on 16 October 2023).\n23. Dylibso. Host Functions\\|Extism—Make All Software Programmable. Extend from within. Available online: https://extism.org/[docs/concepts/host-functions/ (accessed on 16 October 2023).](https://extism.org/docs/concepts/host-functions/)\n24. Wasmbus (Stable ABI)\\|WasmCloud. Available online: https://wasmcloud.com/docs/category/wasm-abis (accessed on 16 October 2023).\n25. Kanev, S.; Darago, J.P.; Hazelwood, K.; Ranganathan, P.; Moseley, T.; Wei, G.Y.; Brooks, D. Profiling a warehouse-scale computer. In Proceedings of the 42nd Annual International Symposium on Computer Architecture, Portland, OR, USA, 13–17 June 2015; ACM: New York, NY, USA, 2015; pp. 158–169. [CrossRef]\n26. Raghavan, D.; Levis, P.; Zaharia, M.; Zhang, I. Breakfast of Champions: Towards Zero-Copy Serialization with NIC Scatter-Gather. In Proceedings of the Workshop on Hot Topics in Operating Systems, Providence, RI, USA, 22–24 June 2023; pp. 199–205. [[CrossRef]](https://doi.org/10.1145/3458336.3465287)\n27. Sriraman, A.; Dhanotia, A. Accelerometer: Understanding acceleration opportunities for data center overheads at Hyperscale. In Proceedings of the International Conference on Architectural Support for Programming Languages and Operating Systems— ASPLOS, Lausanne, Switzerland, 16–20 March 2020; pp. 733–750. [CrossRef]\n28. Google. Tutorials\\|Protocol Buffers Documentation. Available online: https://protobuf.dev/getting-started/ (accessed on 22 January 2023).\n29. Furuhashi, S. MessagePack: It’s like JSON. But Fast and Small. Available online: https://msgpack.org/ (accessed on 22 January 2023).\n30. Google. FlatBuffers: Use in Rust. Available online: https://flatbuffers.dev/flatbuffers_guide_use_rust.html (accessed on 22 January 2023).\n31. Google. FlatBuffers: Platform/Language/Feature Support. Available online: https://flatbuffers.dev/flatbuffers_support.html (accessed on 22 January 2023).\n32. [Cap’n Proto: Encoding Spec. Available online: https://capnproto.org/encoding.html#security-considerations (accessed on 22](https://capnproto.org/encoding.html#security-considerations) January 2023).\n33. OSCON 2010: Rob Pike, ‘Public Static Void’—YouTube. Available online: https://www.youtube.com/watch?v=5kj5ApnhPAE (accessed on 17 December 2023).\n34. Llopis, N. Data-Oriented Design (Or Why You Might Be Shooting Yourself in the Foot with OOP)—Games from within. Available [online: https://gamesfromwithin.com/data-oriented-design (accessed on 24 November 2023).](https://gamesfromwithin.com/data-oriented-design)\n35. DICE. A Step Towards Data Orientation\\|PPT. Available online: https://pt.slideshare.net/DICEStudio/a-step-towards-data- orientation (accessed on 22 January 2024).\n36. Acton, M. CppCon 2014: Mike Acton ‘Data-Oriented Design and C++’—YouTube. Available online: https://www.youtube.com/watch?v=rX0ItVEVjHc (accessed on 22 January 2024).\n37. DICE. Introduction to Data Oriented Design\\|PPT. Available online: https://pt.slideshare.net/DICEStudio/introduction-to-data- oriented-design (accessed on 22 January 2024).",
+    "blockRange": [
+      505,
+      541
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "37. DICE. Introduction to Data Oriented Design|PPT. Available online: https://pt.slideshare.net/DICEStudio/introduction-to-data- oriented-design (accessed on 22 January 2024)."
+    ],
+    "text": "Future Internet38. DOTS—Unity’s Data-Oriented Technology Stack. Available online: https://unity.com/dots (accessed on 26 November 2023).2024, 16, x FOR PEER REVIEW\t[34 of 35](https://docs.unity3d.com/Packages/com.unity.burst@1.8/manual/csharp-language-support.html)\n\n<u>39.</u> <u>[C# Language Support\\|Burst\\|1.8.11. Available online: https://docs.unity3d.com/Packages/com.unity.burst@1.8/manual/](https://docs.unity3d.com/Packages/com.unity.burst@1.8/manual/csharp-language-support.html)</u>csharp-language-support.html (accessed on 26 November 2023).",
+    "blockRange": [
+      542,
+      543
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "40. Odin Programming Language. Available online: https://odin-lang.org/ (accessed on 11 November 2023).\n41. Jai Programming Language Resources and Information. Available online: https://inductive.no/jai/ (accessed on 26 NovemberJai Programming Language Resources and Information. Available online: https://inductive.no/jai/ (accessed on 26 Novem-2023).ber 2023).\n42. Home  Zig Programming Language. Available online: https://ziglang.org/ (accessed on 11 November 2023).\n43. Richard, F. Data-Oriented Design: Software Engineering for Limited Resources and Short Schedules, 1st ed.; Ingram International Inc.: La Vergne, TN, USA, 2018; Volume 1.\n44. Straume,Straume, P.-M. Investigating Data-Oriented Design. 2019. Available online: https://ntnuopen.ntnu.no/ntnu-xmlui/handle/1125P.-M. Investigating Data-Oriented Design, 2019. Available [online: https://ntnuopen.ntnu.no/ntnu-xmlui/han-](https://ntnuopen.ntnu.no/ntnu-xmlui/handle/11250/2677763) dle/11250/2677763 (accessed on 25 November 2023).0/2677763 (accessed on 25 November 2023).\n45. Karlsson, M. Evaluation of Object-Space Occlusion Culling with Occluder Fusion. 2011. Available online: https://www.seman-Karlsson, M. Evaluation of Object-Space Occlusion Culling with Occluder Fusion. 2011. Available online: [https:](https://www.semanticscholar.org/paper/Evaluation-of-Object-Space-Occlusion-Culling-with-Karlsson/a8e7758df9f651e90e532863766861328b30c199) [ticscholar.org/paper/Evaluation-of-Object-Space-Occlusion-Culling-with-Karls-//www.semanticscholar.org/paper/Evaluation-of-Object-Space-Occlusion-Culling-with-Karlsson/a8e7758df9f651e90e5](https://www.semanticscholar.org/paper/Evaluation-of-Object-Space-Occlusion-Culling-with-Karlsson/a8e7758df9f651e90e532863766861328b30c199) son/a8e7758df9f651e90e532863766861328b30c199 (accessed on 11 November 2023).32863766861328b30c199 (accessed on 11 November 2023).\n46. Wells, A.M.; Prabha, A.M. Intel® HPC Developer Conference Fuel Your Insight Improve Vectorization Efficiency Using Intel Simd Data Layout Template (Intel Sdlt). 2016. Available online: https://www.intel.com/content/dam/www/public/us/en/docu-Simd Data Layout Template (Intel Sdlt). 2016. Available online: https://www.intel.com/content/dam/www/public/us/en/[ments/presentation/improving-vectorization-efficiency.pdf (accessed on 12 December 2023).documents/presentation/improving-vectorization-efficiency.pdf (accessed on 12 December 2023).](https://www.intel.com/content/dam/www/public/us/en/documents/presentation/improving-vectorization-efficiency.pdf)\n47. Albrecht, T. Pitfalls of Object Oriented Programming; M & T Books: Buffalo, NY, USA, 2014.\n48. Homann, H.; Laenen, F. SoAx: A generic C++Structure of Arrays for handling particles in HPC codes. Comput. Phys. Commun.",
+    "blockRange": [
+      544,
+      552
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "48. Homann, H.; Laenen, F. SoAx: A generic C++Structure of Arrays for handling particles in HPC codes. Comput. Phys. Commun."
+    ],
+    "text": "2018,, 224, 325–332., 325–332. [CrossRef]",
+    "blockRange": [
+      553,
+      553
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "49. Data Alignment to Assist Vectorization. Available online: https://www.intel.com/content/www/us/en/developer/articles/tech- nical/data-alignment-to-assist-vectorization.html (accessed on 13 January 2024).\n50. Eberhardt, C. The State of WebAssembly 2023. Available online: https://blog.scottlogic.com/2023/10/18/the-state-of-webassem- bly-2023.html (accessed on 16 October 2023).\n51. Assume_no_Moving_gc Package—Go4.org/unsafe/assume-no-moving-gc—Go Packages. Available online: https://pkg.go.dev/go4.org/unsafe/assume-no-moving-gc#section-readme (accessed on 17 January 2024).\n49. [Data Alignment to Assist Vectorization. Available online: https://www.intel.com/content/www/us/en/developer/articles/](https://www.intel.com/content/www/us/en/developer/articles/technical/data-alignment-to-assist-vectorization.html) [technical/data-alignment-to-assist-vectorization.html (accessed on 13 January 2024).](https://www.intel.com/content/www/us/en/developer/articles/technical/data-alignment-to-assist-vectorization.html)\n50. Eberhardt, C. The State of WebAssembly 2023. Available online: [https://blog.scottlogic.com/2023/10/18/the-state-of-](https://blog.scottlogic.com/2023/10/18/the-state-of-webassembly-2023.html) webassembly-2023.html (accessed on 16 October 2023).\n51. Assume_no_Moving_gc Package—Go4.org/unsafe/assume-no-moving-gc—Go Packages. Available online: https://pkg.go. [dev/go4.org/unsafe/assume-no-moving-gc#section-readme (accessed on 17 January 2024).](https://pkg.go.dev/go4.org/unsafe/assume-no-moving-gc#section-readme)\n52. A08 Software and Data Integrity Failures—OWASP Top 10:2021. Available online: [https://owasp.org/Top10/A08_2021](https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/) [-Software_and_Data_Integrity_Failures/ (accessed on 25 November 2023).](https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/)\n53. Deserialization of Untrusted Data\\|OWASP Foundation. Available online: https://owasp.org/www-community/vulnerabilities/ [Deserialization_of_untrusted_data (accessed on 25 November 2023).](https://owasp.org/www-community/vulnerabilities/Deserialization_of_untrusted_data)\n54. Krill, P. Oracle Plans to Dump Risky Java Serialization\\|InfoWorld. Available online: https://news.ycombinator.com/item?id=17",
+    "blockRange": [
+      554,
+      562
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "54. Krill, P. Oracle Plans to Dump Risky Java Serialization|InfoWorld. Available online: https://news.ycombinator.com/item?id=17"
+    ],
+    "text": "165800 (accessed on 25 November 2023).",
+    "blockRange": [
+      563,
+      563
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "55. [HTML Standard. Available online: https://html.spec.whatwg.org/multipage/webstorage.html#sensitivity-of-data (accessed on](https://html.spec.whatwg.org/multipage/webstorage.html#sensitivity-of-data)",
+    "blockRange": [
+      564,
+      564
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "55. [HTML Standard. Available online: https://html.spec.whatwg.org/multipage/webstorage.html#sensitivity-of-data (accessed on](https://html.spec.whatwg.org/multipage/webstorage.html#sensitivity-of-data)"
+    ],
+    "text": "23 November 2023).",
+    "blockRange": [
+      565,
+      565
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "56. [RabbitMQ tutorial—Routing—RabbitMQ. Available online: https://www.rabbitmq.com/tutorials/tutorial-four-spring-amqp.](https://www.rabbitmq.com/tutorials/tutorial-four-spring-amqp.html)",
+    "blockRange": [
+      566,
+      566
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "56. [RabbitMQ tutorial—Routing—RabbitMQ. Available online: https://www.rabbitmq.com/tutorials/tutorial-four-spring-amqp.](https://www.rabbitmq.com/tutorials/tutorial-four-spring-amqp.html)"
+    ],
+    "text": "html (accessed on 31 January 2024).",
+    "blockRange": [
+      567,
+      567
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "57. Pankaj. Gangs of Four (GoF) Design Patterns\\|DigitalOcean. Available online: https://www.digitalocean.com/community/ [tutorials/gangs-of-four-gof-design-patterns (accessed on 31 January 2024).](https://www.digitalocean.com/community/tutorials/gangs-of-four-gof-design-patterns)\n58. [Design Patterns in Dynamic Programming. Available online: https://kidneybone.com/c2/wiki/DesignPatternsInDynamicProgramming](https://kidneybone.com/c2/wiki/DesignPatternsInDynamicProgramming) (accessed on 31 January 2024).\n59. [Are Design Patterns Missing Language Features. Available online: https://kidneybone.com/c2/wiki/AreDesignPatternsMissingLanguage](https://kidneybone.com/c2/wiki/AreDesignPatternsMissingLanguageFeatures) (accessed on 31 January 2024).\n60. Amazon. Restrictions on Lambda@Edge—Amazon CloudFront. Available online: [https://docs.aws.amazon.com/](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html) [AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html (accessed on 31 January 2024).](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/lambda-at-edge-function-restrictions.html)\n61. Netlify. Functions Overview\\|Netlify Docs. Available online: https://docs.netlify.com/functions/overview/ (accessed on 31",
+    "blockRange": [
+      568,
+      572
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "61. Netlify. Functions Overview|Netlify Docs. Available online: https://docs.netlify.com/functions/overview/ (accessed on 31"
+    ],
+    "text": "January 2024).",
+    "blockRange": [
+      573,
+      573
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "62. [Vercel. Edge Functions Limitations. Available online: https://vercel.com/docs/functions/edge-functions/limitations (accessed](https://vercel.com/docs/functions/edge-functions/limitations)",
+    "blockRange": [
+      574,
+      574
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "62. [Vercel. Edge Functions Limitations. Available online: https://vercel.com/docs/functions/edge-functions/limitations (accessed](https://vercel.com/docs/functions/edge-functions/limitations)"
+    ],
+    "text": "on 31 January 2024).",
+    "blockRange": [
+      575,
+      575
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "63. Surma. Bringing Javascript to WebAssembly for Shopify Functions. 2024. Available online: https://shopify.engineering/ [javascript-in-webassembly-for-shopify-functions (accessed on 31 January 2024).](https://shopify.engineering/javascript-in-webassembly-for-shopify-functions)\n64. Server Operating System Market Volume, Share\\|Analysis, 2030. Available online: https://www.fortunebusinessinsights.com/ [server-operating-system-market-106601 (accessed on 29 October 2023).](https://www.fortunebusinessinsights.com/server-operating-system-market-106601)\n65. Nyberg, F. Investigating the Effect of Implementing Data-Oriented Design Principles on Performance and Cache Utilization,",
+    "blockRange": [
+      576,
+      578
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "65. Nyberg, F. Investigating the Effect of Implementing Data-Oriented Design Principles on Performance and Cache Utilization,"
+    ],
+    "text": "[UMEÅ University. 2021. Available online: https://www.diva-portal.org/smash/get/diva2:1578616/FULLTEXT01.pdf (accessed](https://www.diva-portal.org/smash/get/diva2:1578616/FULLTEXT01.pdf)\n\non 29 October 2023).",
+    "blockRange": [
+      579,
+      580
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "66. Mytkowicz, T.; Diwan, A.; Hauswirth, M.; Sweeney, P.F. Producing Wrong Data without Doing Anything Obviously Wrong!",
+    "blockRange": [
+      581,
+      581
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "66. Mytkowicz, T.; Diwan, A.; Hauswirth, M.; Sweeney, P.F. Producing Wrong Data without Doing Anything Obviously Wrong!"
+    ],
+    "text": "ACM Sigplan Not. 2009, 44, 265–276. [CrossRef]",
+    "blockRange": [
+      582,
+      582
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "67. Série B expansível—Máquinas Virtuais do Azure—Azure Virtual Machines\\|Microsoft Learn. Available online: https://learn. [microsoft.com/pt-pt/azure/virtual-machines/sizes-b-series-burstable (accessed on 26 January 2024).](https://learn.microsoft.com/pt-pt/azure/virtual-machines/sizes-b-series-burstable)\n68. Test Package—Cmd/go/internal/test—Go Packages. Available online: https://pkg.go.dev/cmd/go/internal/test (accessed on",
+    "blockRange": [
+      583,
+      584
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "68. Test Package—Cmd/go/internal/test—Go Packages. Available online: https://pkg.go.dev/cmd/go/internal/test (accessed on"
+    ],
+    "text": "24 January 2024).",
+    "blockRange": [
+      585,
+      585
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0072",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References"
+    ],
+    "text": "69. Benchstat Command—Golang.org/x/perf/cmd/benchstat—Go Packages. Available online: https://pkg.go.dev/golang.org/x/ perf/cmd/benchstat (accessed on 26 January 2024).\n70. Cap’n Proto: Introduction. Available online: https://capnproto.org/ (accessed on 31 January 2024).\n71. Neward, T. The Vietnam of Computer Science. 2006. Available online: https://www.odbms.org/wp-content/uploads/2013/11/ [031.01-Neward-The-Vietnam-of-Computer-Science-June-2006.pdf (accessed on 8 November 2023).](https://www.odbms.org/wp-content/uploads/2013/11/031.01-Neward-The-Vietnam-of-Computer-Science-June-2006.pdf)",
+    "blockRange": [
+      586,
+      588
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Efficient Data Exchange between WebAssembly Modules",
+      "References",
+      "71. Neward, T. The Vietnam of Computer Science. 2006. Available online: https://www.odbms.org/wp-content/uploads/2013/11/ [031.01-Neward-The-Vietnam-of-Computer-Science-June-2006.pdf (accessed on 8 November 2023).](https://www.odbms.org/wp-content/uploads/2013/11/031.01-Neward-The-Vietnam-of-Computer-Science-June-2006.pdf)"
+    ],
+    "text": "Disclaimer/Publisher’s Note: The statements, opinions and data contained in all publications are solely those of the individual author(s) and contributor(s) and not of MDPI and/or the editor(s). MDPI and/or the editor(s) disclaim responsibility for any injury to\n\npeople or property resulting from any ideas, methods, instructions or products referred to in the content.",
+    "blockRange": [
+      589,
+      590
+    ],
+    "page": 31
+  }
+]

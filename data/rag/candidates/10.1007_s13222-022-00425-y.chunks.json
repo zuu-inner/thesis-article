@@ -1,0 +1,823 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "Datenbank Spektrum (2022) 22:217–226\n\n[https://doi.org/10.1007/s13222-022-00425-y](https://doi.org/10.1007/s13222-022-00425-y)\n\nSCHWERPUNKTBEITRAG",
+    "blockRange": [
+      0,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Benchmarking JSON Document Stores in Practice",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "Received: 7 July 2022 / Accepted: 30 September 2022 / Published online: 21 November 2022\n\nStefano Belloni1 · Daniel Ritter1\n\n© Gesellschaft für Informatik e.V. and Springer-Verlag GmbH Germany, part of Springer Nature 2022, korrigierte Publikation 2022",
+    "blockRange": [
+      4,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## Abstract",
+    "blockRange": [
+      7,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Abstract"
+    ],
+    "text": "The increasing dissemination of JSON as exchange and storage format through its popularity in business and analytical applications requires efficient storage and processing of JSON documents. Consequently, this led to the development of specialized JSON document stores and the extension of existing relational stores, while no JSON-specific benchmarks were available to assess these systems.\n\nIn this work, we assess currently available JSON document store benchmarks and select the recently developed DeepBench benchmark to experimentally study important dimensions like analytical querying capabilities, object nesting and array unnesting. To make the computational complexity of array unnesting more tractable, we introduce an improvement that we evaluate within a commercial system as part of the common, performance-oriented development process in practice.\n\nWe conclude our evaluation of well-known document stores with DeepBench and give new insights into strengths and potential weaknesses of those systems that were not found by existing, non-JSON benchmarking practices. In particular the algebraic optimization of JSON query processing is still limited despite prior work on hierarchical data models in the XML context.\n\nBenchmarking · Document Stores · JSON · Performance · Testing Database Systems\n\nKeywords",
+    "blockRange": [
+      8,
+      12
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Abstract"
+    ],
+    "text": "### 1 Introduction",
+    "blockRange": [
+      13,
+      13
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Abstract",
+      "1 Introduction"
+    ],
+    "text": "The trend of business and analytical applications exchang- ing and storing data (e.g., [1, 10, 20]) in JavaScript Object Notation (JSON) [3], led to a growing popularity of JSON document stores / databases (e.g., Couchbase, MongoDB, OrientDB [21]). Even relational database vendors started investing in JSON support or extensions (e.g., PostgreSQL, SAP HANA). Building such a system requires establishing performance engineering processes (e.g., [8, 15]) and com- bining them with JSON-specific query/workload and data. Additionally, the multitude of available systems requires the means to compare performance.\n\nThe authors contributed equally to this work.\n\nStefano Belloni\n\nstefano.belloni@sap.com\n\nDaniel Ritter\n\ndaniel.ritter@sap.com\n\n1 SAP, Walldorf, Germany\n\nDespite an immense variety of database benchmarks like TPC1 for relational databases, YCSB [7] for key-value stores, and LDBC [13] for graph databases, several studies on document stores reported that existing benchmarks do not cover their specific workloads and data (e.g., TPC- C [17], YCSB [15]). Especially, the missing support of JSON arrays and nested objects led to several initiatives on the data generation side such as attempts that translate TPC-H data to JSON [20], and more recently, initial work on extending the well-known Wisconsin benchmark by a JSON data generator [16]. Since JSON document stores are currently not considered efficient with respect to pro- cessing analytical queries on semi-structured JSON data, the data is transformed and stored in columnar represen- tations to leverage existing processing capabilities (e.g., [12]). However, the current benchmarking initiatives nei- ther allow for flexible data and query generation, required for domain-specific workloads, nor can they be extended by custom queries and data (e.g., for analytical query pro- cessing), we addressed these requirements by developing DeepBench [2].\n\n1 TPC, visited 9/22: http://tpc.org/.\n\nIn this work, we apply DeepBench to evaluate several JSON document stores regarding important, but currently less considered or even unexplored performance dimen- sions such as (i) analytical query processing, (ii) JSON-specific workload/query and data for object nesting and ar- ray unnesting, and (iii) impact of JSON-specific improve- ments, for the first time (not in [2]). We address the need to gain insights into analytical query processing of semi-structured data within the document stores (cf. dimension i) by leveraging the adaptability of DeepBench to custom data and queries/workloads from BI Benchmark [23]. We start to explore JSON-specific queries and data through DeepBench’s coordinated data and query generation (as often missed, e.g., in CH-benCHmark [6]) for our analy- sis of deeply nested JSON objects and arrays (cf. dimen- sion ii). For a better understanding of nested object and ar- ray operations within JSON document stores, we introduce and discuss object path access and array unnesting, and propose an improvement that allows for a more efficient UNNEST operation. Through our evaluation we identified several strengths and weaknesses of current systems, with the following main contributions:\n\nWe show that analytical processing techniques from rela- tional databases improve processing in document stores (cf. i).\n\nWe find that object nesting is efficiently addressed by in- dexing, while scaling concurrent users and result set sizes require improvements (cf. ii).\n\nWe identify that array unnesting can be improved by an optimization, known from XML databases, and show the effect of the optimization in practice (cf iii).",
+    "blockRange": [
+      14,
+      26
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Abstract"
+    ],
+    "text": "### 2 Benchmarking JSON Document Stores",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Abstract",
+      "2 Benchmarking JSON Document Stores"
+    ],
+    "text": "In this section, we briefly introduce the JSON format, discuss existing benchmarks, and select the most suit- able benchmark for testing document stores (i.e., Deep- Bench [2]) for our experiments.",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 2.1 JSON format",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.1 JSON format"
+    ],
+    "text": "The JavaScript Object Notation is a text-based, language- independent data interchange format. The JSON format can be recursively defined as follows (omitting formal defini- tions of STRING and NUMBER due to brevity):\n\nText —Object:::Object;\n\nObject —fString W Value; :::; String W Valueg;\n\nArray —ŒValue; :::; Value;\n\nValue —ObjectjArrayjStringjNumberj\n\ntruejfalsejnull:\n\nA JSON document is a sequence of zero or more JSON objects (cf. Example 1). An Object is enclosed in braces (“f” and “g”), and contains a sequence of zero or more key-value pairs. A key-value pair is a field of an object, for which each key is followed by a single colon (“W”), separating the key from its corresponding value. An array is an ordered collection of values, and is represented as brackets (“Œ” and “”) surrounding zero or more values, separated by commas. A value can be a string in quotes (“””), a number, true or false, null, an object, or an array (i.e., structures can be nested). In a document every element can be identified by its path (i.e., ordered set of elements).\n\nExample 1 Listing 1 shows an excerpt of the exchange format used for the initiation of a payment during a SEPA credit transfer in JSON.\n\nThe credit transfer is initiated by sending a document, starting with a JSON object (CSTMRCDTTRFINITN ) that contains a header (GRPHDR) as JSON object, shared across all SEPA transactions (e.g., with the initiating party’s name [ INITGPTY \\_NM ]), and a nested JSON array (CDT- TRFTXINF) with transaction informationlike IBAN ( CD- TRACCT _ IBAN) and amount (AMT). When stored in a doc- ument store (e.g., for later reference), this initiation could be retrieved by:\n\nSELECT AVG(u.amt) FROM pain001\n\nUNNEST CstmrCdtTrfInitn.CdtTrfTxInf as u WHERE\n\nCstmrCdtTrfInitn.GrpHdr.InitgPty_Nm\n\n= “SAP”;\n\nthat will result in the average amount of all transactions. JSON collections are treated like relational tables, which allows querying JSON data by SQL queries (e.g., similar to OrientDB, IBM DB2).",
+    "blockRange": [
+      30,
+      43
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0012",
+    "type": "table",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.1 JSON format"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">Table 1 DeepBench in the context of related work</th><th></th><th></th><th></th><th></th><th></th></tr>\n<tr><td>Benchmark</td><td>nesting</td><td>complexity</td><td></td><td>size</td><td></td><td>custom (JSON)</td></tr>\n<tr><td></td><td>object array</td><td>statement type</td><td>data</td><td>result</td><td>users</td><td>data query</td></tr>\n</table>",
+    "blockRange": [
+      44,
+      44
+    ],
+    "page": 3,
+    "table": {
+      "rows": 3,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.1 JSON format"
+    ],
+    "text": "TPC-C/H/DS\n\nUniBench [4]\n\nWisconsin [16]\n\nYCSB [7]\n\nDeepBench [2]\n\n: supported, : partially supported, : not supported",
+    "blockRange": [
+      45,
+      50
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 2.2 Existing Benchmarks",
+    "blockRange": [
+      51,
+      51
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.2 Existing Benchmarks"
+    ],
+    "text": "While considerable work has been done in developing benchmarks for databases, none of them addresses JSON-specific characteristics we found in document stores. The most relevant related work is shown in Table 1, along our requirements nesting (nested), scaling (complexity, size), and extensibility (custom).\n\nRelational Benchmarks The recent extension of the Wisconsin benchmark by JSON data generation [16], de- notes the closest known, related work. While the data gen- erator supports arrays and objects, as in UniBench [4], they neither allow for the automatic nesting of object and array data (cf. nesting), nor the generation of fitting queries (i.e., only partially covered). The size of documents can be con- figured through variable length Strings, similar to YCSB [7] and the scale factors in TPC and UniBench. The size of the result sets can only be indirectly influenced through the data size, which is common for all related benchmarks. The data types can be configured with value ranges. The number of concurrent users can be scaled, similar to YCSB and TPC (cf. all scaling). TPC-benchmarks like TPC-C/H/DS denote the standard for benchmarking and support concurrent user and data size scaling. The statement complexity and data type variety are covered through pre-defined queries and fit- ting data. None of the TPC-benchmarks focuses on nested JSON data (cf. nesting) or supports custom configurations (cf. extensibility).\n\nNon-relational Benchmarks UniBench [4] is a multi- model benchmark that generates JSON data for predefined queries. UniBench has pre-defined queries, thus neither statement complexity nor type can be configured. We found no evidence on concurrent user scaling. YCSB [7], origi- nally a key-value benchmark, gained popularity through the large number of supported databases. While data and result sizes can be configured and user scaling can be easily set up, neither statement, type complexity nor JSON nesting is supported.\n\nBenchmark Selection DeepBench [2] supports scalabil- ity and adaptability mechanisms, e.g., required for queries in MongoDB’s internal DSL (cf. requirements), but Deep- Bench’s definition particularly focuses on domain-specific\n\naspects for a coordinated generation of data and queries (cf. nesting). While queries are generated similar to exist- ing tools such as SQLsmith [22], DeepBench ensures the generation of matching data. In other words, queries are automatically created according to configured features of a store by defining a template query. This allows for do- main-specific document store data and queries/workloads, for the first time.",
+    "blockRange": [
+      52,
+      56
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0016",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.2 Existing Benchmarks"
+    ],
+    "text": "### 3 Nested Objects and Arrays",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "2.2 Existing Benchmarks",
+      "3 Nested Objects and Arrays"
+    ],
+    "text": "In this section, we introduce a compact notation to define object and array nesting, which we use to illustrate the complexity inherent to unnesting arrays.",
+    "blockRange": [
+      58,
+      58
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0018",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 3.1 Nested Objects",
+    "blockRange": [
+      59,
+      59
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.1 Nested Objects"
+    ],
+    "text": "We recall from Sect. 2.1 that every element within a JSON document can be identified by an ordered sequence of iden- tifies (or array access) that needs to be traversed to reach the element from the document’s root element (called path). Since the path notations are vendor-specific (e.g., -> in PostgreSQL/JSON), we follow the dot-notation of Mon-\n\nFig. 1 Ways to resolve a path in a document\n\n\n![image](images/10.1007_s13222-022-00425-y.chunks/image_001.png)\n\ngoDB. The element identified by x is x ! v, while vectors will be indicated as Ev. We define the concatenation of two paths x and y as z = x:y. In particular a path x is a sub- path of y if it exists a path t such that y = x:t.\n\nIn Fig. 1 two different access strategies are shown that resolve the path p = “l1”.“l2”.“l3”...“l16”: ei- ther iterate though the nested documents, or use data-struc- tures like indexes to accelerate the lookup.",
+    "blockRange": [
+      60,
+      64
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0020",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 3.2 Unnesting Arrays",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "Arrays within a JSON document are possibly heterogeneous regarding the type of elements they hold. The transposition of such a vector, called UNNEST in SQL, is a function that takes a JSON array and returns a table with a row for each element in the array, and could be applied to JSON objects. Example 2 shows how to unnest elements in a JSON array.\n\nExample 2 Let us consider the following JSON document, containing a homogeneous array a.\n\nUnnesting the array at position “a” with the alias “t” will produce the following result set t\n\n“t”\n\n1\n\n5\n\n−4\n\n0\n\nwith all elements from a.\n\nWhen multiple UNNEST operations are composed, the result depends on the path to the unnested elements:\n\nif two UNNEST operations share a common sub-path (i.e., sequential UNNEST), each array is unnested and the results are concatenated (cf. Example 3).\n\nif two UNNESTs do not share a common root element, the result contains the Cartesian product of the indepen- dent operations (cf. Example 4).\n\nFig. 2 Sequential UNNEST\n\nExample 3 (Sequential UNNEST) Let us consider the follow- ing document with a common root element b, regarding the nested arrays:\n\nIn a sequential UNNEST starting from b with alias t and successively unnesting “t”.“a” as m, the overall result",
+    "blockRange": [
+      66,
+      80
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0022",
+    "type": "table",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "| “t” | “m” |\n| --- | --- |\n| f“a”: [1, 2]g | 1 |\n| f“a”: [1, 2]g | 2 |\n| f“a”: [3, 4]g | 3 |\n| f“a”: [3, 4]g | 4 |",
+    "blockRange": [
+      81,
+      81
+    ],
+    "page": 4,
+    "table": {
+      "rows": 5,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "is a concatenation of the single results.\n\nExample 4 (Cartesian UNNEST) Let us consider the following document without a common root element:",
+    "blockRange": [
+      82,
+      83
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "table",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "<table>\n<tr><th></th><th>By unnesting “a” as “t1” and “b” as “t2” will produce the following result set</th></tr>\n<tr><td>“t1”</td><td>“t2”</td></tr>\n<tr><td>1</td><td>3</td></tr>\n<tr><td>1</td><td>4</td></tr>\n<tr><td>2</td><td>3</td></tr>\n<tr><td>2</td><td>4</td></tr>\n<tr><td colspan=\"2\">The complexity of an UNNEST operation becomes ob-</td></tr>\n</table>",
+    "blockRange": [
+      84,
+      84
+    ],
+    "page": 4,
+    "table": {
+      "rows": 7,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "vious by elementary examples like Examples 3 and 4. The traversal of array elements in case of a sequential unnest, denoted in Fig. 2 starts with “a0” (blue) and continues along “a1” (red). When performed naïvely through recur- sion, a possibly large number of intermediate results has to be materialized.",
+    "blockRange": [
+      85,
+      85
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays"
+    ],
+    "text": "### 4 Experiments",
+    "blockRange": [
+      86,
+      86
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "3.2 Unnesting Arrays",
+      "4 Experiments"
+    ],
+    "text": "In this section, we use our existing DeepBench [2] pro- totype to experimentally study the impact of workloads specific to JSON document stores on two well-known sys- tems (i.e., MongoDB, PostgreSQL/JSON). In particular, we concentrate on (a) analytical queries and matching data from one workbook of BI Benchmark [23], leveraging DeepBench’s extensibility concept for existing queries and the support of proprietary query languages like the one from MongoDB, and (b) querying nested elements of documents (i.e., object, array), which we compare to an anonymous SystemX (single-node, ACID-compliant document store under DeWitt clause 2), for which DeepBench helped us to identify and fix challenges with nested arrays in a case study that shows the use of DeepBench in practice.\n\n2 Performance is given in relative terms due to [19].\n\n\n![image](images/10.1007_s13222-022-00425-y.chunks/image_002.png)",
+    "blockRange": [
+      87,
+      89
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 4.1 Setup",
+    "blockRange": [
+      90,
+      90
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.1 Setup"
+    ],
+    "text": "All experiments were conducted on a workstation with 120 processors (Intel ® Xeron ® CPU E7-4880 v2 @ 2.50 Ghz) and 500 GB of available RAM. We test the well-known doc- ument store MongoDB (version 4.4.5), the JSON-enabled relational database PostgreSQL/JSON (version 13.2), and compare their results to SystemX, in some benchmarks. All databases were running with default configurations in- side docker containers (docker version 19.03.11). For every experiment at least 3 forks/runs are performed (cf. [20]), which correspond to clean database instances, for which the following steps were performed:\n\n1. load the database and create an index if needed,\n2. warm up the system,\n3. run each query with different number of clients (1; 2; 4; 6; 16; 32; 64; 100),\n4. collect the statistics for each fork,\n5. merge the statistics of different forks.",
+    "blockRange": [
+      91,
+      96
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.1 Setup",
+      "5. merge the statistics of different forks."
+    ],
+    "text": "Excerpts of datasets generated during the experimen- tal evaluation are publicly available in https://github.com/ [dritter-sap/deepbench_example_data_sets.](https://github.com/dritter-sap/deepbench_example_data_sets)",
+    "blockRange": [
+      97,
+      97
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 4.2 Analytical Workloads – BI Benchmark",
+    "blockRange": [
+      98,
+      98
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.2 Analytical Workloads – BI Benchmark"
+    ],
+    "text": "Although a lot of data is transferred and stored as JSON documents, document stores are not yet known for high performance, analytical query processing, when compared to column stores. In a first experiment, which focuses on reproducing and extending existing business intelligence workloads, we leverage the extensibility of DeepBench for the case of generated JSON documents mixed with one user-defined, analytical query from the BI Benchmark and one custom aggregation (cf. dimension i).\n\nSetup The generated JSON collection consists of ap- proximately five million documents that are structurally similar to:\n\nThe first of the two queries that we tested was taken from the BI Benchmark’s Food workbook and groups all possible devices found in the collection (i.e., 3346 different values) and groups them by device ascending, while the second one is a custom query that we added to calculate the average of the volume_total_bytes for a filtered (equality) subset\n\nof documents (i.e., 300.000). DeepBench generated hash indexes on the key used in the where clause, and studied the running times.\n\nResults Fig. 3 shows the runtime factor of MongoDB and PostgreSQL relative to SystemX.\n\nThe combined grouping and ordering on the complete collection without index (left), shows an increasing running time factor compared to SystemX for a growing number of users. While PostgreSQL performs better than MongoDB roughly by factor two, both are 10 up to 45 slower com- pared to SystemX.\n\nSimilarly, for calculating the average on the filtered col- lection without index (right), PostgreSQL performs 2 up to 5 better than MongoDB. The picture is reversed, when running the same query with index (center), for which Mon- goDB’s performance is better with similar factors. However, in both cases the effect weakens for an increasing number of users, such that PostgreSQL is slightly better for 100 users with indexed data (probably similar memory efficiency ef- fect as in Sect. 4.3). As in the first experiment on the Food workbook, SystemX performs 2 up to 15 better with in- dex and 2 up to 27 without index. Notably, for the AVG query, MongoDB and PostgreSQL gain on SystemX with more users.\n\nThe strong results of SystemX might be explained by op- timizations found in relational, column-oriented databases that it seems to make use of (e.g., efficient, distributed grouping).\n\nConclusions (1) There seems to be performance im- provement potential for document stores in the context of analytical query processing; (2) Improvements like in- dexing and analytical processing techniques from column stores are beneficial and could be transferred to document stores.",
+    "blockRange": [
+      99,
+      107
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 4.3 Querying Nested JSON Objects",
+    "blockRange": [
+      108,
+      108
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.3 Querying Nested JSON Objects"
+    ],
+    "text": "The experiments target read access of JSON objects at dif- ferent nesting levels, number of concurrent users (cf. di- mension ii). This is particularly interesting, since object nesting is one of JSON’s differentiating characteristics.\n\nSetup The generated JSON collection consists of five million documents of the following structure:\n\nObject k —fString W RndValue;\n\nString W Object k + 1g;\n\nRndValue —Random NumberjRandom Text;\n\nwith a maximum depth of k = 16, while the queries project a key from the first level and apply a filter (equality) for elements at a specific level (i.e., levels 1; 2; 4; 8; 16). The number of concurrent users was scaled from one up to 100. The query selectivity is configured for small (i.e., returning\n\nFig. 3 GROUP BY and ORDER BY without index (left), AVG on filtered Fig. 4 Querying nested objects up to 16 levels (with index) set with index (center), and without (right)\n\n100 documents) and large sizes (i.e., 1k documents), and we study the impact of indexes on the running times.\n\nResults Fig. 4 shows the running time of queries for documents with varying nesting levels and number of users with index. The presence of an index seems to make the depth of the object access mostly irrelevant regarding ac- cess time: in fact in order to evaluate the filter no naviga- tion through the document is needed, but only a look-up in a dedicated data structure.\n\nWhile the running time of PostgreSQL remains quite stable for concurrent users, the impact of multiple clients on MongoDB is greater than that of nested object access. For queries without index that require a full scan of the documents the impact of the depth of document access is significant. Fig. 4 shows the results supported by a fitted, linear regression .y = a x + b/. The parameter b identifies the time to access an element at level 0, and when consider as a function of the concurrent users, it captures the im- pact of this dimension, showing increasing running times up to 64 users in Fig. 6, with MongoDB degradating dis- proportionately for 100 users, probably due to less efficient\n\nmemory management compared to PostgreSQL. Parameter a, on the other hand, measures the relative impact of nested document access. When we consider it as a function of concurrent users we see that it has a progressively marginal role for MongoDB.\n\nIn a second experiment, we add SystemX and increase the result set sizes by factor 10 and scale the resulting run- ning time with respect to the fastest database at nesting level one. As before, we found that the running times of all systems slightly decrease, despite using an index, and concurrent users seem to impact MongoDB the most, while Postgres and SystemX show lower running times, which re- main stable for increasing number of users (not shown). An increasing negative impact of the larger result set sizes can be especially seen in Fig. 7, in which no index is present, with running times that are circa 50 times slower then us- ing an index. Notably, the performance penalty of having no index correlated with the object depth access for MongoDB\n\nFig. 6 Coefficients a and b of the linear regression .y = ax + b/ as function of concurrent users.\n\nFig. 5 Querying nested objects up to 16 levels (no index)\n\n\n![image](images/10.1007_s13222-022-00425-y.chunks/image_003.png)\n\nDatenbank Spektrum (2022) 22:217–226\n\nFig. 7 Querying nested objects with larger result set (no index)\n\nand PostgreSQL wears heavy, while SystemX is marginally impacted.\n\nConclusions (3) The depth dimension of document ob- ject access is clearly an important aspect that can have negative impact on the performance; (4) This degradation becomes more and more negligible with the increase of concurrent users and in particular is completely eliminated when an index is used; (5) Query selectivity on nested ob- jects has an impact on running times.",
+    "blockRange": [
+      109,
+      127
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 4.4 Case Study: Improving Queries on Nested JSON",
+    "blockRange": [
+      128,
+      128
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## Arrays",
+    "blockRange": [
+      129,
+      129
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "Arrays"
+    ],
+    "text": "In practice, an iterative test process starts with the detec- tion of anomalies in the results of benchmarks on different levels (e.g., based on change point detection [9]), followed by profiling and the attempt of potential improvements. In a final experiment we study a critical feature of document stores, the transposition of arrays, called unnesting (or un- winding in MongoDB). As discussed in Sect. 3.2, this op- eration can become very expensive performance-wise due to the iteration though a large number of arrays required when unnesting an object at level n, which implies unnest- ing all the arrays at level m < n (cf. dimensions ii, iii). Following the mentioned test process, we identified im- provement potentials in SystemX’s UNNEST implementa- tion and fixed it by a naïve optimization approach known from XML databases [20].\n\nSetup The generated JSON collection consists of 10k documents of the following structure:\n\nObject k —fString W RndValue;\n\nString W Array k + 1g;\n\nArray k —ŒObject k + 1; Object k + 1;\n\nRndValue —Random NumberjRandom Text;\n\n223\n\nFig. 8 Querying nested arrays\n\nwith a maximum depth of the document equal to 8, while the queries unnest arrays at specific level (i.e., levels 1; 2; 4; 8), apply a filter on this element (equality to a nu- meric value), and project it (along a key from the first level) such that the result set consists of 500 documents. Since we found that indexing of array elements is not a common feature in document stores, no index was generated for those experiments.\n\nResults (before optimization) Fig. 8 shows a significant performance effect for unnesting with increasing nesting level. Although an exponential fitting does not completely approximate the measurements it captures the trend in the different runs. With DeepBench, we found that MongoDB and SystemX performed similar, but the latter ran out of memory for nesting level 8.\n\nQuery optimizer for Array UNNEST We assume that array elements are not indexed, since indexes on multi- value data were only recently shown for AsterixDB [14] (index creation requires unnesting itself) and is usually not supported by databases. For a formal description we use known notation from [5] (e.g., x the projection, the gen- eralized selection) and introduce new symbols for UNNEST and composition of operations. We consider a composition j, similar to the pipe operator in UNIX, with f .x/jg.x/ is equivalent to f .g.x//. For example, the query\n\nSELECT “x” FROM “collection” WHERE “x” = 0;\n\ncan be written as x=0 j x . For subsequent discussions, let us consider the following PostgreSQL query to access JSONB datatype created by CREATE TABLE “deepbench” (\\_jdata\\_ JSONB):",
+    "blockRange": [
+      130,
+      142
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## SELECT \\_jdata\\_->’id’,",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "SELECT _jdata_->’id’,"
+    ],
+    "text": "t->>’id’\n\nFROM “deepbench”,\n\njsonb_array_elements(\\_jdata\\_->’a1’)\n\nAS t1,\n\njsonb_array_elements(t1->’a2’)\n\nAS t\n\nWHERE CAST(t->>’id’ AS BIGINT) = 956;\n\nSince such practical notations from PostgreSQL or Mon- goDB can become quite verbose and are vendor-specific, we more generally write jsonb_array_elements(x) as t and use unnest(x, t) instead. For paths in a doc- ument we use -operator instead of the ->. With that, the query above can be written as",
+    "blockRange": [
+      144,
+      151
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## SELECT id, t.id",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "SELECT id, t.id"
+    ],
+    "text": "FROM “deepbench”,\n\nUNNEST(a1, t1) UNNEST(t1.a2, t)\n\nWHERE t.id = 956;\n\nWe notice that the algebraic optimization of JSON query processing is still very limited, despite the work of the DBMS community on hierarchical data models in the XML context [18]: It seems that JSON stores are not using these techniques at all. In fact the execution planof this query with sequential UNNEST operations (Postgres EXPLAIN) is depicted in Fig. 9 and shows a sequential scan of the complete collection that is followed by two nested loops with a filter applied to the result set in a second loop.\n\nA straightforward improvement, shown in Fig. 10, is pre-filtering the data (i.e., iterate through the arrays to be unnested and check if any of the element satisfies the pred- icate in the WHERE clause): DeepBench allows to uncover this deficiencies very easily as it represents a huge oppor- tunity to improve those systems.\n\nBefore explaining how the improvement works, we first introduce the required notation. We represent the UNNEST\n\nFig. 9 Query plan for array unnesting\n\noperator on a vector at position s with the alias t by ts , and the composition of such operations by ˝ for the Cartesian and ˇ for the sequential cases. For example, query",
+    "blockRange": [
+      153,
+      160
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## SELECT id, t.id",
+    "blockRange": [
+      161,
+      161
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "SELECT id, t.id"
+    ],
+    "text": "FROM “deepbench”,\n\nUNNEST(b1, t0)\n\nUNNEST(a1, t1),\n\nUNNEST(t1.a2, t)\n\nWHERE t.k = 0;\n\ncan be rewritten to\n\nUjft.k=0gjid;t.id;\n\nwhere the UNNEST operation\n\nU W= t0b1 ˝ .t1a1 ˇ tt1.a2/:\n\nFor the filter improvement, we introduce ˚ as for any pred- icate, which we define as:\n\n˚.x; /.R/ W= ft W t 2 R; x ! Ev; 9e 2 Ev; .e/g;\n\nsuch that at least one of the element in the array Ev pointed by x satisfies the predicate . Subsequently, we consider queries of the following structure",
+    "blockRange": [
+      162,
+      173
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## SELECT x1; :::; xs FROM C",
+    "blockRange": [
+      174,
+      174
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "SELECT x1; :::; xs FROM C"
+    ],
+    "text": "UNNEST.a00; t00 / UNNEST.t00 :a01; t01 /:::\n\nUNNEST.a10; t10 / UNNEST.t10 :a11; t11 /:::\n\n:::\n\nUNNEST.an0 ; tn0 / UNNEST.tnn :an0 ; tn1 /:::",
+    "blockRange": [
+      175,
+      178
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## WHERE P",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0047",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## AND f00.t00 / AND f10.t01 /::: AND f01.t10 / AND f11.t11 /:::",
+    "blockRange": [
+      180,
+      180
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "AND f00.t00 / AND f10.t01 /::: AND f01.t10 / AND f11.t11 /:::"
+    ],
+    "text": ":::\n\nAND f0n .tn0 / AND f1n .tn1 /:::I\n\nwhere P is a predicate independent of any UNNEST alias, while each function fji only depends on the UNNEST alias tij . Any other identifier is unrelated to other UNNESTs. We assume that each alias tij has a related function fji . In case such function does not exists in a query we assume fji W= TRUE. This optimization does not cover all possible cases, but can be easily generalized. We write the main query as follows:",
+    "blockRange": [
+      181,
+      183
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## UjP^Ajx1;:::;xs",
+    "blockRange": [
+      184,
+      184
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "UjP^Ajx1;:::;xs"
+    ],
+    "text": "![image](images/10.1007_s13222-022-00425-y.chunks/image_004.png)\n\nFig. 10 Query plan for array unnesting (improved)\n\nwhere\n\nn nj\n\ntk U W= ˝ . ˇ t :a / j=0 k−1 k k=0 n nj ^ ^ j j j j A W= Aj .t1 ; :::; tn /; Aj W= f .t /: j k k j=1 k=1\n\nNow, for the improvement we recursively construct pred- icate\n\n^n\n\nF W= Fj0 ;\n\nj =1\n\nfor each Fj0 as\n\n(\n\nF jn W= f .tjn / ^ ˚.tjn+1; Fjn+1/ n = 0; :::; nj\n\n˚.t jnj +1; Fjnj +1/ W= TRUE\n\nwhich allows for rewriting the plan as",
+    "blockRange": [
+      185,
+      198
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## P^F jUjP^Ajx1;:::;xs ;",
+    "blockRange": [
+      199,
+      199
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "P^F jUjP^Ajx1;:::;xs ;"
+    ],
+    "text": "showing the necessary for any predicate to reduce the num- ber of entries before the loop. With this simple optimization we perform a complete scan of the database filtering the data with a relatively cheap operation (for any), leaving the expensive unnesting only on a limited set of documents.\n\nResults (after optimization) When applying the im- provement, which avoids unnecessary unnesting by filtering out irrelevant documents before performing an unnest, we observed a considerable speedup in all cases, compared to PostgreSQL and MongoDB, as shown relative to optimized SystemX in Fig. 8. However, the relative performance gain decreases with an increasing nesting level and lets Postgres close in on MongoDB.\n\nConclusions (6) Unnesting deeply nested arrays is a complex problem that shows a near exponential perfor- mance degradation for an increasing nesting level due to the high computational complexity of the similar array transposition problem; (7) Optimizations such as avoiding unnecessary unnesting improve the running times.",
+    "blockRange": [
+      200,
+      202
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice"
+    ],
+    "text": "## 4.5 Discussion and Limitations",
+    "blockRange": [
+      203,
+      203
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations"
+    ],
+    "text": "We reiterate and acknowledge that all experiments were conducted with out-of-the-box, default configurations of each of the systems. Consequently, there might be special settings and add-ons for each system that could improve their performance for certain experiments.\n\nIn the context of analytical queries, we found general im- provement potentials for aggregations like ORDER BY and AVG, however, which could be approached, e.g., by index- ing3, or more specific improvements found in current an- alytical processing in relational databases (cf. conclusions 1, 2). Alternatively, on a system level, MongoDB can be configured for certain workloads, e.g., using a workload isolation feature4 for analytical queries.\n\nThe results on querying nested JSON structures show a huge potential for improvements, when unnesting arrays in our evaluated document stores (e.g., avoiding unneces- sary unnesting, result caching), while the systems handle nested objects quite well (cf. conclusions 3, 6, 7). Regard- ing the latter, scalability for concurrent users seems to be a more dominant factor (cf. conclusion 4), for which po- tentially less efficient memory management could be seen for some databases (e.g., MongoDB) that should be studied further. In addition, a selectivity of queries leading to larger result set sizes decreases running times (cf. conclusion 5), pointing to required parsing (cf. [11]) and serialization im- provements.",
+    "blockRange": [
+      204,
+      206
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0055",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations"
+    ],
+    "text": "### 5 Conclusion",
+    "blockRange": [
+      207,
+      207
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations",
+      "5 Conclusion"
+    ],
+    "text": "In this work we employ DeepBench [2] in practice to study dimensions of JSON document stores such as (i) analyti- cal query processing, (ii) JSON-specific workloads/queries and data, and (iii) improvements that have not been studied before. For the first time, we gained deeper insights into strengths (cf. conclusion 3), weaknesses (cf. conclusions 1, 4–6) of these systems, especially in the areas of nested ar- rays and analytical queries (e.g., to avoid data integration into a column store for efficient analysis of JSON data), and potential improvements (cf. conclusions 2, 7). For the latter, we developed an improvement and showed it compared to existing commercial systems.\n\n3 No ORDER BY [index, visited 9/22: https://bit.ly/3va3oyB.](https://bit.ly/3va3oyB) 4 Workload Isolation, visited 9/22: https://bit.ly/3t5JEt7.\n\n\n![image](images/10.1007_s13222-022-00425-y.chunks/image_005.png)\n\nIn future work, we plan to further look into found weak- nesses (e.g., memory consumption), and study the effect of schema choices (e.g., schema-less, mixed or strict schema). DeepBench will help to further characterize and evaluate document store workloads and improvements.",
+    "blockRange": [
+      208,
+      211
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations"
+    ],
+    "text": "### References",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations",
+      "References"
+    ],
+    "text": "1. Abiteboul S, Arenas M, Barceló P, Bienvenu M, Calvanese D, David C, Hull R, Hüllermeier E, Kimelfeld B, Libkin L, Martens W, Milo T, Murlak F, Neven F, Ortiz M, Schwentick T, Stoy- anovich J, Su J, Suciu D, Vianu V, Yi K (2018) Research directions for principles of data management (dagstuhl perspectives workshop 16151). Dagstuhl Manif 7(1):1–29\n2. Belloni S, Ritter D, Schröder M, Rörup N (2022) Deepbench: Benchmarking JSON document stores. In: DBTest@SIGMOD. [ACM, pp 1–9 https://doi.org/10.1145/3531348.3532176](https://doi.org/10.1145/3531348.3532176)\n3. Bray T et al (2014) The javascript object notation (json) data inter- change format\n4. Chen Y, Qin X, Bian H, Chen J, Dong Z, Du X, Gao Y, Liu D, Lu J, Zhang H (2014) A study of sql-on-hadoop systems. In: BPOE. LNCS, vol 8807. Springer, pp 154–166\n5. Codd E (1998) A relational model of data for large shared data banks. 1970. MD Comput 15(3):162–166\n6. Cole RL, Funke F, Giakoumakis L, Guy W, Kemper A, Krompass S, Kuno HA, Nambiar RO, Neumann T, Poess M, Sattler K, Seibold M, Simon E, Waas F (2011) The mixed workload ch-benchmark. In: DBTest. ACM, p 8\n7. Cooper BF, Silberstein A, Tam E, Ramakrishnan R, Sears R (2010) Benchmarking cloud serving systems with YCSB. In: SoCC. ACM, pp 143–154\n8. Daly D (2021) Creating a virtuous cycle in performance testing at mongodb. In: ICPE. ACM, pp 33–41\n9. Daly D, Brown W, Ingo H, O’Leary J, Bradford D (2020) The use of change point detection to identify software performance regressions in a continuous integration system. In: ICPE. ACM, pp 67–75\n10. Dann J, Ritter D, Fröning H (2022) Non-relational databases on FP- GAs: survey, design decisions, challenges. ACM Computing Sur- [veys. https://doi.org/10.1145/3568990](https://doi.org/10.1145/3568990)\n11. Dann J, Wagner R, Ritter D, Faerber C, Fröning H (2022) Pipejson: Parsing JSON at line speed on fpgas. In: DaMoN. ACM, pp 3:1–3:7\n12. Durner D, Leis V, Neumann T (2021) JSON tiles: Fast analytics on semi-structured data. In: SIGMOD. ACM, pp 445–458\n13. Erling O, Averbuch A, Larriba-Pey JL, Chafi H, Gubichev A, Prat- Pérez A, Pham M, Boncz PA (2015) The LDBC social network benchmark: Interactive workload. In: SIGMOD. ACM, pp 619–630\n14. Galvizo G, Carey MJ (2022) On multi-valued indexing in aster- ixdb. In: DOLAP. CEUR workshop proceedings, vol 3130. CEUR- WS.org, pp 11–20\n15. Ingo H, Daly D (2020) Automated system performance testing at mongodb. In: DBTest@SIGMOD, pp 3:1–3:6\n16. Jahangiri S (2021) Wisconsin benchmark data generator: To JSON and beyond. In: SIGMOD. ACM, pp 2887–2889\n17. Kamsky A (2019) Adapting TPC-C benchmark to measure perfor- mance of multi-document transactions in mongodb. Proc VLDB Endow 12(12):2254–2262\n18. May N, Helmer S, Moerkotte G (2004) Nested queries and quanti- fiers in an ordered context. In: Proceedings. 20th International Con- ference on Data Engineering. IEEE, pp 239–250\n19. Read AG (2006) Dewitt clauses: Can we protect purchasers without hurting microsoft. Rev Litig 25:387\n20. Ritter D, May N, Sachs K, Rinderle-Ma S (2016) Benchmarking integration pattern implementations. In: DEBS. ACM, pp 125–136\n21. Ritter D, Dell’Aquila L, Lomakin A, Tagliaferri E (2021) Orientdb: A nosql, open source MMDMS. In: BICOD. CEUR workshop pro- ceedings, vol 3163. CEUR-WS.org, pp 10–19\n22. Seltenreich A, Tang B, Mullender S (2016) Sqlsmith. https://github.com/anse1/sqlsmith. Accessed: September 2022\n23. Vogelsgesang A, Haubenschild M, Finis J, Kemper A, Leis V, Mühlbauer T, Neumann T, Then M (2018) Get real: How bench- marks fail to represent the real world. In: DBTest@SIGMOD. ACM, pp 1:1–1:6",
+    "blockRange": [
+      213,
+      235
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking JSON Document Stores in Practice",
+      "4.5 Discussion and Limitations",
+      "References",
+      "23. Vogelsgesang A, Haubenschild M, Finis J, Kemper A, Leis V, Mühlbauer T, Neumann T, Then M (2018) Get real: How bench- marks fail to represent the real world. In: DBTest@SIGMOD. ACM, pp 1:1–1:6"
+    ],
+    "text": "Springer Nature oder sein Lizenzgeber (z.B. eine Gesellschaft oder ein\\*e andere\\*r Vertragspartner\\*in) hält die ausschließlichen Nutzungsrechte an diesem Artikel kraft eines Verlagsvertrags mit dem/den Autor\\*in(nen) oder anderen Rechteinhaber\\*in(nen); die Selbstarchivierung der akzeptierten Manuskriptversion dieses Ar- tikels durch Autor\\*in(nen) unterliegt ausschließlich den Bedingungen dieses Verlagsvertrags und dem geltenden Recht.",
+    "blockRange": [
+      236,
+      236
+    ],
+    "page": 10
+  }
+]

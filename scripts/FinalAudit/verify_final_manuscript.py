@@ -9,12 +9,17 @@ exported PDF, and writes a machine-readable report.
 Usage::
 
     python article/scripts/FinalAudit/verify_final_manuscript.py
+    python article/scripts/FinalAudit/verify_final_manuscript.py \
+        --docx article/drafts/article-draft-template.docx \
+        --pdf article/drafts/article-draft-template.pdf \
+        --report article/drafts/final-audit/validation-2026-12-19-template.json
 
 Output: ``article/drafts/final-audit/validation-<date>.json`` plus a console
 summary. Exit code is non-zero when a hard check fails.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -54,8 +59,8 @@ def words(text: str) -> int:
 
 
 # ------------------------------------------------------------------ markdown
-def parse_markdown() -> dict:
-    text = MD.read_text(encoding="utf-8-sig")
+def parse_markdown(md_path: Path = MD) -> dict:
+    text = md_path.read_text(encoding="utf-8-sig")
     lines = text.replace("\r\n", "\n").split("\n")
 
     meta: dict[str, str] = {}
@@ -159,14 +164,14 @@ def parse_references(ref_text: str) -> list[dict]:
     return refs
 
 
-def bib_dois() -> list[str]:
-    text = BIB.read_text(encoding="utf-8-sig")
+def bib_dois(bib_path: Path = BIB) -> list[str]:
+    text = bib_path.read_text(encoding="utf-8-sig")
     return sorted(set(re.findall(r"doi\s*=\s*\{([^}]+)\}", text)))
 
 
 # ---------------------------------------------------------------------- docx
-def inspect_docx() -> dict:
-    doc = Document(DOCX)
+def inspect_docx(docx_path: Path = DOCX) -> dict:
+    doc = Document(docx_path)
     paragraphs = [p.text for p in doc.paragraphs]
     ref_paras = [p for p in paragraphs if re.match(r"^\[\d+\]\s", p.strip())]
 
@@ -203,10 +208,10 @@ def inspect_docx() -> dict:
 
 
 # ----------------------------------------------------------------------- pdf
-def inspect_pdf() -> dict:
+def inspect_pdf(pdf_path: Path = PDF) -> dict:
     import pymupdf
 
-    pdf = pymupdf.open(PDF)
+    pdf = pymupdf.open(pdf_path)
     meta = pdf.metadata or {}
     text = "\n".join(page.get_text() for page in pdf)
     pages = len(pdf)
@@ -223,7 +228,30 @@ def inspect_pdf() -> dict:
 
 
 # --------------------------------------------------------------------- checks
-def main() -> int:
+def _display(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--docx", type=Path, default=DOCX,
+                        help="DOCX candidate to validate")
+    parser.add_argument("--pdf", type=Path, default=PDF,
+                        help="PDF exported from the DOCX candidate")
+    parser.add_argument("--report", type=Path,
+                        help="report path (default: final-audit/validation-<date>.json)")
+    args = parser.parse_args(argv)
+
+    docx_path = args.docx.resolve()
+    pdf_path = args.pdf.resolve()
+    if not docx_path.is_file():
+        parser.error(f"DOCX not found: {docx_path}")
+    if not pdf_path.is_file():
+        parser.error(f"PDF not found: {pdf_path}")
+
     md = parse_markdown()
     meta, body_text = md["meta"], md["body_text"]
     refs = parse_references(md["ref_text"])
@@ -260,8 +288,8 @@ def main() -> int:
     doi_case_differences = sorted(
         d for d in manuscript_dois if d.lower() in bib_doi_ci and d not in set(bib)
     )
-    docx = inspect_docx()
-    pdf = inspect_pdf()
+    docx = inspect_docx(docx_path)
+    pdf = inspect_pdf(pdf_path)
 
     keywords = [k.strip() for k in meta.get("KEYWORDS", "").split(";") if k.strip()]
     abstract = md["abstract"]
@@ -294,10 +322,12 @@ def main() -> int:
     report = {
         "generated": date.today().isoformat(),
         "source": {
-            "markdown": {"path": str(MD.relative_to(ROOT)), "sha256": sha256(MD)},
-            "docx": {"path": str(DOCX.relative_to(ROOT)), "sha256": sha256(DOCX), "bytes": DOCX.stat().st_size},
-            "pdf": {"path": str(PDF.relative_to(ROOT)), "sha256": sha256(PDF), "bytes": PDF.stat().st_size},
-            "bib": {"path": str(BIB.relative_to(ROOT)), "sha256": sha256(BIB)},
+            "markdown": {"path": _display(MD), "sha256": sha256(MD)},
+            "docx": {"path": _display(docx_path), "sha256": sha256(docx_path),
+                     "bytes": docx_path.stat().st_size},
+            "pdf": {"path": _display(pdf_path), "sha256": sha256(pdf_path),
+                    "bytes": pdf_path.stat().st_size},
+            "bib": {"path": _display(BIB), "sha256": sha256(BIB)},
         },
         "counts": {
             "title_words": words(meta.get("TITLE", "")),
@@ -320,8 +350,11 @@ def main() -> int:
         "checks": checks,
         "failed_checks": hard_fail,
     }
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out = OUT_DIR / f"validation-{date.today().isoformat()}.json"
+    if args.report is not None:
+        out = args.report.resolve()
+    else:
+        out = OUT_DIR / f"validation-{date.today().isoformat()}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
         json.dumps(report, indent=2, ensure_ascii=False),
         encoding="utf-8",
@@ -330,7 +363,7 @@ def main() -> int:
 
     for name, ok in checks.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
-    print(f"\nreport -> {out.relative_to(ROOT)}")
+    print(f"\nreport -> {_display(out)}")
     return 1 if hard_fail else 0
 
 

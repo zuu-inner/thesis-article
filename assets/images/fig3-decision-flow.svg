@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 632 737" width="632" height="737" style="--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,Arial, Helvetica, sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart">
+<style><![CDATA[
+.pele {
+    /* Background */
+    --pele-bg: #ffffff;
+
+    /* Typography */
+    --pele-fg: #000000;
+    --pele-fg-on-light: #000000;
+    --pele-fg-on-dark: #ffffff;
+    --pele-muted: #333333;
+
+    /* Lines and borders */
+    --pele-line: #000000;
+    --pele-border: #000000;
+
+    /* Node surfaces */
+    --pele-surface: #ffffff;
+    --pele-surface-alt: #ffffff;
+
+    /* Accent and critical */
+    --pele-accent: #000000;
+    --pele-critical: #000000;
+
+    /* Typography */
+    --pele-font: Arial, Helvetica, sans-serif;
+    --pele-font-mono: "Courier New", monospace;
+
+    --pele-title-weight: bold;
+    --pele-heading-weight: bold;
+    --pele-bold-weight: bold;
+
+    /* Monochrome palettes */
+    --pele-series-1: #000000;
+    --pele-series-2: #000000;
+    --pele-series-3: #000000;
+    --pele-series-4: #000000;
+    --pele-series-5: #000000;
+    --pele-series-6: #000000;
+    --pele-series-7: #000000;
+    --pele-series-8: #000000;
+}
+
+/* Typography */
+.pele-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+.pele-edge-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Keep connector descriptions at the same nominal size as node labels.
+   The renderer sizes its background rectangles for a 12 px edge label, so the
+   text uses a white halo instead of that undersized rectangle. */
+.pele-edge-label text {
+    font-size: 14px;
+    paint-order: stroke fill;
+    stroke: #ffffff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+.pele-edge-label rect {
+    fill: transparent;
+}
+
+.pele-title,
+.pele-cluster-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Edges */
+.pele-edge {
+    color: #000000;
+}
+
+/* SVG background */
+.pele {
+    background: #ffffff;
+}
+
+/* Geometry */
+.pele-node rect:not([rx]),
+.pele-node rect[rx="0"] {
+    rx: 4px;
+    ry: 4px;
+}
+]]></style><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_START_A_0"><path d="M311.29,61L311.29,86"/><path class="pele-marker" d="M311.29,93L307.93,85L314.65,85Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_A_P_0"><path d="M311.29,138L311.29,163"/><path class="pele-marker" d="M311.29,170L307.93,162L314.65,162Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_P_BS_0"><path d="M311.29,230L311.29,255"/><path class="pele-marker" d="M311.29,262L307.93,254L314.65,254Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_BS_I_0"><path d="M311.29,322L311.29,347"/><path class="pele-marker" d="M311.29,354L307.93,346L314.65,346Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_I_C1_0"><path d="M293.58,463.15C293.58,467.14 109.1,472.73 109.1,476.72L109.1,499.22"/><path class="pele-marker" d="M109.1,506.22L105.74,498.22L112.46,498.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_I_C2_0"><path d="M311.29,474.22L311.29,499.22"/><path class="pele-marker" d="M311.29,506.22L307.93,498.22L314.65,498.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_I_C3_0"><path d="M328.99,463.15C328.99,467.04 518.14,472.83 518.14,476.72L518.14,499.22"/><path class="pele-marker" d="M518.14,506.22L514.78,498.22L521.5,498.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C1_Z_0"><path d="M109.1,566.22L109.1,590.72C109.1,590.84 256.46,591.09 256.46,591.22"/><path class="pele-marker" d="M256.46,598.22L253.1,590.22L259.82,590.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C2_Z_0"><path d="M311.29,566.22L311.29,591.22"/><path class="pele-marker" d="M311.29,598.22L307.93,590.22L314.65,590.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C3_Z_0"><path d="M518.14,566.22L518.14,590.72C518.14,590.84 369.76,591.09 369.76,591.22"/><path class="pele-marker" d="M369.76,598.22L366.4,590.22L373.12,590.22Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_Z_END_0"><path d="M313.11,643.22L313.11,668.22"/><path class="pele-marker" d="M313.11,675.22L309.75,667.22L316.47,667.22Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-edge-labels" font-size="12"><g class="pele-edge-label" data-id="L_START_A_0"><rect x="254.6" y="65.5" width="113.37" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="78.7" text-anchor="middle">select inference cell</text></g><g class="pele-edge-label" data-id="L_A_P_0"><rect x="239.93" y="142.5" width="142.72" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="155.7" text-anchor="middle">compute ratio of medians</text></g><g class="pele-edge-label" data-id="L_P_BS_0"><rect x="244.26" y="234.5" width="134.05" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="247.7" text-anchor="middle">resample paired rounds</text></g><g class="pele-edge-label" data-id="L_BS_I_0"><rect x="256.27" y="326.5" width="110.04" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="339.7" text-anchor="middle">derive 95% interval</text></g><g class="pele-edge-label" data-id="L_I_C1_0"><rect x="35.06" y="478.72" width="148.06" height="18" rx="3" fill="var(--_bg)"/><text x="109.1" y="491.92" text-anchor="middle">entirely above 1: ZE faster</text></g><g class="pele-edge-label" data-id="L_I_C2_0"><rect x="238.26" y="478.72" width="146.06" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="491.92" text-anchor="middle">entirely below 1: V8 faster</text></g><g class="pele-edge-label" data-id="L_I_C3_0"><rect x="434.1" y="478.72" width="168.08" height="18" rx="3" fill="var(--_bg)"/><text x="518.14" y="491.92" text-anchor="middle">includes 1: not distinguishable</text></g><g class="pele-edge-label" data-id="L_C1_Z_0"><rect x="49.75" y="570.72" width="118.69" height="18" rx="3" fill="var(--_bg)"/><text x="109.1" y="583.92" text-anchor="middle">record one-cell claim</text></g><g class="pele-edge-label" data-id="L_C2_Z_0"><rect x="251.94" y="570.72" width="118.69" height="18" rx="3" fill="var(--_bg)"/><text x="311.29" y="583.92" text-anchor="middle">record one-cell claim</text></g><g class="pele-edge-label" data-id="L_C3_Z_0"><rect x="458.8" y="570.72" width="118.69" height="18" rx="3" fill="var(--_bg)"/><text x="518.14" y="583.92" text-anchor="middle">record one-cell claim</text></g><g class="pele-edge-label" data-id="L_Z_END_0"><rect x="253.42" y="647.72" width="119.38" height="18" rx="3" fill="var(--_bg)"/><text x="313.11" y="660.92" text-anchor="middle">finish without pooling</text></g></g><g class="pele-nodes"><g class="pele-node pele-shape-stadium" data-id="START" transform="translate(311.29,38.5)"><rect x="-40.03" y="-22.5" width="80.07" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Start</text></g><g class="pele-node pele-shape-rect" data-id="A" transform="translate(311.29,115.5)"><rect x="-98.54" y="-22.5" width="197.08" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">one cell, 15 paired rounds</text></g><g class="pele-node pele-shape-rect" data-id="P" transform="translate(311.29,200)"><rect x="-110.2" y="-30" width="220.39" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">S = median(T_V8) /</tspan><tspan x="0" y="13.9">median(T_ZE); V8 is baseline</tspan></text></g><g class="pele-node pele-shape-rect" data-id="BS" transform="translate(311.29,292)"><rect x="-112.74" y="-30" width="225.49" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Paired bootstrap: 15 pairs, B =</tspan><tspan x="0" y="13.9">10,000, 95% interval</tspan></text></g><g class="pele-node pele-shape-diam" data-id="I" transform="translate(311.29,414.11)"><polygon points="0,-60.11 96.17,0 0,60.11 -96.17,0" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Interval relative to 1?</text></g><g class="pele-node pele-shape-rect" data-id="C1" transform="translate(109.1,536.22)"><rect x="-93.1" y="-30" width="186.19" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">ZE faster than V8 at this</tspan><tspan x="0" y="13.9">boundary, run, site</tspan></text></g><g class="pele-node pele-shape-rect" data-id="C2" transform="translate(311.29,536.22)"><rect x="-93.1" y="-30" width="186.19" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">V8 faster than ZE at this</tspan><tspan x="0" y="13.9">boundary, run, site</tspan></text></g><g class="pele-node pele-shape-rect" data-id="C3" transform="translate(518.14,536.22)"><rect x="-97.76" y="-30" width="195.52" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Not distinguishable at this</tspan><tspan x="0" y="13.9">precision</tspan></text></g><g class="pele-node pele-shape-rect" data-id="Z" transform="translate(313.11,620.72)"><rect x="-108.65" y="-22.5" width="217.3" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">one claim per cell; no pooling</text></g><g class="pele-node pele-shape-stadium" data-id="END" transform="translate(313.11,697.72)"><rect x="-37.7" y="-22.5" width="75.41" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">End</text></g></g></svg>

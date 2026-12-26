@@ -1,0 +1,1428 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## SJSON: A Succinct Representation for JSON Documents",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Abstract",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "The massive amounts of data processed in modern computational systems are becoming a problem of increasing importance. This data is commonly stored directly or indirectly through the use of data exchange languages, such as JSON (JavaScript Object Notation) and XML (eXtensible Markup Language), for human-readable platform-agnostic access.\n\nThis paper focuses on exploring a set of succinct representations for JSON documents, which we call SJSON, achieving both reduced RAM and disk us- age while supporting efficient queries on the documents. The representations we propose are mainly based on the idea that JSON documents can be decomposed into structural part and raw data part. In our method, we emulate the structure of the JSON document as a rooted ordered tree and represent it using succinct data structures, as opposed to the usual pointer-based implementation. Fur- thermore, the remaining raw data is reorganized into arrays of attributes and values. This deconstruction between structure and data allows for a straight- forward connection between a node in the succinct tree and its corresponding name-value pair, dispensing pointers altogether.\n\nThe proposed scheme is implemented as the SJSON library in C++, and evaluated with respect to a number of metrics, comparing its performance with popular alternative JSON parsers. Empirical results show that the library is able to represent JSON files succinctly while efficiently supporting traversal queries.",
+    "blockRange": [
+      2,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## Keywords: JSON, succinct data structure, semi-structured document",
+    "blockRange": [
+      5,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "Keywords: JSON, succinct data structure, semi-structured document"
+    ],
+    "text": "representation, heterogeneous array indexing.\n\nPreprint submitted to Information Systems\tSeptember 29, 2022",
+    "blockRange": [
+      6,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 1 1. Introduction",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "1 1. Introduction"
+    ],
+    "text": "2 Every minute 300 hours of video data is uploaded to Youtube; 4,000 unique 3 visitors access the Amazon website; App Store users download 31,000 applica-4 tions; and Facebook users like over 4,000,000 posts [1]. Content creation grows 5 at such an explosive rate that currently over 90% of the world’s data has been 6 generated in the last two years [2]. Tremendous amounts of information are pro-7 duced every day, and the storage needed to save this is increasing significantly. 8 Given the limitations of available storage, it is more and more imperative for 9 data to be compressed as much as possible. On the other hand, modern sys-10 tems are still expected to execute operations and data analysis efficiently, even 11 on large amounts of data. This requires functional compression approaches to 12 be adopted, thereby allowing data to be compactly stored while permitting the 13 efficient execution of operations.\n\n14 In the real world, data is rarely a large sequence of random numbers; real-15 world string data tend to exhibit foreseeable characteristics, structural regular-16 ities, and often subject to domain constraints. This predictability enables com-17 pression schemes to represent the same information in a space-efficient manner, 18 while still permitting the original data to be retrieved in full [3].\n\n19 Succinct Data Structures. In succinct data structures [4], we strive to solve al-20 gorithmic problems by designing data structures that use amounts of space close 21 to the information-theoretic lower bound, while still supporting the operations 22 efficiently. Succinct data structures for a wide range of fundamental problems 23 have been designed in the past couple of decades. Examples of problems whose 24 solutions with succinct data structures have been extensively studied and doc-25 umented in the literature include, among others, trees [5, 6], range minimum 26 queries [7], and text indexing [8].\n\n27 Data Exchange Formats. A common method for storage and exchange of the 28 data in modern systems is through data exchange languages. These languages 29 tend to be formats designed to describe data in ways that permit it to be read,\n\n2\n\n30 parsed, and understood by the most diverse set of languages and platforms, 31 decoupling data from particularities of its processing environment.\n\n32 Over the course of the years, several data exchange formats were suggested, 33 including XML (eXtensible Markup Language) [9] and JSON (JavaScript Object 34 Notation) [10]. Although XML was the prevalent format for over a decade, due 35 to its inherent high verbosity and low readability, the use of XML has declined 36 over time in favor of the more compact and better-structured JSON. Many 37 modern systems such as CouchDB [11] and MongoDB [12] have reported using 38 JSON or BSON (Binary JSON) [13] as their native format for data storage and 39 in-memory representation; while web service APIs – Twitter [14], Facebook, 40 Google [15] – commonly adopt JSON as their data interchange language for 41 transferring information between servers and clients.\n\n42 There is another scheme to represent JSON documents, known as BSON. 43 The main objective of this representation is to efficiently support schema-less 44 lightweight network communication through fast encoding and decoding. By 45 adding extra information, the document is able to be traversed easily. Unfortu-46 nately, this representation does not exploit the repetition of elements to achieve 47 better compression. In addition, BSON only handles integers as 32-bit or 64-bit 48 values regardless of their actual size. Therefore, although one of its design goals 49 is to be efficient in space, BSON is not an ideal option for compact storage.\n\n50 Ottaviano and Grossi [16] proposed a scheme that supports random access to 51 the JSON document stored on the disk, more efficiently, using a semi-index. The 52 semi-index enables us to navigate the file by encoding the document structure 53 succinctly. The semi-index is basically a bit vector in which bits are set for 54 specific locations that separate the elements. This scheme is feasible since a 55 different separator is employed for each possible type. At the cost of a space 56 overhead for storing a succinct representation of the document tree structure, 57 their semi-index allows for random access of specific values without having to 58 load the JSON file entirely into the main memory. Furthermore, the semi-index 59 includes pointers that indicate the position of the corresponding element in the 60 JSON file stored on disk. In contrast to our work, their representation neither\n\n3\n\n61 actually compresses the document, nor strives to represent the JSON content 62 succinctly in memory, but rather offers a layer of indirection for accessing the 63 underlying stored data. In this respect, the total amount of disk space required 64 by their approach is strictly higher, though not by much, than the original 65 document, as it additionally requires the storage of the semi-index.\n\n66 Nevertheless, to the best of our knowledge, there are no other schemes in the 67 literature specifically suggested for efficient compression or efficient in-memory 68 representation of JSON documents [17]. Libraries like JSONC [18], written in 69 Javascript, focus on the compression of documents transferred between clients 70 and web service APIs by employing traditional text compression methods such 71 as gzip (DEFLATE, a combination of LZ77 and Huffman encoding) [19]. It 72 could be possible to achieve both lower verbosity and higher utility in JSON 73 representations by applying the fundamentals of notable XML compression al-74 gorithms to JSON.\n\n75 In this paper, we suggest a memory-efficient JSON representation and com-76 pression library named SJSON, engineered by leveraging ideas of succinct data 77 structures. Our scheme saves memory in three aspects of JSON documents. 78 First, we model the document structure as an ordinal tree and encode it through 79 succinct tree representations [20, 6]. Second, redundancies in attributes are re-80 moved and the remaining unique strings are stored in a simple contiguous array, 81 which can be compressed using succinct data structures for strings, including 82 compressed suffix arrays. Lastly, values of the JSON document are encoded 83 compactly and stored in a heterogeneous structure named as bit string indexed 84 array. Users can store this set of representations, either on RAM or on the disk. 85 For the RAM and disk representations we allow users to query general informa-86 tion of a JSON document, without retaining the original JSON document.\n\n87 The rest of this paper is organized as follows. Preliminary information on 88 succinct data structures – such as tree representations and string representations 89 – and data exchange languages – such as XML and JSON – will be introduced in 90 Section 2. In Section 3, we elaborate on the theoretical and technical details of 91 our JSON representation and compression scheme. Experiments and empirical\n\n4\n\n92 results along with their analyses are given in Section 4. Finally, conclusions and 93 future work will be discussed in Section 5.",
+    "blockRange": [
+      9,
+      24
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 94 2. Preliminaries",
+    "blockRange": [
+      25,
+      25
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "94 2. Preliminaries"
+    ],
+    "text": "95 In this section, we introduce preliminary work upon which this paper is 96 based. We start with an overview of the XML and JSON data exchange lan-97 guages, stating characteristics, common usages, and the syntax of the format 98 (Section 2.1). Next, we give a brief introduction to succinct data structures 99 (Section 2.2), and describe succinct representations for ordinal trees that we use 100 subsequently (Section 2.3). Finally, we introduce well-known general-purpose 101 compression schemes and string-optimized compression algorithms (Section 2.4).",
+    "blockRange": [
+      26,
+      26
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 102 2.1. Data Exchange Formats",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "102 2.1. Data Exchange Formats"
+    ],
+    "text": "103 Data exchange (also called data interchange) is the process of taking data 104 structured under a source schema and transforming it into data structured un-105 der a target schema, in a systematic way such that the target data is an accurate 106 representation of the source data [21]. A data exchange language, or format, 107 is a language that is domain-independent and can be used for diverse types of 108 data. Its semantic expression, capabilities, and qualities are largely determined 109 in comparison with the capabilities of natural languages. A common charac-110 teristic of such formats is that they can be parsed and correctly interpreted 111 independently of programming language, running environment, and platform.\n\n112 The following sections discuss two specific data interchange languages – XML 113 and JSON – in more detail.",
+    "blockRange": [
+      28,
+      29
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0012",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 114 2.1.1. XML (eXtensible Markup Language)",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "114 2.1.1. XML (eXtensible Markup Language)"
+    ],
+    "text": "115 XML (eXtensible Markup Language) is a text-based data exchange language 116 derived from SGML (Standard Generalized Markup Language), being a simpler 117 alternative that is both human-readable and machine-readable [9]. While its 118 original goal is to meet the challenges of large-scale electronic publishing, XML 119 also plays a major role in the data exchange and storage of a wide variety of\n\n5\n\n120 systems and web services. This position was attained primarily due to its higher 121 level of application-independence compared to other data interchange formats 122 of its time.\n\n123 An XML document is a string of Unicode characters. These are then divided 124 into markups and contents. Markups are strings that begin with a less-than sign 125 (<) and end with a greater-than sign (>). A component in the document is called 126 an element, which has a start tag in the front and an end tag in the end. Inside 127 the start tag, name-value pairs called attributes can exist.\n\n128 Figure 1 depicts an example XML document.\n\nFigure 1: Example XML document [22].\n\n< Books >\n\n< Book ISBN =\"055321419\" >\n\n< title > Sherlock Holmes : Complete Novels \\</ title > < author > Sir Arthur Conan Doyle \\</ author >\n\n\\</ Book >\n\n< Book ISBN =\"0743273567\" >\n\n< title > The Great Gatsby \\</ title >\n\n< author > F . Scott Fitzgerald \\</ author >\n\n\\</ Book >\n\n< Book ISBN =\"0684826976\" >\n\n< title > Undaunted Courage \\</ title >\n\n< author > Stephen E . Ambrose \\</ author >\n\n\\</ Book >\n\n< Book ISBN =\"0743203178\" >\n\n< title > Nothing Like It In the World \\</ title >\n\n< author > Stephen E . Ambrose \\</ author >\n\n\\</ Book >\n\n\\</ Books >\n\n129 One of the advantages of the XML format is that it is possible to check the 130 validity of a document with respect to a given schema. More than one XML 131 documents can be associated with a single DTD (Document Type Definition).132 DTD is a schema language that contains a set of markup declarations defining\n\n6\n\n133 elements and attributes, which in turn can be tested against XML documents 134 for validity. Based on the schema, the structure of an XML document could 135 be modeled into a tree of components, namely elements, attributes, and textual 136 data. Due to this characteristic, XML is also known as a semi-structured data 137 interchange format.\n\n138 Furthermore, there are two major query languages for working with XML 139 endorsed by the W3C. XPath is a query language for selecting nodes from an 140 XML document using location paths that resemble tree navigation [23]. XQuery 141 is a more functional language that is designed to query and transform collections 142 of data in XML documents [24].\n\n143 Although advantages exist, the XML data exchange format is utterly ver-144 bose, cluttering the resulting file with nonessential structural information and 145 metadata, which hinders the efficiency of the language in terms of usability, 146 readability, and compactness. In an attempt to mitigate this size overhead, 147 several algorithms implementing XML compression have been suggested in the 148 literature, including XMill [25], TREECHOP [26], XQueC [27] and XBZipIn-149 dex [28]. These compressors are commonly classified with respect to whether 150 or not the resulting compressed file support queries as it is; and whether struc-151 ture and data content are stored alongside or separately. An XML compression 152 method is called non-queryable if it necessitates the entire XML document to 153 be decompressed before querying can take place. Homomorphic compressors 154 encode both the structure and content of a document in a single container, 155 while permutation-based compressors try to improve the compression ratio by 156 differentiating the structural and content sections of a document.\n\n157 For parsing XML documents, some libraries such as pugixml [29] provide 158 DOM (Document Object Model)-like interface to manipulate the original docu-159 ment, though for pugixml it only supports documents that could be fit in main 160 memory and it does not reduce the size of the processed representation. The 161 SiXDOM library suggested by Delpratt et al. [30] utilizes succinct data struc-162 tures while constructing the DOM structure in RAM, which supports some nav-163 igational queries. However, this library does not consider storing components\n\n7\n\n164 other than the tree structure.",
+    "blockRange": [
+      31,
+      61
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0014",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 165 2.1.2. JSON (JavaScript Object Notation)",
+    "blockRange": [
+      62,
+      62
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "165 2.1.2. JSON (JavaScript Object Notation)"
+    ],
+    "text": "166 JSON is an open standard document format that uses human-readable struc-167 tured text to represent data objects [10]. Designed as an alternative to XML, 168 JSON is originally based on a subset of the JavaScript programming language.169 Even though its name includes a specific language, JSON is a programming 170 language-independent format widely used nowadays to exchange data on the 171 web and to represent structured information.\n\n172 The JSON interchange format is designed around two types of entities – 173 objects and arrays. An object is an unordered list of name-value pairs, i.e., 174 an associative array. Names are strings, and values are one of the possible 175 JSON value types. Objects are wrapped around curly brackets (“{” and “}”), 176 and successive name-value pairs are separated with commas (“,”). Though the 177 specification states that pairs inside an object are, in fact, unordered, JSON 178 parsers commonly assume some implicit ordering. There could be pairs with 179 identical names inside an object, and in our representation we explicitly allow 180 it. An array is an ordered list of values. It is enclosed in square brackets (“[” 181 and “]”) and subsequent values are separated by comma. Values in an array 182 do not have associated names.\n\n183 Core types of JSON values, beside the two s discussed above, include number 184 (integer and real), string, boolean and null. Figure 2 shows an example of a small 185 but complete JSON document, and Figure 3 illustrates a basic automata that 186 generates documents in JSON document format.\n\n187 Similar to XPath for XML, there are some standards for JSON querying.188 Google devised a functional query language Jaql [31] which is based on a flexible 189 data model inspired by JSON, supporting manipulation of arrays and user-190 provided functions. A statement consists of a source, a sink, and pairs of an 191 operator and a parameter. Some of the operators this language supports are 192 FILTER, GROUP and JOIN. JSONiq [32] is another functional query language 193 which can also process unstructured documents. This language has two different\n\n8\n\nFigure 2: Example JSON document.\n\n{\n\n\" id \": 35420,\n\n\" name \": \" Toaster \" ,\n\n\" tags \": [\" Kitchen \" , \" Appliances \"] , \" price \": 32.99,\n\n\" on_sale \": true ,\n\n\" stock \": {\n\n\" warehouse \": 300,\n\n\" store \": 20\n\n}\n\n}\n\nFigure 3: JSON automata.\n\n194 behaviors: its independent syntax and XQuery-like grammar. Since JSONiq 195 is highly influenced by XQuery, its data model and list of supported queries 196 resemble those in XQuery.\n\n197 As opposed to XML, there are no well-known compression schemes to both 198 encode and query JSON documents. Additionally, existing JSON libraries, such 199 as JSONC [18], naively apply well-known generic text compression methods 200 (e.g, gzip [3]) in a JSON document, so that the entire document needs to be de-201 compressed for querying. Another approach commonly used when transferring 202 JSON files is stripping unnecessary whitespaces in a process called JSON mini-203 fication. This, however, does not constitute an actual compression technique.204 BSON [13] derived from MongoDB aims high processing speed by encoding 205 documents in binary format and including additional information for traversals.\n\n9\n\n\n![image](images/10.1016_j.is.2020.101686/image_001.png)\n\n206 Nevertheless, although this may reduce size of a JSON document, no actual 207 compression is performed during the conversion. Thus, this representation also 208 does not compose a compression scheme.\n\n209 The most popular arguments in favor of XML are around the benefits of 210 its interoperability and openness. However, none of these are inherent to XML 211 itself. JSON offers the same qualities while improving in a number of aspects, 212 especially with respect to conciseness, human-readability and ease of parsing 213 and processing by a machine. JSON represents data as collections of arrays 214 and records, which is what data actually is. XML represents data based on 215 elements, attributes, content text, entities, and other metadata. Furthermore, 216 XML is document-oriented, while JSON is data-oriented. Data-oriented formats 217 can be more easily mapped to object-oriented systems.",
+    "blockRange": [
+      63,
+      85
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0016",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 218 2.2. Succinct Data Structures",
+    "blockRange": [
+      86,
+      86
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "218 2.2. Succinct Data Structures"
+    ],
+    "text": "219 Succinct data structures as a field started with Jacobson’s 1988 Doctoral 220 Dissertation [4]. In this variation of data structures, we design algorithmic 221 solutions that use an amount of space close to the information-theoretic lower 222 bound of the problem in hand, while still allowing for the execution of efficient 223 operations. One can think of succinct data structures as an extension of data 224 compression, in which space is close to the information-theoretic lower bound 225 and queries are efficient.\n\n226 One of the fundamental structures employed when devising a new succinct 227 data structure solution is the bit string. A bit string is a string over the alphabet 228 Σ = {0, 1}. A bit string by itself has limited use. Although its compactness 229 provides us a framework upon which information can be concisely represented, 230 few useful operations can be efficiently performed on raw bit strings. To enhance 231 its usability, bit strings can be extended in terms of functionality with auxiliary 232 structures for rank and select operations.\n\n233 Given a string S of length n over the alphabet Σ, the rank and select 234 operations are defined as follows:\n\n10\n\n235\n\n236\n\n237\n\n• rankα(S, i): the number of occurrences of α in the first i positions of S, for any α ∈ Σ.\n\n• selectα(S, i): the position of the i-th α in S, for any α ∈ Σ.",
+    "blockRange": [
+      87,
+      95
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "218 2.2. Succinct Data Structures",
+      "• selectα(S, i): the position of the i-th α in S, for any α ∈ Σ."
+    ],
+    "text": "238 In the case that S is a bit string and, thus, Σ = {0, 1}, we have the 239 operations rank0, rank1, select0 and select1. For instance, if S = 110101, 240 then rank0(S, 4) = 2 and select1(S, 2) = 1. Extensive research has been 241 conducted on succinct implementations of rank and select structures over bit 242 strings [33, 34, 4, 5]. One can support both operations in O(1) time while using 243 o(n) additional bits of space.\n\n244 On the same vein, a second auxiliary structure built around bit strings is 245 the balanced parentheses. This data structure conceptually interprets set bits 246 (i.e., 1s) and unset bits (i.e., 0s) of a bit string as open and close parentheses, 247 respectively. When this resulting sequence of opening and closing parentheses 248 is balanced, it is considered as a balanced parentheses structure.\n\n249 Just as it was the case with rank and select, the core operations in bal-250 anced parentheses over an n length bit string can be performed in constant 251 time with additional o(n) bits [5]. For convenience we can define rank and 252 select operations over balanced parentheses bit strings as rankopen(S, i) ≡ 253 rank1(S, i), rankclose(S, i) ≡ rank0(S, i), selectopen(S, i) ≡ select1(S, i), and 254 selectclose(S, i) ≡ select0(S, i).",
+    "blockRange": [
+      96,
+      98
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 255 2.3. Succinct Ordinal Tree Representations",
+    "blockRange": [
+      99,
+      99
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "255 2.3. Succinct Ordinal Tree Representations"
+    ],
+    "text": "256 Succinct data structures are fundamentally based on representing elements 257 of a given set in a compact form, in such a way that operations on its domain 258 can still be executed efficiently [4]. In general, succinct data structures aim for 259 representing instances of a set using space as close as possible to the information-260 theoretic lower bound, while still supporting operations efficiently.\n\n261 We outline two space-efficient ordinal tree representations – Balanced Paren-262 theses (BP) and Depth-First Unary Degree Sequence (DFUDS). Both achieve 263 the optimal space of 2n bits for representing ordinal trees (since there are\n\n11",
+    "blockRange": [
+      100,
+      102
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "255 2.3. Succinct Ordinal Tree Representations"
+    ],
+    "text": "| Tree Operation | Description |\n| --- | --- |\n| pre rank(x) | preorder rank of node x |\n| pre select(p) | the node with preorder p |\n| isleaf (x) | whether node x is a leaf |\n| ancestor(x, y) | whether node x is an ancestor of y |\n| depth(x) | depth of node x |\n| parent(x) | parent of node x |\n| f irst child(x) | first child of node x |\n| next sibling(x) | next sibling of node x |\n| subtree size(x) | number of nodes in the subtree of node x |\n| degree(x) | number of children of node x |\n| child(x, i) | i-th child of node x |\n| child rank(x) | number of siblings to the left of node x |\n\n**Table 1: Operations on ordinal trees [35].**",
+    "blockRange": [
+      103,
+      103
+    ],
+    "page": 12,
+    "table": {
+      "rows": 13,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "255 2.3. Succinct Ordinal Tree Representations"
+    ],
+    "text": "( )\n\n264 Cn = n1+1 2nn ordinal trees on n nodes, we need at least 2n − O(log n) bits 265 to encode an arbitrary ordinal tree on n nodes), and are able to perform a num-266 ber of tree operations efficiently with the aid of rank and select, and balanced 267 parentheses auxiliary structures in total 2n + o(n) bits of space. A summary of 268 some of the most significant tree operations is given in Table 1 [35].\n\n269 The BP tree representation is first proposed by Jacobson [20] and later 270 improved by Munro and Raman [5]. In this method, a balanced parentheses 271 bit sequence is constructed from a depth-first traversal of the tree, by writing 272 an opening parenthesis when first arriving at a node, and a closing parenthesis 273 after visiting all of its children, namely all nodes in its subtree. In this way 274 every node has exactly two parentheses associated with it: an open parenthesis 275 “(” and a close parenthesis “)”. Thus, this encoding represents a tree with a 276 bit string composed of 2n balanced parentheses. This representation uses space 277 that is within lower-order terms of the information-theoretic lower bound (of 278 2n − O(log n) bits) for encoding trees.\n\n12\n\n279 To support operations in this tree representation we then need to make use of 280 the auxiliary structures equipped with rank, select, and balanced parentheses, 281 discussed in Section 2.2. Notice that in this encoding nodes of a subtree are 282 stored contiguously in the designated bit string. Therefore, the subtree size can 283 be computed by simply taking half the distance between the opening and closing 284 parentheses that correspond to a node.\n\n285 From the core operations provided by the rank, select, and balanced paren-286 theses structures we can derive several tree operations efficiently. In fact, it is 287 known that all of the core tree navigational operations presented in Table 1 can 288 be performed in O(1) time utilizing this encoding.\n\n289 The DFUDS tree representation [6, 36] is an alternate approach to LOUDS 290 (Level-Order Unary Degree Sequence) [20] and BP. To combine the virtues of 291 these two representations, DFUDS writes a unary degree sequence of each node 292 in a depth-first traversal of the tree. That is, whenever we arrive at a node 293 during a depth-first traversal, we append d open parentheses and one closing 294 parenthesis, where d is the number of children of the node being visited. A node 295 is represented by the position of its first open parenthesis.\n\n296 With the addition of one artificial open parenthesis prepended at the be-297 ginning of the bit string, the resulting encoding is also a balanced parentheses 298 bit sequence. As a result, each node has exactly two bits corresponding to it.299 A 1 bit (open parenthesis) is written in the bit string when visiting its parent, 300 and one 0 bit (close parenthesis) is written in the bit string when visiting the 301 node itself. This generates a 2n length bit string, which is again within lower-302 order terms of the information-theoretic lower bound for representing a tree on 303 n nodes.\n\n304 Tree operations can then be supported with an additional o(n) bits of space 305 through auxiliary structures, as discussed in Section 2.2. As it was the case 306 with the BP representation, nodes of a subtree are stored contiguously in the 307 bit string generated through the DFUDS representation. Thus, the subtree size 308 can be computed by simply taking half the distance between the opening and 309 closing parentheses that correspond to a node.\n\n13",
+    "blockRange": [
+      104,
+      113
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0023",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "255 2.3. Succinct Ordinal Tree Representations"
+    ],
+    "text": "| Tree Operation | BP | DFUDS |\n| --- | --- | --- |\n| pre rank(x) | rankopen(x) | rankclose(x − 1) + 1 |\n| pre select(p) | selectopen(p) | selectclose(p − 1) + 1 |\n| isleaf (x) | S[x + 1] =′)′ | S[x] =′)′ |\n| ancestor(x, y) | x ≤ y ≤ f indc(x) | x ≤ y ≤ f indc(enclose(x)) |\n| depth(x) | excess(x) | – |\n| parent(x) | enclose(x) | prevclose(f indo(x − 1)) + 1 |\n| f irst child(x) | x + 1 | child(x, 1) |\n| next sibling(x) | f indc(x) + 1 | f indc(f indo(x − 1) − 1) + 1 |\n| subtree size(x) | (f indc(x) − x + 1)/2 | (f indc(enclose(x)) − x)/2 + 1 |\n| degree(x) | – | nextclose(x) − x |\n| child(x, i) | – | f indc(nextclose(x) − i) + 1 |\n| child rank(x) | – | nextclose(y) − y; y = f indo(x − 1) |",
+    "blockRange": [
+      114,
+      114
+    ],
+    "page": 14,
+    "table": {
+      "rows": 13,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "255 2.3. Succinct Ordinal Tree Representations"
+    ],
+    "text": "Table 2: Operation details of tree operations in BP and DFUDS representations [35]. A dash is used to indicate operations that require additional auxiliary structures.\n\n310 From the core operations on parantheses, we can derive several tree op-311 erations efficiently. In fact, all the tree operations presented in Table 1 can 312 be performed in O(1) time, using this set of succinct ordinal tree representa-313 tions along with auxiliary data structures. Arroyuelo et al. [35] provide emu-314 lation of navigational queries to preliminary operations supported in auxiliary 315 data structures. Table 2 summarizes those operations. f indc and f indo op-316 erations find the position of matching close and open parenthesis of a paren-317 thesis, respectively. excess operation finds the difference between the num-318 ber of open and closing parenthesis before a position. enclose operation in 319 an open parenthesis returns the position of the open parenthesis corresponding 320 to the closest matching parenthesis pair enclosing the input open parenthe-321 sis. For the DFUDS representation, prevclose(x) ≡ selectclose(rankclose(x)) and 322 nextclose(x) ≡ selectclose(rankclose(x) + 1).\n\n323 Figure 4 shows an example ordinal tree, along with its BP and DFUDS\n\n14\n\n0 1 2 3 4 5 6 7 8 9 1011121314151617181920212223\n\n{\n\nBP ((()(()))()(()(()())())) {\n\nDFUDS (((()(())()))((())(())))\n\nFigure 4: An ordinal tree with the succinct representations.\n\n324 represented tree structure.",
+    "blockRange": [
+      115,
+      124
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 325 2.4. String Compression Schemes",
+    "blockRange": [
+      125,
+      125
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "325 2.4. String Compression Schemes"
+    ],
+    "text": "326 General-purpose lossless compressors such as LZ77 [3], LZ78 [37], and LZW [38] 327 perform dictionary-based encoding to support compression. These algorithms 328 substitute contiguous length of text into the location of entry inside the dic- 329 tionary. Although dictionary-based compression algorithms may provide high 330 compression ratio, if one needs to randomly access and manipulate the encoded 331 content, the whole sequence of it should be decompressed again, which can be 332 a significant computation overhead.\n\n333 To alleviate this handicap, a plethora of algorithms have been suggested. 334 In the early ages, indexable data structures such as suffix trees [39] and suffix 335 arrays [40] are widely used to deal with string compression. Suffix trees are 336 compressed tries containing all the suffixes of the given text as their keys and 337 positions in the text as their values. The given text is terminated with a special 338 character \\$, which is considered the lexicographically smallest. Construction of 339 a suffix tree takes O(n) time, where n is the length of the given text. Each\n\n15\n\n340 constructed suffix tree occupies O(n) space. When a suffix tree is constructed, 341 string search and finding the longest substring queries can be done in either 342 Θ(m) or Θ(n) time, where m is the length of a substring.\n\n343 Suffix arrays are sorted arrays of all suffixes of a given string. When the 344 length of a string is n, construction time and space usage are both O(n), similar 345 to suffix trees. Note that suffix arrays can be constructed by performing a depth-346 first traversal of the relevant suffix tree. Locating every occurrence of a substring 347 pattern in the string using suffix arrays takes O(m log n) time, where m is the 348 length of the pattern. Constructing compressed suffix arrays [41] also takes 349 O(n) time, and when compressed space usage becomes O(nHk(T )) + o(n). The 350 operation to query a pattern in the compressed array takes O(m) or O(m+log n) 351 time.\n\n352 Ferragina and Manzini proposed an alternative text indexing scheme known 353 as the FM-index [42]. This index relies on BWT (Burrows-Wheeler Trans-354 form) [43]. BWT is a reversible transformation for strings for the preparation 355 of efficient compression. While the transformation itself does not reduce the 356 size of the string, it is able to convert the string to runs of repeated charac-357 ters, feasible to be compressed using run-length encoding schemes. FM-index 358 supports counting and locating operations in O(p) and O(p + occ logε u) time, 359 respectively, where p is length of a pattern, u is length of a text, occ is number 360 of the pattern occurrence and 0 < ε < 1 is an arbitrary parameter.\n\n361 Wavelet trees [44] and wavelet matrices [45] are also used as text indexing 362 schemes. Wavelet tree is a succinct data structure for strings, and it supports 363 access as well as rank and select operations for an alphabet in O(log σ) time, 364 where σ is size of the alphabet. A string S occupies nH0(S) + o(\\|S\\| log σ) bits.365 Later version of the FM-index [46] also utilizes wavelet trees to reduce space for 366 large alphabets.\n\n16",
+    "blockRange": [
+      126,
+      133
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 367 3. SJSON : Succinct Representations of JSON Documents",
+    "blockRange": [
+      134,
+      134
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "367 3. SJSON : Succinct Representations of JSON Documents"
+    ],
+    "text": "368 This section further explores details of the JSON representations and related 369 data structures implemented in our library SJSON. The goal of this section is 370 to suggest a compact representation for JSON documents exploiting bit strings 371 and succinct ordinal tree data structures.",
+    "blockRange": [
+      135,
+      135
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 372 3.1. Bit String Indexed Array",
+    "blockRange": [
+      136,
+      136
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "373 In contiguous homogeneous arrays all entries are of a single type, and hence 374 have the same fixed size in bytes. In such arrays, indexing is easily computed 375 from the array’s starting position and the length of each array element. In 376 heterogeneous arrays, however, auxiliary structures are required for efficient 377 indexing, as the size of entries is variable. A common technique used in modern 378 programming languages to provide the illusion of heterogeneous arrays is to use 379 a homogeneous array of pointers to elements. Each element pointed to may be 380 of a different type, but the array is still homogeneous. This approach has the 381 downside of requiring additional pointers, which, in modern 64-bit computers, 382 correspond to 8 extra bytes per array entry.\n\n383 We propose an indexing scheme based on bit strings along with the select 384 auxiliary structure, which we denote as bit string indexed array. Consider a 385 contiguous heterogeneous array A with n elements and a total size of m bytes.386 We generate a bit string S of length m bits such that the i-th bit is set if and 387 only if the i-th byte of A corresponds to the beginning of one of its elements.388 Notice the bit string S as generated above has exactly n set bits, and occupies\n\n{\n\nS\n\n{\n\nA",
+    "blockRange": [
+      137,
+      142
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0031",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "| 0 1 | 2 3 4 5 | 6 7 8 9 10 |\n| --- | --- | --- |\n| 1 0 | 1 0 0 0 | 1 1 0 0 0 |\n| 2189 | 3.141592 | T 322000 |",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 17,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "Figure 5: A bit string index built on top of the example heterogeneous array A = {2189, 3.141592, true, 322000}. Notice how each and every set bit in S corresponds to the starting position of an element in A.\n\n17\n\n389 a total m/8 bytes. Now the problem of indexing the i-th entry of a bit string\n390 indexed array is reduced to a call to select1(S, i), that is, the position of the\n391 i-th 1 in S.",
+    "blockRange": [
+      144,
+      146
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0033",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "| 392 Figure 5 depicts how the bit string indexed array is structured on a sample |  |  |  |\n| --- | --- | --- | --- |\n| 393 heterogeneous array. | In this example | booleans occupy 1 byte, | number s take |\n| 394 either 1, 2, 4 or 8 bytes based on their capacities. |  |  |  |\n| 395 The overall space overhead incurred by this scheme is |  |  | m bits for the bit |\n| 396 string S | and extra o(m) bits for the auxiliary | select structure. More precisely |  |\n| 397 the bit string index requires | m | + o(m) extra bits in addition to the input array. |  |\n| 398 If more compression is needed, one can encode the index using |  |  | sdarray [47]. |\n| 399 Since we can assume the bit vector is sparse (i.e., number of set bits are ex- |  |  |  |\n| 400 tremely smaller than unset bits), |  | sdarray structure efficiently encodes the index |  |\n| 401 in n(2 + log | mn ) bits, while supporting | select queries in O | (1) time. |\n| 402 3.2. Main SJSON Representation |  |  |  |\n| 403 One of the main points in which SJSON improves memory usage compared to |  |  |  |\n| 404 other libraries lies in the fact that we devise a compact variable-length encoding |  |  |  |\n| 405 for JSON values. | In order to store a series of variable length encodings, we |  |  |\n| 406 design a memory-efficient heterogeneous array discussed in Section 3.1. |  |  | This |\n| 407 array is in turn used to compose the underlying data structures used in SJSON. |  |  |  |\n| 408 In order to represent a given JSON document in a memory-efficient manner, |  |  |  |\n| 409 we deconstruct the document tree structure portion from its content data. The |  |  |  |\n| JSON Type |  | Encoding | Size (bytes) |\n|  | null | {type} | 1 |\n|  | object | {type} | 1 |\n|  | array | {type} | 1 |\n|  | boolean | {type} | 1 |\n|  | string | {type, index} | 9+ |\n|  | number | {type, value} | 2, 3, 5, 9 |\n|  | Table 3: Encodings of JSON types and respective sizes. | 18 |  |",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 18,
+    "table": {
+      "rows": 26,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "410 two subdivisions are in turn separately encoded. This, in turn, allows us to 411 leverage the characteristics and patterns particular to each specific data type, 412 to achieve better memory usage.\n\n413 We model the document structure using ordinal trees and implement encod-414 ings through the DFUDS succinct tree representation discussed in Section 2.3.415 Improvements in memory usage here derive from the fact that traditional JSON 416 libraries represent the tree structure through pointer-based implementations, in-417 curring overhead of about 8 bytes per pointer in the JSON document in 64-bit 418 systems. Succinct trees allow us to reduce this overhead to 2 + o(1) bits in our 419 scheme. A preliminary version of the paper [48] used the BP representation to 420 represent the document tree, however this representation lacks efficient support 421 for child and degree operations needed for querying the document, as denoted 422 in Table 2. Therefore, we use the DFUDS ordinal tree representation to store 423 the document tree in the library.\n\n424 Given that the structure is dissociated from the document content, the raw 425 data that remains is a series of names and values. These two components are 426 also represented separately. According to the JSON specification, names are 427 exclusively strings which are repeatable among objects. Thus, names container 428 may constitute lots of redundant entries. It is common for JSON documents 429 with millions of nodes to have no more than a few dozen unique names. In 430 our scheme, we strip redundancies in names and store the unique strings in a 431 contiguous memory array. Values that have a name associated should encode 432 with itself the index of its corresponding name.\n\n433 Finally, a value can be any of the JSON types outlined in Section 2.1.2, and 434 may or may not have a name associated with it. We encode a specific JSON 435 value according to its type as described in Table 3. All encodings start with a 436 byte identifying its JSON type, and whether the value has a name associated 437 with it. If a JSON value has an attribute associated, its encoding includes an 438 extra 8-byte index that identifies the corresponding entry in the attributes array.439 String values require special treatment as their lengths are highly variable. We 440 store all strings in an array, and the JSON encoding only stores the index of its\n\n19\n\n441 corresponding entry in an array stringValues. Number type encodings occupy 442 9 bytes for 64-bit numbers and 5 bytes for 32-bit numbers. Smaller values may 443 use 16-bit numbers instead, for total encoding sizes of 3 bytes. Decimal numbers 444 also follow this notation, depending on their precision.\n\n445 Initial version of the SJSON library [48] maintains strings in the stringValue 446 array as-is. This allows easy extraction of relevant value in a pair. Neverthe-447 less, since maintaining the original array does not actually involve compacting 448 storage, we give an option to apply additional compression to this array. When 449 space compaction needs to be considered in high priority, we provide apply ad-450 ditional compression utilizing concepts of compressed suffix arrays discussed in 451 Section 2.4.\n\n452 The list of value encodings is then stored in a bit string indexed array as 453 outlined in Section 3.1 without further memory overhead. Each JSON value is 454 indexed by order of discovery in the depth-first traversal step performed when 455 creating the succinct tree representation, as noted in Section 2.3. That is, the 456 i-th node in the succinct tree corresponds to the i-th element in the values 457 array. This characteristic provides us with a lightweight and straightforward 458 correspondence between tree nodes and associated data, based merely on array 459 indexes.\n\n460 Figures 6 and 8 depict example document tree of a JSON file (top and 461 Figure 7, respectively) and contain an illustration of the data structure gener-462 ated by SJSON to represent that document (bottom). tree and index are bit 463 strings, while values, names, and stringValues are regular arrays. Entries in 464 the values array start with a byte representing type of an element, where O, 465 NA, NC, Ns, NI, NF, NS, and NT stand for Object, Named Array, Named Char, 466 Named Short, Named Integer, Named Float, Named String, and Named True, 467 respectively. Notice how named types include an additional 8-byte index to its 468 associated entry in the attributes array. Note that the stringValues array is 469 not converted to the compressed suffix array in these figures.\n\n20\n\nname: “Toaster” tags price: 32.99\n\non sale: true\n\nid: 32450\n\nstock\n\n“Kitchen” “Appliances”\twarehouse: 300 store: 20\n\n(a) Document tree structure corresponding to the sample JSON shown in Figure 2.\n\n{ 0 1 2 3 4 5 6 7 8 9 101112131415161718192021\n\ntree 1111111000110000011000\n\n{\n\nindex front\n\n{\n\nvalues front\n\n{\n\nindex rear\n\n{\n\nvalues rear NF\n\n{\n\nnames\n\n{\n\nstringValues",
+    "blockRange": [
+      148,
+      177
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0035",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "<table>\n<tr><th>0 1</th><th>14</th><th></th><th>31</th><th>40</th><th>49</th></tr>\n<tr><td></td><td colspan=\"2\">1100000000000010000000000000000100000000100000000100000000</td><td></td><td></td><td></td></tr>\n<tr><td>ONI 0 32650</td><td colspan=\"2\">NS 1 0</td><td>NA 2</td><td>S 1</td><td>S 2</td></tr>\n<tr><td colspan=\"3\">0 13 22</td><td colspan=\"3\">31 42</td></tr>\n<tr><td></td><td></td><td></td><td colspan=\"3\">10000000000001000000001000000001000000000010000000000</td></tr>\n<tr><td>3 32.99 NT</td><td>4</td><td>NO 5</td><td colspan=\"3\">Ns 6 300Ns 7 20</td></tr>\n</table>",
+    "blockRange": [
+      178,
+      178
+    ],
+    "page": 21,
+    "table": {
+      "rows": 6,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0036",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "<table>\n<tr><th>0</th><th>8 16 24</th><th>32 40 48</th></tr>\n<tr><td>id name</td><td rowspan=\"2\">price tags on sale Kitchen Appliances</td><td>stock warehouse store</td></tr>\n<tr><td>Toaster</td><td></td></tr>\n</table>",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 21,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "372 3.1. Bit String Indexed Array"
+    ],
+    "text": "(b) In-memory representation of the sample JSON from Figure 2 as encoded by SJSON.\n\nFigure 6: In-memory representation of the sample JSON from Figure 2 as encoded by SJSON.",
+    "blockRange": [
+      180,
+      181
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 470 3.3. Supporting Queries",
+    "blockRange": [
+      182,
+      182
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "470 3.3. Supporting Queries"
+    ],
+    "text": "471 From the two query languages dealt in Section 2.1.2, it could be understood 472 that it is indispensable for JSON libraries to support efficient traversals of the 473 DOM tree as well as retrieval of the relevant name-value pairs. By utilizing 474 the succinct tree structure as well as bit indexed arrays, our space-efficient 475 representation suits those two core query objectives.\n\n476 We support the following query operations in the SJSON library.\n\n477\n\n478\n\n479\n\n480\n\n481\n\n482\n\n483\n\n• listObjectNames(o): Given an JSON object o, return its list of names.\n\n• getObjectValue(o,n): Given an JSON object o, return value of an entity with name n. If multiple entities with identical names exist, return a list of values.\n\n• countArrayElements(a): Given an JSON array a, return its size.\n\n• getArrayValue(a,i): Given an JSON array a, return value of its i-th element.",
+    "blockRange": [
+      183,
+      195
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "470 3.3. Supporting Queries",
+      "• getArrayValue(a,i): Given an JSON array a, return value of its i-th element."
+    ],
+    "text": "21\n\nFigure 7: Example nested JSON document.\n\n{\n\n\" navigations \": [{\n\n\" disp_order \": 1,\n\n\" nodes \": [{\n\n\" disp_order \": 2,\n\n\" type \": \" DOC \"\n\n}] ,\n\n\" type \": \" MENU \"\n\n} , {\n\n\" disp_order \": 20,\n\n\" nodes \": [{\n\n\" disp_order \": 1,\n\n\" type \": \" DOC \"\n\n} , {\n\n\" disp_order \": 10,\n\n\" nodes \": [{\n\n\" disp_order \": 999,\n\n\" type \": \" DOC \"\n\n}] ,\n\n\" type \": \" MENU \"\n\n}] ,\n\n\" type \": \" MENU \"\n\n} ,\n\n]}\n\n22\n\nnavigations",
+    "blockRange": [
+      196,
+      223
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "470 3.3. Supporting Queries",
+      "• getArrayValue(a,i): Given an JSON array a, return value of its i-th element."
+    ],
+    "text": "| disp order: 1 nodes type: “MENU” | disp order: 20 nodes type: “MENU” |  |\n| --- | --- | --- |\n| disp order: 2 | type: “DOC” disp order: 1 type: “DOC” disp order: 10 nodes type: “MENU” |  |\n|  | disp order: 999 | type: “MENU” |",
+    "blockRange": [
+      224,
+      224
+    ],
+    "page": 23,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## (a) Document tree structure corresponding to the sample JSON shown in Figure 7.",
+    "blockRange": [
+      225,
+      225
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "(a) Document tree structure corresponding to the sample JSON shown in Figure 7."
+    ],
+    "text": "{ 0 1 2 3 4 5 6 7 8 9 10111213141516171819202122232425262728293031323334353637383940414243\n\ntree 10110111001011000011100110110001110010110000\n\n{ 0 1 1011 21 3031 41\t58\t7576\t86\n\nindex front{ 11000000001100000000010000000011000000000100000000000000001000000000000000011000000000100000000 values front ONA 0 ONC 1 1NA 2 ONC 1 2NS 3 0 NS 3 1 ONC 1 20NA 2\n\n{ 0 1\t11\t2829\t39 48\t59\t76\n\nindex rear{ 110000000001000000000000000011000000000100000000100000000001000000000000000010000000000000000 values rear ONC 1 1NS 3 0 ONC 1 10NA 2 Ns 1 999NS 3 1 NS 3 1\n\n{ 0 8 16 24 32\n\nnames{ navigations disp order nodes type\n\nstringValues DOC MENU",
+    "blockRange": [
+      226,
+      234
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## (b) In-memory representation of the sample JSON from Figure 7 as encoded by SJSON.",
+    "blockRange": [
+      235,
+      235
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "(b) In-memory representation of the sample JSON from Figure 7 as encoded by SJSON."
+    ],
+    "text": "Figure 8: In-memory representation of the JSON document from Figure 7 as encoded by SJSON.\n\n23\n\n484 For example, on the document in Figure 6, the answers to some of the queries 485 are shown below:\n\n486\n\n487\n\n488\n\n489\n\n• listObjectNames(0): id, name, tags, price, on sale, stock\n\n• getObjectValue(8,‘‘store’’): 20\n\n• countArrayElements(3): 2\n\n• getArrayValue(3, 2): “Appliances”",
+    "blockRange": [
+      236,
+      246
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "(b) In-memory representation of the sample JSON from Figure 7 as encoded by SJSON.",
+      "• getArrayValue(3, 2): “Appliances”"
+    ],
+    "text": "490 These queries first perform navigation of the succinct tree, using child or 491 parent operations. Once the relevant node is located, the queries extract the 492 desired information by either inquiring the bit indexed arrays or calling addi-493 tional degree tree operation. Locating the exact place for answering queries 494 in the bit indexed array takes theoretically constant time, by running select 495 operation in the index array. Additionally, as mentioned in Section 2.3, the 496 DFUDS representation supports all of the aforementioned operations in the-497 oretically constant time. Therefore, a combination of those libraries enables 498 efficient JSON query processing.\n\n499 Note that if users choose to compress the string values in a compressed 500 suffix array, then extracting dedicated characters for answering queries takes 501 O(v) time instead of constant, where v is the length of the value.",
+    "blockRange": [
+      247,
+      248
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0047",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 502 4. Experimental Results",
+    "blockRange": [
+      249,
+      249
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "502 4. Experimental Results"
+    ],
+    "text": "503 The library has been implemented in the C++ programming language and 504 compiled with g++ 10.1.0. The environment in which the tests were executed 505 features an Intel Core i7-6700K 4.20GHz CPU, 64GB DDR4 RAM, and 512GB 506 NVMe drive. The machine runs Linux kernel version 5.8. RAM usage readings 507 are done with valgrind, and elapsed time values for construction and querying 508 are measured with the C++ STL library chrono.\n\n509 The library borrows core concepts of the popular JSON processing library 510 RapidJSON [49] while parsing a JSON document. We make use of the SDSL [50]\n\n24\n\n511 library to aid our implementation with bit strings and auxiliary structures,\n\n512 employing the rank structure as proposed by Vigna [51], select structure by\n\n513 Clark [33], balanced parentheses structure by Navarro and Sadakane [52] and\n\n514 compressed suffix arrays structure. Balanced parentheses structure is mainly\n\n515 used to query the succinct tree stored in bit strings.\n\n516 We evaluate our scheme against three popular JSON libraries – JsonCpp [53],\n\n517 JSON for Modern C++ [54], and RapidJSON by measuring RAM usage and\n\n518 elapsed time during construction. If the libraries support querying function-\n\n519 alities, we compare their relevant performance to our SJSON library. With\n\n520 respect to compression, we compare our scheme against the original file size,\n\n521 blank-eliminated JSON file using JSONC [18], and gzip-applied [3] result. For\n\n522 evaluating querying performance, we also consider semi-indexing suggested by\n\n523 Ottaviano and Grossi [16].\n\n524 The source code for SJSON is available at https://github.com/wombatkik5/sjson 525 for reproduction.",
+    "blockRange": [
+      250,
+      266
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 526 4.1. Datasets",
+    "blockRange": [
+      267,
+      267
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "526 4.1. Datasets"
+    ],
+    "text": "527 The experiments were performed on a collection of datasets of both synthetic 528 and real world corpora. We generate synthetic datasets of single possible types 529 in JSON (array, bool, double, int, null, object and string) with number of 530 nodes from 2,000,000 to 100,000,000. With these datasets we intend to illustrate 531 the performance behavior of the libraries on different value types. More details 532 of the real world corpora are described in Table 4.\n\n533\n\n534\n\n535\n\n536\n\n537\n\n538\n\n• Twitter: A list of 20,000 tweets and metadata collected in 2015.\n\n• SNLI [55]: The Stanford Natural Language Inference corpus is a collection of human-written English sentences coupled with semantic metadata.\n\n• Citylots [56]: This dataset is a JSON converted document of the City- Lots spatial data layer, a representation of the City and County of San Francisco’s Subdivision parcels.",
+    "blockRange": [
+      268,
+      277
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "526 4.1. Datasets",
+      "• Citylots [56]: This dataset is a JSON converted document of the City- Lots spatial data layer, a representation of the City and County of San Francisco’s Subdivision parcels."
+    ],
+    "text": "25",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0052",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "526 4.1. Datasets",
+      "• Citylots [56]: This dataset is a JSON converted document of the City- Lots spatial data layer, a representation of the City and County of San Francisco’s Subdivision parcels."
+    ],
+    "text": "| Corpus | Nodes | Size (MB) |\n| --- | --- | --- |\n| Twitter | 3,249,499 | 90 |\n| SNLI | 6,757,124 | 465 |\n| Citylots | 13,805,883 | 181 |\n| DBLP | 64,714,826 | 1,741 |\n| 150JS-evaluation | 420,358,521 | 4,910 |\n| 150JS-training | 878,277,103 | 10,247 |\n\n**Table 4: Overview of the real world datasets used in our experiments.**",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 26,
+    "table": {
+      "rows": 7,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "526 4.1. Datasets",
+      "• Citylots [56]: This dataset is a JSON converted document of the City- Lots spatial data layer, a representation of the City and County of San Francisco’s Subdivision parcels."
+    ],
+    "text": "539 • DBLP [57]: This dataset offers bibliography entries recorded in DBLP [58] 540\tuntil October 2014.\n\n541 • 150JS [59]: For 150,000 JavaScript files, their corresponding parsed AST 542\t(Abstract Syntax Tree)s are collected as two JSON documents: training 543\t(100,000) and evaluation (50,000).",
+    "blockRange": [
+      280,
+      281
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0054",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 544 4.2. Construction Time",
+    "blockRange": [
+      282,
+      282
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "544 4.2. Construction Time"
+    ],
+    "text": "545 Figures 9 and 10 represent construction time of the libraries mentioned 546 above. For all libraries, construction time includes reading a JSON file from 547 disk and constructing auxiliary data structures based on that file in RAM.\n\n548 By examining the tendency of construction time on synthetic documents de-549 scribed in Figure 9b, it is clear that the time is proportional to the number of 550 nodes. As our JSON parsing scheme is derived from that of RapidJSON, we can 551 observe that data structure construction takes most of the construction time. 552 Establishing tree structure is concurrently done while traversing the document. 553 Therefore, it is evident that preparing a succinct data structure for balanced 554 parentheses needs to be further optimized for construction. Although construc-555 tion time is an important factor to process a JSON document, once the library 556 supporting serialization (other than the original JSON document) parses the 557 document it need not reconstruct the whole representation. As mentioned later 558 in Section 4.4, SJSON supports serialization and deserialization of the repre-\n\n26\n\n5\n\nRapidJSON\n\nJsonCpp\n\n4.5 ModernJSON\n\nSemiindex\n\nSJSON\n\n4\n\n3.5\n\n3\n\n2.5\n\n2\n\nConstruction Time (s) 1.5\n\n1\n\n0.5\n\n0\n\narray bool double int null object string Type of Data\n\n(a) n = 10, 000, 000.\n\n45\n\n40\n\n35\n\n30\n\n25\n\n20\n\n15\n\nConstruction Time (s)\n\n10\n\n5\n\n0\n\n0\n\nRapidJSON\n\nJsonCpp\n\nModernJSON\n\nSemiindex\n\nSJSON\n\n20\n\n40\t60\n\nNumber of Nodes (million)\n\n80\n\n100\n\n(b) Varying n.\n\nFigure 9: Construction time of SJSON compared to different libraries, for synthetic data.\n\n27\n\n3.5\n\nRapidJSON\n\nJsonCpp\n\nModernJSON\n\n3 SemiindexSJSON\n\n2.5\n\n2\n\n1.5\n\n1\n\nConstruction Time / Corpus Disk Size 0.5\n\n0\n\nTwitter SNLI CityLots DBLP 150JSe 150JSt Corpus\n\nFigure 10: Relative construction time (with respect to corpus disk size) of SJSON compared to different libraries, for real world corpora.\n\n559 sentation which significantly takes lesser time than construction shown above.560 Therefore, we consider that serializing the encoded representation to disk will 561 mitigate demerits of slower construction time.\n\n562 The experimental environment could not handle 150JS corpora using third-563 party parsers because of insufficient RAM. Also, all the external libraries except 564 RapidJSON could not run on the DBLP corpus, whereas our library is able to 565 handle those documents as well. Since this is one of the merits of processing 566 big data, we claim that our library has a strong point, suitable to handle larger 567 JSON documents, even when the amount of RAM available is small. It is worth 568 mentioning that semi-index could also handle those documents since this library 569 mainly focuses on constructing the tree structure while retaining the original 570 document on disk, not actually constructing the parsed representation.\n\n28\n\n1400\n\nOriginal\n\nRapidJSON\n\nJsonCpp\n\n1200 ModernJSONSemiindex\n\nSJSON\n\n1000\n\n800\n\n600\n\nRAM Usage (MB)\n\n400\n\n200\n\n0\n\narray bool double int null object string Type of Data\n\n(a) n = 10, 000, 000.\n\n6000\n\n5000\n\nRapidJSON\n\nJsonCpp\n\nModernJSON\n\nSemiindex\n\nSJSON\n\n4000\n\n3000\n\nRAM Usage (MB) 2000\n\n1000\n\n0\n\n0\n\n20\n\n40\t60\t80\n\nNumber of Nodes (million)\n\n100\n\n(b) Varying n.\n\nFigure 11: Memory usage of SJSON compared to different libraries, for synthetic data.\n\n29\n\n8\n\nRapidJSON\n\nJsonCpp\n\nModernJSON\n\n7 Semiindex\n\nSJSON\n\n6\n\n5\n\n4\n\n3\n\n2\n\nRAM Usage / Corpus Disk Size\n\n1\n\n0\n\nTwitter SNLI CityLots DBLP 150JSe 150JSt Corpus\n\nFigure 12: Relative memory usage of SJSON (with respect to corpus disk size) compared to different libraries, for real world corpora.",
+    "blockRange": [
+      283,
+      394
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 571 4.3. RAM Usage during Construction",
+    "blockRange": [
+      395,
+      395
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "571 4.3. RAM Usage during Construction"
+    ],
+    "text": "572 Figures 11 and 12 show the main memory usage of SJSON compared to 573 JsonCpp, JSON for Modern C++ and RapidJSON. For visual comparison pur-574 poses, Figure 11 also includes the original file size on disk, while Figure 12 shows 575 the relative ratio of the RAM usage compared to the original disk size.\n\n576 It is evident from the experiments that RapidJSON performs best among 577 the third-party libraries evaluated, and JsonCpp is the worst. Our library, 578 mostly represents the input datasets in strictly less RAM than RapidJSON by 579 up to 91% on synthetic data and 66% on real-world corpora, while outper-580 forming JsonCpp by up to 98% and 84% on synthetic and real-world corpora, 581 respectively. For corpora with pairs containing large string values, our library 582 representation uses more space than RapidJSON, when compression is not ap-583 plied.\n\n584 Our scheme offers a significant improvement in memory efficiency by encod-585 ing JSON values according to its type and data in a compact manner, using total\n\n30\n\n586 memory proportional to the amount of information contained in a JSON file.587 On the other hand, common JSON libraries use fixed-length representations for 588 all JSON values, leading to memory usage proportional to the total number of 589 nodes. RapidJSON, for example, allocates 48 bytes for most values, regardless 590 of type. Array entries are the exception, taking 24 bytes of memory. This ex-591 plains why RapidJSON uses the same amount of memory for most synthetic 592 datasets, except for array. JSON for Modern C++ and JsonCpp show similar 593 behavior. Similar to construction time, RAM usage between the two succinct 594 tree representations does not differ, reflecting the identical theoretic bound.\n\n595 Compared to the conference version of this work [48], the new representation 596 uses about 30% more RAM in some of the synthetic corpora. This is we allocate 597 8 bytes instead of 4 for recording the IDs of the names and string values, to 598 support representing JSON documents with more than 232 different possible 599 strings. Nevertheless, by maintaining the string values efficiently in memory, 600 representations of most of the corpora with strings use less RAM than the 601 conference version.\n\n602 As mentioned in the previous section, all other libraries except ours could 603 not process larger corpora.",
+    "blockRange": [
+      396,
+      402
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 604 4.4. Disk Usage and Serialization Time",
+    "blockRange": [
+      403,
+      403
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "604 4.4. Disk Usage and Serialization Time"
+    ],
+    "text": "605 In Figures 13 and 14 we illustrate the disk usage of SJSON compared to the 606 original file size and to gzip. Our scheme is able to compress a JSON document 607 by up to 61% in synthetic files, and up to 28% in real-world corpora. From 608 the figure, we can observe that disk usage is also proportional to the number 609 of elements in the document. SJSON effectively reduces file size especially for 610 array and object.\n\n611 Although our compression is not as good as gzip with sizes about 2 to 9 612 times larger, it is easier to reload the compressed file generated by SJSON back 613 to memory than to decompress and parse the gzipped file. Note that once 614 deserialized in RAM, we do not need to maintain the content stored on disk for 615 future use. We also provide gzipped result of the SJSON serialization, which\n\n31\n\n160\n\nOriginal\n\ngzip\n\nBSON\n\n140 Semiindex\n\nSJSON\n\nSJSON+gzip\n\n120\n\n100\n\n80\n\n60\n\nDisk Usage (MB)\n\n40\n\n20\n\n0\n\narray bool double int null object string Type of Data\n\n(a) n = 10, 000, 000.\n\n1400\n\n1200\n\n1000\n\nOriginal\n\ngzip\n\nBSON\n\nSemiindex\n\nSJSON\n\nSJSON+gzip\n\n800\n\n600\n\nDisk Usage (MB)\n\n400\n\n200\n\n0\n\n0\n\n20\n\n40\t60\t80 Number of Nodes (million)\n\n100\n\n(b) Varying n.\n\nFigure 13: Disk usage of SJSON compared to the original file size and to gzip, for synthetic data.\n\n32\n\n12000\n\nOriginal\n\ngzip\n\nBSON\n\nSemiindex\n\n10000 SJSON\n\nSJSON+gzip\n\n8000\n\n6000\n\nDisk Usage (MB) 4000\n\n2000\n\n0\n\nTwitter SNLI CityLots DBLP 150JSe 150JSt Corpus\n\nFigure 14: Disk usage of SJSON compared to the original file size and to gzip, for real world corpora.\n\n616 further reduces the disk usage without penalizing the performance.\n\n617 It is shown in the figure that BSON decreases disk usage by up to 33%. 618 Unfortunately, the BSON library provided by MongoDB was not able to convert 619 most of the real-world datasets, since it only supports UTF-8 characters.",
+    "blockRange": [
+      404,
+      461
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0060",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "604 4.4. Disk Usage and Serialization Time"
+    ],
+    "text": "| Corpus | Time (s) |\n| --- | --- |\n| array bool double int null object string | 0.148<br>0.204<br>0.255<br>0.238<br>0.214<br>0.211<br>0.338 |",
+    "blockRange": [
+      462,
+      462
+    ],
+    "page": 33,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0061",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "604 4.4. Disk Usage and Serialization Time"
+    ],
+    "text": "| Corpus | Time (s) |\n| --- | --- |\n| Twitter SNLI Citylots DBLP 150JS-evaluation 150JS-training | 0.168<br>1.345<br>0.472<br>3.168<br>11.17<br>52.76 |\n\n**Table 5: Serialization time of SJSON.**",
+    "blockRange": [
+      463,
+      463
+    ],
+    "page": 33,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "604 4.4. Disk Usage and Serialization Time"
+    ],
+    "text": "Table 5 summarizes serialization time of SJSON processed result. We can\n\n620\n\n33\n\n621 see that time needed to serialize corpora is proportional to their size.",
+    "blockRange": [
+      464,
+      467
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0063",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 622 4.5. Query Time",
+    "blockRange": [
+      468,
+      468
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "622 4.5. Query Time"
+    ],
+    "text": "623 In Section 3.3 several types of queries are discussed, and SJSON implements 624 most of those emulated as tree operations supported in the SDSL library.\n\nCorpus\tlistObjNames getObjValue cntArrElems getArrValue string (n = 10, 000, 000) 209\t17.2\t-\t-",
+    "blockRange": [
+      469,
+      470
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0065",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "622 4.5. Query Time"
+    ],
+    "text": "| Twitter | 89.3 | 16.8 | 9.8 | 19.8 |\n| --- | --- | --- | --- | --- |\n| SNLI | 106 | 17.2 | 10.3 | 20.7 |\n| CityLots | 135 | 16.7 | 9.8 | 20.6 |\n| DBLP | 131 | 16.8 | 10.2 | 19.7 |\n| 150JS-evaluation | 92.6 | 17.1 | 9.9 | 20.9 |\n| 150JS-training | 94.4 | 17.3 | 10.1 | 20.8 |",
+    "blockRange": [
+      471,
+      471
+    ],
+    "page": 34,
+    "table": {
+      "rows": 6,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "622 4.5. Query Time"
+    ],
+    "text": "Table 6: Query time of SJSON. Units are in microseconds.\n\n625 Table 6 exhibits the query time experimental results of SJSON. Queries are 626 invoked in various document locations, and their average time is calculated. For 627 some corpora where arrays do not exist, only the object queries are run in the 628 experiments. The time is mostly the same regardless of the location each query 629 handles, because tree-navigational queries take constant time. Additionally, 630 pointing the exact location in the bit indexed array takes constant time as well, 631 by the constant-time implementation rank and select operations. For the 632 listObjNames queries, the actual experimental time is highly affected by the 633 degree of each element accessed.\n\n634 We have also emulated the relevant queries as the native operations sup-635 ported by the other libraries – JsonCpp, JSON for Modern C++, and RapidJ-636 SON. Figure 15 shows comparison of query time in the Twitter corpus among 637 the four libraries. Since the succinct tree representation are slower in supporting 638 the tree navigational operations compared to the pointer-based representations, 639 our representation mostly gives the worse performance in query time. Nonethe-640 less, the SJSON library allows querying through a large document which other\n\n34\n\n1000\n\nRapidJSON\n\nJsonCpp\n\nModernJSON\n\nSJSON\n\n100\n\n10\n\nQuery Time (microseconds)\n\n1\n\nlistObjNames getObjValue cntArrElems getArrValue Query Type\n\nFigure 15: Query time of SJSON in the Twitter corpus, compared to different libraries.\n\n641 frameworks fail to process, with almost identical processing time regardless of 642 the size of the document.\n\n643 Semi-index supports retrieval of values in an arbitrary location when a name 644 is given. This is done by traversing the whole tree with the assistance of the 645 constructed index. Although our library does not explicitly support the whole 646 traversal as of now, it is remarkable that emulation of traversal would guarantee 647 similar query time to that of semi-index.",
+    "blockRange": [
+      472,
+      488
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0067",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 648 4.6. Splitting the Document into a Collection of Chunks",
+    "blockRange": [
+      489,
+      489
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "649 Even though maintaining large size documents is one of the merits of our 650 representation, to improve the RAM usage further, we also experimented by 651 splitting a large JSON document into a collection of smaller chunks. More 652 specifically, we performed several experiments based on chunk division, where a 653 single JSON document acting as a corpus is divided into multiple smaller chunks.654 Each chunk has its own concrete representation of a tree and arrays, while all 655 the chunks are connected as children of a virtual root node. (In all our datasets,\n\n35\n\ntags\n\nprice: 32.99 on sale: true\n\nid: 32450 name: “Toaster”\n\nstock\n\n“Kitchen” “Appliances”\n\nwarehouse: 300 store: 20\n\nFigure 16: Document tree structure corresponding to the sample JSON document shown in Figure 2 divided into 2 chunks.",
+    "blockRange": [
+      490,
+      498
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0069",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "| Corpus | Time (s) | Ratio |\n| --- | --- | --- |\n| string (n = 10, 000, 000) SNLI DBLP | 5.29<br>7.78<br>43.8 | 1.11<br>1.13<br>1.26 |\n\n**Table 7: Construction time of SJSON with chunk division enabled.**",
+    "blockRange": [
+      499,
+      499
+    ],
+    "page": 36,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "656 the tree structure is fairly shallow, with small depth, and hence this simple 657 modification is enough to split the large document into several smaller chunks.) 658 This enables efficient RAM usage and large-scale document processing because 659 we do not need to maintain and store all the intermediate representations to 660 make queries work. Nevertheless, this may increase the disk size, given that 661 representations of chunks do not share pre-constructed names and stringValues 662 arrays. By adding a virtual root node to the entire tree structure, each part of 663 a document is considered as a child tree with its own suite of arrays. Figure 16 664 exhibits a document tree structure consisting of two JSON chunks.\n\n665 We tested the effect of chunk division using both synthetic and real-world 666 corpora. For synthetic dataset, we divided the string corpus (n = 10, 000, 000, 667 disk size 111MB) into 10 chunks. For real-world corpora, we chose SNLI and 668 DBLP, each divided into 50 and 100 chunks, respectively.\n\n669 Since no intermediate procedure other than the serialization is needed, the 670 construction time is almost identical to that of the original version, as in Table 7.\n\n36",
+    "blockRange": [
+      500,
+      503
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0071",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "| Corpus | RAM Usage (MB) | Ratio |\n| --- | --- | --- |\n| string (n = 10, 000, 000) SNLI DBLP | 29<br>29<br>62 | 0.18<br>0.06<br>0.03 |",
+    "blockRange": [
+      504,
+      504
+    ],
+    "page": 37,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "**Table 8: Memory usage of SJSON with chunk division enabled.**\n\n| Corpus | Disk Usage (MB) | Ratio |\n| --- | --- | --- |\n| string (n = 10, 000, 000) SNLI DBLP | 144<br>496<br>1,877 | 1.23<br>1.09<br>1.03 |",
+    "blockRange": [
+      505,
+      505
+    ],
+    "page": 37,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "648 4.6. Splitting the Document into a Collection of Chunks"
+    ],
+    "text": "Table 9: Disk usage of SJSON with chunk division enabled.\n\n671 From Table 8 it is clear that chunk division allows only a portion of RAM is 672 needed to process the whole document. This intermediate representation is 673 flushed to disk, so only a small amount of RAM is required even for a big 674 JSON document. Note that these ratios are not inversely proportional to the 675 number of chunks, since duplicate values among two individual chunks are not 676 considered identical in the representation.\n\n677 We have noticed negligible serialization and query time difference from the 678 original representation since only one extra tree operation needs to be done.679 For queries, we assume that the entire data structure is already loaded into the 680 RAM so that no extra de-serialization is needed during query processing. But 681 as one can imagine, if the representation is not in the RAM, then the chunk 682 division approach will support the queries significantly faster as it only needs to 683 load a small portion of the data structure into the RAM to answer the query.",
+    "blockRange": [
+      506,
+      508
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 684 4.7. String Compression",
+    "blockRange": [
+      509,
+      509
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "685 We also integrated compressed suffix array data structure to the SJSON 686 library, so that string values could be compressed efficiently while naive query 687 support is guaranteed. In this subsection, we illustrate the details when the 688 string compression is enabled, by comparing the experimental result to the\n\n37",
+    "blockRange": [
+      510,
+      511
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0076",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "| Corpus | Time (s) | Ratio |\n| --- | --- | --- |\n| string (n = 10, 000, 000) Twitter SNLI CityLots | 11.2<br>13.3<br>135<br>17.7 | 2.35<br>5.99<br>18.3<br>1.61 |\n\n**Table 10: Construction time of SJSON with string compression enabled.**",
+    "blockRange": [
+      512,
+      512
+    ],
+    "page": 38,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "689 original representation.\n\n690 Table 10 denotes construction time when string compression is applied to 691 some of the corpora. Following the tendency of the theoretic time bounds sug-692 gested in Section 2.4, when a JSON document contains a large portion of strings, 693 constructing its compressed suffix array takes most of the construction time.694 One alternative way to compress the stringValues array is to apply general-695 purpose compression schemes, however, the core penalty of this method is that 696 the compressed form does not support random access without explicit decom-697 pression, which is significant overhead while querying.",
+    "blockRange": [
+      513,
+      514
+    ],
+    "page": 38
+  },
+  {
+    "id": "c0078",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "| Corpus | Disk Usage (MB) | Ratio |\n| --- | --- | --- |\n| string (n = 10, 000, 000) Twitter SNLI CityLots | 133<br>49<br>240<br>106 | 1.14<br>0.72<br>0.53<br>0.95 |\n\n**Table 11: Disk usage of SJSON with string compression enabled.**",
+    "blockRange": [
+      515,
+      515
+    ],
+    "page": 38,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "698 Additional string compression using compressed suffix arrays drastically de-699 creases the overall disk size – even competitive to gzipped compression – if the 700 original corpus contains a high portion of strings, summarized in Table 11. We 701 claim that most JSON documents contain a large number of strings so that 702 applying string compression to those guarantees less disk usage.\n\n703 If no string compression is applied, extracting an arbitrary string value from 704 the stringValues array does not rely on the length of the value. Nevertheless,\n\n38\n\nCorpus\tlistObjNames getObjValue cntArrElems getArrValue string (n = 10, 000, 000) 216\t152\t-\t-",
+    "blockRange": [
+      516,
+      519
+    ],
+    "page": 38
+  },
+  {
+    "id": "c0080",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "| Twitter | 92 | 158 | 10.6 | 143 |\n| --- | --- | --- | --- | --- |\n| SNLI | 108 | 195 | 10.7 | 215 |",
+    "blockRange": [
+      520,
+      520
+    ],
+    "page": 39,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "684 4.7. String Compression"
+    ],
+    "text": "CityLots\t137\t144\t11.1\t189\n\nTable 12: Query time of SJSON with string compression enabled. Units are in microseconds.\n\n705 as dealt in Section 2.4, extracting a string from the compressed suffix array 706 takes linear time proportional to the desired length of the string. This affects 707 query time, which is illustrated in Table 12. Answers to the queries had 6 to 8 708 characters in average.",
+    "blockRange": [
+      521,
+      523
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0082",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 709 5. Conclusion and Future Work",
+    "blockRange": [
+      524,
+      524
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "709 5. Conclusion and Future Work"
+    ],
+    "text": "710 JSON is the de facto prevalent data interchange document format for data 711 transmission on web service APIs, besides being used to store or represent struc-712 tured data in many modern software systems. However, no well-known queriable 713 compression scheme tailored for JSON exists yet. In this paper, we have en-714 gineered and implemented SJSON, a succinct representation and compression 715 scheme for parsing and storing JSON documents in a memory-efficient manner.716 Our library is able to consistently represent JSON documents across a range 717 of synthetic and real-world datasets in up to 91% less RAM compared to popular 718 libraries, most often using less space than the original file size. Furthermore, 719 the empirical analysis shows that SJSON generated compressed files occupy up 720 to 41% smaller space than the original document. In addition to the merits 721 above, by using succinct tree structures, this suggested representation supports 722 traversal and retrieval queries efficiently.\n\n723 There still are details that could be improved in the library to further en-724 hance its performance in time efficiency and conciseness.\n\n725 Supporting Other Formats. Moreover, it would be feasible to support other 726 semi-structured document formats in the library, such as XML described before.\n\n39\n\n727 For instance, XMill [25], TREECHOP [26], XQueC [27] and XBZipIndex [28] 728 point out compression and querying in XML documents.\n\n729 Dynamic and Online Modification. The second point of interest for future work 730 would be to enrich the functionality to process JSON documents online and 731 dynamic. Since data corpus grows in the era of big data, there are needs to add, 732 remove, or alter elements of a JSON document occasionally. A naive method to 733 support dynamic document processing is to rewrite the original JSON document 734 and reconstruct the whole representation once per relevant modification, which 735 is a significantly burdensome action from both memory and disk perspectives. 736 For the succinct tree representation, utilizing dynamic representation could be 737 an option to consider [52]. Manipulating the bit string indexed array needs 738 several subprocedures. A core reason is that in most cases size of the modified 739 value may differ from its original one, so re-indexing of the array is required.\n\n740 Solving these future works would improve preprocessing time and make the 741 library more appealing from a user standpoint.",
+    "blockRange": [
+      525,
+      531
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0084",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "## 742 References",
+    "blockRange": [
+      532,
+      532
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "743 [1] J. James, Data never sleeps 3.0, https://www.domo.com/blog/2015/08/data-",
+    "blockRange": [
+      533,
+      533
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0086",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "| 744 |  |  | never-sleeps-3-0/ (2015). |  |  |  |  |  |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| 745 [2] P. | B. | Brandtzæg, | Big | data, | for | better | or | worse: |\n| 746 | 90% | of | world’s | data | generated | over | last | two years, |\n| 747 |  |  |  | https://www.sciencedaily.com/releases/2013/05/130522085217.htm |  |  |  |  |\n| 748 |  | (2013). |  |  |  |  |  |  |",
+    "blockRange": [
+      534,
+      534
+    ],
+    "page": 40,
+    "table": {
+      "rows": 5,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "749 [3] J. Ziv, A. Lempel, A universal algorithm for sequential data compression, 750 IEEE Transactions on Information Theory 23 (3) (1977) 337–343.\n\n751 [4] G. J. Jacobson, Succinct static data structures, Ph.D. thesis, Carnegie 752 Mellon University, Pittsburgh, PA, USA, aAI8918056 (1988).\n\n40\n\n753 [5] J. I. Munro, V. Raman, Succinct representation of balanced parentheses 754 and static trees, SIAM Journal on Computing 31 (3) (2001) 762–776.\n\n755 [6] D. Benoit, E. D. Demaine, J. I. Munro, R. Raman, V. Raman, S. S. Rao, 756 Representing trees of higher degree, Algorithmica 43 (4) (2005) 275–292.\n\n757 [7] J. Fischer, V. Heun, A new succinct representation of rmq-information and 758 improvements in the enhanced suffix array, in: International Symposium 759 on Combinatorics, Algorithms, Probabilistic and Experimental Methodolo-760 gies, Springer, 2007, pp. 459–470.\n\n761 [8] V. M¨akinen, G. Navarro, Succinct suffix arrays based on run-length encod-762 ing, in: Annual Symposium on Combinatorial Pattern Matching, Springer, 763 2005, pp. 45–56.\n\n764 [9] T. Bray, J. Paoli, C. Sperberg-McQueen, E. Maler, F. Yergeau, Extensible 765 markup language (xml) 1.0., World Wide Web Consortium.\n\n766 [[10] T. Bray, The javascript object notation (json) data interchange format,](https://www.rfc-editor.org/rfc/rfc7159.txt) 767 RFC 7159, RFC Editor (March 2014).\n\n768 URL [https://www.rfc-editor.org/rfc/rfc7159.txt](https://www.rfc-editor.org/rfc/rfc7159.txt)\n\n769 [11] J. C. Anderson, J. Lehnardt, N. Slater, CouchDB: The Definitive Guide 770 Time to Relax, 1st Edition, O’Reilly Media, Inc., 2010.\n\n771 [12] K. Chodorow, M. Dirolf, MongoDB: The Definitive Guide, 1st Edition, 772 O’Reilly Media, Inc., 2010.\n\n773 [[13] Bson (binary json): Specification.](http://bsonspec.org/spec.html)\n\n774 URL [http://bsonspec.org/spec.html](http://bsonspec.org/spec.html)\n\n775 [14] T. Inc., Twitter developers documentation on rest apis, 776 https://dev.twitter.com/rest/public (2016).\n\n777 [15] I. Google, Using json in the google data protocol, 778 https://developers.google.com/gdata/docs/json (2014).\n\n41\n\n779 [16] G. Ottaviano, R. Grossi, Semi-indexing semi-structured data in tiny space, 780 in: Proceedings of the 20th ACM International Conference on Information 781 and Knowledge Management, ACM, 2011, pp. 1485–1494.\n\n782 [17] T. Rincy, R. Rajesh, Space efficient structures for json documents, Inter-783 national Journal of Computer Engineering and Technology 5 (12) (2014) 784 148–153.\n\n785 [18] T. C. Casas, Jsonc-json compressor and decompressor, 786 https://github.com/tcorral/jsonc (2015).\n\n787 [19] L. P. Deutsch, Deflate compressed data format specification version 1.3.\n\n788 [20] G. Jacobson, Space-efficient static trees and graphs, in: 30th Annual Sym-789 posium on Foundations of Computer Science, IEEE, 1989, pp. 549–554.\n\n790 [21] A. Doan, A. Halevy, Z. Ives, Principles of Data Integration, 1st Edition, 791 Morgan Kaufmann Publishers Inc., San Francisco, CA, USA, 2012.\n\n792 [22] F. Maddix, Books, http://www.cems.uwe.ac.uk/ fj-maddix/Books.xml.\n\n793 [23] J. Clark, S. DeRose, et al., Xml path language (xpath) version 1.0., World 794 Wide Web Consortium.\n\n795 [24] D. Draper, P. Fankhauser, M. Fern´andez, A. Malhotra, K. Rose, M. Rys, 796 J. Sim´eon, P. Wadler, Xquery 1.0 and xpath 2.0 formal semantics, World 797 Wide Web Consortium.\n\n798 [25] H. Liefke, D. Suciu, Xmill: an efficient compressor for xml data, in: ACM 799 Sigmod Record, Vol. 29, ACM, 2000, pp. 153–164.\n\n800 [26] G. Leighton, T. M¨uldner, J. Diamond, Treechop: a tree-based query-able 801 compressor for xml, in: Proceedings of the Ninth Canadian Workshop on 802 Information Theory (CWIT 2005), Citeseer, 2005, pp. 115–118.\n\n803 [27] A. Arion, A. Bonifati, G. Costa, S. D’Aguanno, I. Manolescu, A. Pugliese, 804 Xquec: Pushing queries to compressed xml data, in: Proceedings of the\n\n42\n\n805 29th International Conference on Very large Data Bases, VLDB Endow-806 ment, 2003, pp. 1065–1068.\n\n807 [28] P. Ferragina, F. Luccio, G. Manzini, S. Muthukrishnan, Compressing and 808 searching xml data via two zips, in: Proceedings of the 15th International 809 Conference on World Wide Web, ACM, 2006, pp. 751–760.\n\n810 [29] A. Kapoulkine, pugixml, https://pugixml.org (2006).\n\n811 [30] O. Delpratt, S. Joannou, N. Rahman, R. Raman, The sixml project: Six-812 dom 1.2.\n\n813 [31] K. S. Beyer, V. Ercegovac, R. Gemulla, A. Balmin, M. Eltabakh, C.-C.814 Kanne, F. Ozcan, E. J. Shekita, Jaql: A scripting language for large scale 815 semistructured data analysis, in: Proceedings of VLDB Conference, 2011.\n\n816 [32] D. Florescu, G. Fourny, Jsoniq: The history of a query language, 817 IEEE Internet Computing 17 (5) (2013) 86–90. [doi:http://doi.](http://dx.doi.org/http://doi.ieeecomputersociety.org/10.1109/MIC.2013.97)818 [ieeecomputersociety.org/10.1109/MIC.2013.97](http://dx.doi.org/http://doi.ieeecomputersociety.org/10.1109/MIC.2013.97).\n\n819 [33] D. Clark, Compact pat trees.\n\n820 [34] J. I. Munro, Tables, in: International Conference on Foundations of Soft-821 ware Technology and Theoretical Computer Science, Springer, 1996, pp.822 37–42.\n\n823 [35] D. Arroyuelo, R. C´anovas, G. Navarro, K. Sadakane, Succinct trees in",
+    "blockRange": [
+      535,
+      573
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0088",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "| 824 | practice, in: Proceedings of the Meeting on Algorithm Engineering & Ex- |\n| --- | --- |\n| 825 | permiments, Society for Industrial and Applied Mathematics, 2010, pp. |\n| 826 | 84–97. |",
+    "blockRange": [
+      574,
+      574
+    ],
+    "page": 43,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0089",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "827 [36] J. Jansson, K. Sadakane, W.-K. Sung, Ultra-succinct representation of or-828 dered trees with applications, Journal of Computer and System Sciences 829 78 (2) (2012) 619–631.\n\n830 [37] J. Ziv, A. Lempel, Compression of individual sequences via variable-rate 831 coding, IEEE transactions on Information Theory 24 (5) (1978) 530–536.\n\n43\n\n832 [38] T. A. Welch, A technique for high-performance data compression, Com-833 puter 17 (6) (1984) 8–19.\n\n834 [39] P. Weiner, Linear pattern matching algorithms, in: 14th Annual Sympo-835 sium on Switching and Automata Theory, IEEE, 1973, pp. 1–11.\n\n836 [40] U. Manber, G. Myers, Suffix arrays: a new method for on-line string 837 searches, SIAM Journal on Computing 22 (5) (1993) 935–948.\n\n838 [41] R. Grossi, J. S. Vitter, Compressed suffix arrays and suffix trees with appli-839 cations to text indexing and string matching, SIAM Journal on Computing 840 35 (2) (2005) 378–407.\n\n841 [42] P. Ferragina, G. Manzini, Indexing compressed text, Journal of the ACM 842 (JACM) 52 (4) (2005) 552–581.\n\n843 [43] M. Burrows, D. J. Wheeler, A block-sorting lossless data compression al-844 gorithm.\n\n845 [44] R. Grossi, A. Gupta, J. S. Vitter, High-order entropy-compressed text in-",
+    "blockRange": [
+      575,
+      584
+    ],
+    "page": 43
+  },
+  {
+    "id": "c0090",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "| 846 | dexes, in: Proceedings of the Fourteenth Annual ACM-SIAM Symposium |\n| --- | --- |\n| 847 | on Discrete algorithms, Society for Industrial and Applied Mathematics, |\n| 848 | 2003, pp. 841–850. |",
+    "blockRange": [
+      585,
+      585
+    ],
+    "page": 44,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "849 [45] F. Claude, G. Navarro, A. Ord´onez, The wavelet matrix: An efficient 850 wavelet tree for large alphabets, Information Systems 47 (2015) 15–32.\n\n851 [46] P. Ferragina, G. Manzini, V. M¨akinen, G. Navarro, Compressed representa-852 tions of sequences and full-text indexes, ACM Transactions on Algorithms 853 (TALG) 3 (2) (2007) 20.\n\n854 [47] D. Okanohara, K. Sadakane, Practical entropy-compressed rank/select dic-",
+    "blockRange": [
+      586,
+      588
+    ],
+    "page": 44
+  },
+  {
+    "id": "c0092",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "<table>\n<tr><th>855</th><th>tionary, in: Proceedings of the Meeting on Algorithm Engineering &amp; Ex-</th></tr>\n<tr><td>856</td><td>permiments, Society for Industrial and Applied Mathematics, 2007, pp.</td></tr>\n<tr><td>857</td><td>60–70.</td></tr>\n<tr><td colspan=\"2\">44</td></tr>\n</table>",
+    "blockRange": [
+      589,
+      589
+    ],
+    "page": 44,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "858 [48] E. Anjos, J. Lee, S. R. Satti, Sjson: A succinct representation for javascript 859 object notation documents, in: 2016 Eleventh International Conference on 860 Digital Information Management (ICDIM), IEEE, 2016, pp. 173–178.\n\n861 [49] Tencent, Rapidjson, https://github.com/miloyip/rapidjson (2015).\n\n862 [50] S. Gog, T. Beller, A. Moffat, M. Petri, From theory to practice: Plug and 863 play with succinct data structures, in: 13th International Symposium on 864 Experimental Algorithms (SEA 2014), 2014, pp. 326–337.\n\n865 [51] S. Vigna, Broadword implementation of rank/select queries, in: Interna-866 tional Workshop on Experimental and Efficient Algorithms, Springer, 2008, 867 pp. 154–168.\n\n868 [52] G. Navarro, K. Sadakane, Fully functional static and dynamic succinct 869 trees, ACM Transactions on Algorithms (TALG) 10 (3) (2014) 16.\n\n870 [53] B. Lepilleur, JsonCpp, https://github.com/open-source-parsers/jsoncpp 871 (2016).\n\n872 [54] N. Lohmann, JSON for Modern C++, https://github.com/nlohmann/json",
+    "blockRange": [
+      590,
+      596
+    ],
+    "page": 45
+  },
+  {
+    "id": "c0094",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "| 873 | (2016). 874 [55] S. R. Bowman, G. Angeli, C. Potts, C. D. Manning, A large an- |\n| --- | --- |\n| 875 | notated corpus for learning natural language inference, arXiv preprint |\n| 876 | arXiv:1508.05326. |",
+    "blockRange": [
+      597,
+      597
+    ],
+    "page": 45,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "877 [56] M. Zeiss, City lots san francisco, https://github.com/zeMirco/sf-city-lots-878 json (2012).\n\n879 [57] E. Demaine, M. Hajiaghayi, Bigdnd: Big dynamic network data, 880 http://projects.csail.mit.edu/dnd/DBLP/ (2014).\n\n881 [58] M. Ley, The dblp computer science bibliography: Evolution, research is-",
+    "blockRange": [
+      598,
+      600
+    ],
+    "page": 45
+  },
+  {
+    "id": "c0096",
+    "type": "table",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "<table>\n<tr><th>882</th><th>sues, perspectives, in: International Symposium on String Processing and</th></tr>\n<tr><td>883</td><td>Information Retrieval, Springer, 2002, pp. 1–10.</td></tr>\n<tr><td colspan=\"2\">45</td></tr>\n</table>",
+    "blockRange": [
+      601,
+      601
+    ],
+    "page": 45,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0097",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "742 References"
+    ],
+    "text": "884 [59] V. Raychev, P. Bielik, M. Vechev, A. Krause, Learning programs from noisy 885 data, in: ACM SIGPLAN Notices, Vol. 51, ACM, 2016, pp. 761–774.\n\n46",
+    "blockRange": [
+      602,
+      603
+    ],
+    "page": 46
+  }
+]

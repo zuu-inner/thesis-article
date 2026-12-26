@@ -4,31 +4,35 @@
 > draft (English), dan aturan pelabelan. Semua angka traceable ke
 > `evidence-ledger.csv` / raw exhibit (bukan laporan PR #79).
 >
-> **Status 2026-12-04:** isi diagram dan caption telah direvisi pada pass
-> bimbingan. Sumber kebenaran caption adalah `drafts/article-draft.md`;
-> rincian perubahan ada di
+> **Status 2026-12-17:** isi diagram dan caption telah direvisi pada pass
+> bimbingan; seluruh konektor alur kemudian diberi deskripsi proses singkat
+> tanpa mengubah urutan semantik atau struktur START/END. Sumber kebenaran
+> caption adalah `drafts/article-draft.md`; rincian perubahan awal ada di
 > `drafts/final-audit/supervision-revision-2026-12-04.md`.
 
 ## A. Diagram (Mermaid → SVG, Pele) — `article/scripts/Grapher/diagram/`
 
 CLI: `npm run Grapher -- <input.mmd> <output.svg> <theme.css>` (di
-`article/scripts/`, tema `Grapher/themes/academic.css`). Singular folder
-`diagram/` (folder `diagrams/` plural kosong didokumentasikan; tidak dipakai).
+`article/scripts/`, tema `Grapher/themes/academic.css`). Master SVG berada di
+`article/assets/images/fig*.svg`; rasterizer membaca dimensi intrinsik dari
+root SVG. Singular folder `diagram/` (folder `diagrams/` plural kosong
+didokumentasikan; tidak dipakai).
 
 | File | Konten | Dipakai |
 |---|---|---|
-| `fig1-boundaries.mmd` | flowchart TD: satu request path di saq-report; toggle engine V8 JSON.parse vs ZE on-demand; tiga kolom boundary paralel (A–C access pattern, D repository, E HTTP endpoint); node evaluasi "Compare ZE against V8 ... V8 is the baseline"; START/END | Fig. 1 (Methods §2.2) |
-| `fig2-measurement-protocol.mmd` | flowchart: warmup → 15 round terukur dengan rotasi urutan path → agregasi round → parity gate phase E → raw exhibit + record → validator → evidence ledger; START/END; tanpa node timestamp | Fig. 2 (Methods §2.3–2.4) |
-| `fig3-decision-flow.mmd` | flowchart TD: round medians → estimand S → paired bootstrap (B = 10.000) → interval 95% → tiga cabang posisi interval terhadap 1 → claim discipline per cell; START/END | Fig. 3 (Methods §2.4) |
+| `fig1-boundaries.mmd` | flowchart TD: satu request path di saq-report; toggle engine V8 JSON.parse vs ZE on-demand; tiga kolom boundary paralel (A–C access pattern, D repository, E HTTP endpoint); node evaluasi "Compare ZE against V8 ... V8 is the baseline"; setiap konektor berlabel proses; START/END | Fig. 1 (Methods §2.2) |
+| `fig2-measurement-protocol.mmd` | flowchart: warmup → 15 round terukur dengan rotasi urutan path → agregasi round → parity gate phase E → raw exhibit + record → validator → evidence ledger; setiap konektor berlabel proses; START/END; tanpa node timestamp | Fig. 2 (Methods §2.3–2.4) |
+| `fig3-decision-flow.mmd` | flowchart TD: round medians → estimand S → paired bootstrap (B = 10.000) → interval 95% → tiga cabang posisi interval terhadap 1 → claim discipline per cell; setiap konektor berlabel proses; START/END | Fig. 3 (Methods §2.4) |
 
 Catatan: diagram digenerate dengan bantuan agent (AI-assisted) — dicantumkan
 pada caption/declaration sesuai AI Policy. Sejak 2026-12-04 semua diagram
 memakai node START/END berbentuk `([...])` dan tidak memakai em dash.
 
-Ukuran final 2026-12-04 (kanvas CSS px, teks efektif pada ukuran tampil):
-Figure 1 722 x 629 (8,5 pt), Figure 2 526 x 830 (8,3 pt), Figure 3
-660 x 610 (9,3 pt); rasterisasi `--scale 10` menghasilkan 1.082-1.220 dpi.
-Chart Matplotlib memakai font dasar 10 pt dan tampil pada 8,4-8,8 pt.
+Ukuran final 2026-12-17 (kanvas CSS px, teks node dan label konektor efektif
+pada ukuran tampil): Figure 1 714 x 780 (8,6 pt), Figure 2 500 x 827 (8,3 pt),
+Figure 3 632 x 737 (9,3 pt); rasterisasi `--scale 10` menghasilkan
+1.084-1.216 dpi. Chart Matplotlib memakai font dasar 10 pt dan tampil pada
+8,4-8,8 pt.
 
 ## B. Chart (Matplotlib, bukan Seaborn) — `article/scripts/Charter/main.py`
 

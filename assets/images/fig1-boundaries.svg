@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 714 780" width="714" height="780" style="--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,Arial, Helvetica, sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart">
+<style><![CDATA[
+.pele {
+    /* Background */
+    --pele-bg: #ffffff;
+
+    /* Typography */
+    --pele-fg: #000000;
+    --pele-fg-on-light: #000000;
+    --pele-fg-on-dark: #ffffff;
+    --pele-muted: #333333;
+
+    /* Lines and borders */
+    --pele-line: #000000;
+    --pele-border: #000000;
+
+    /* Node surfaces */
+    --pele-surface: #ffffff;
+    --pele-surface-alt: #ffffff;
+
+    /* Accent and critical */
+    --pele-accent: #000000;
+    --pele-critical: #000000;
+
+    /* Typography */
+    --pele-font: Arial, Helvetica, sans-serif;
+    --pele-font-mono: "Courier New", monospace;
+
+    --pele-title-weight: bold;
+    --pele-heading-weight: bold;
+    --pele-bold-weight: bold;
+
+    /* Monochrome palettes */
+    --pele-series-1: #000000;
+    --pele-series-2: #000000;
+    --pele-series-3: #000000;
+    --pele-series-4: #000000;
+    --pele-series-5: #000000;
+    --pele-series-6: #000000;
+    --pele-series-7: #000000;
+    --pele-series-8: #000000;
+}
+
+/* Typography */
+.pele-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+.pele-edge-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Keep connector descriptions at the same nominal size as node labels.
+   The renderer sizes its background rectangles for a 12 px edge label, so the
+   text uses a white halo instead of that undersized rectangle. */
+.pele-edge-label text {
+    font-size: 14px;
+    paint-order: stroke fill;
+    stroke: #ffffff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+.pele-edge-label rect {
+    fill: transparent;
+}
+
+.pele-title,
+.pele-cluster-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Edges */
+.pele-edge {
+    color: #000000;
+}
+
+/* SVG background */
+.pele {
+    background: #ffffff;
+}
+
+/* Geometry */
+.pele-node rect:not([rx]),
+.pele-node rect[rx="0"] {
+    rx: 4px;
+    ry: 4px;
+}
+]]></style><g class="pele-clusters"><g class="pele-cluster" data-id="SG3"><rect x="489.23" y="262" width="208.27" height="256" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/></g><g class="pele-cluster" data-id="SG2"><rect x="233.92" y="300.5" width="243.31" height="179" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/></g><g class="pele-cluster" data-id="SG1"><rect x="16" y="262" width="205.92" height="256" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/></g></g><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_START_INPUT_0"><path d="M355.58,61L355.58,86"/><path class="pele-marker" d="M355.58,93L352.22,85L358.94,85Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_A_B_0"><path d="M118.96,344L118.96,376"/></g><g class="pele-edge" data-id="L_B_C_0"><path d="M118.96,421L118.96,453"/></g><g class="pele-edge" data-id="L_D1_D2_0"><path d="M355.58,382.5L355.58,414.5"/></g><g class="pele-edge" data-id="L_E1_E2_0"><path d="M593.37,344L593.37,369"/><path class="pele-marker" d="M593.37,376L590.01,368L596.73,368Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_E2_E3_0"><path d="M593.37,421L593.37,446"/><path class="pele-marker" d="M593.37,453L590.01,445L596.73,445Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_OUTPUT_END_0"><path d="M355.58,687L355.58,712"/><path class="pele-marker" d="M355.58,719L352.22,711L358.94,711Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_INPUT_TOGGLE_0"><path d="M355.58,138L355.58,163"/><path class="pele-marker" d="M355.58,170L352.22,162L358.94,162Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_TOGGLE_SG1_0"><path d="M316.82,230C316.82,230.63 118.96,231.88 118.96,232.5L118.96,255"/><path class="pele-marker" d="M118.96,262L115.6,254L122.32,254Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_TOGGLE_SG2_0"><path d="M355.58,230L355.58,293.5"/><path class="pele-marker" d="M355.58,300.5L352.22,292.5L358.94,292.5Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_TOGGLE_SG3_0"><path d="M394.33,230C394.33,230.63 593.37,231.88 593.37,232.5L593.37,255"/><path class="pele-marker" d="M593.37,262L590.01,254L596.73,254Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_SG1_EVAL_0"><path d="M118.96,518L118.96,542.5C118.96,542.63 299.32,542.88 299.32,543"/><path class="pele-marker" d="M299.32,550L295.96,542L302.68,542Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_SG2_EVAL_0"><path d="M355.58,479.5L355.58,543"/><path class="pele-marker" d="M355.58,550L352.22,542L358.94,542Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_SG3_EVAL_0"><path d="M593.37,518L593.37,542.5C593.37,542.63 411.83,542.88 411.83,543"/><path class="pele-marker" d="M411.83,550L408.47,542L415.19,542Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_EVAL_OUTPUT_0"><path d="M355.58,610L355.58,635"/><path class="pele-marker" d="M355.58,642L352.22,634L358.94,634Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-cluster-titles"><g class="pele-cluster-title" data-id="SG3"><text fill="none" stroke="color-mix(in srgb,var(--_a) 50%,var(--_bg))" stroke-width="5" stroke-linejoin="round" x="558.87" y="285.4" text-anchor="middle">E: HTTP endpoint</text><text class="pele-cluster-label" fill="var(--_m)" x="558.87" y="285.4" text-anchor="middle">E: HTTP endpoint</text></g><g class="pele-cluster-title" data-id="SG2"><text fill="none" stroke="color-mix(in srgb,var(--_a) 50%,var(--_bg))" stroke-width="5" stroke-linejoin="round" x="304.71" y="323.9" text-anchor="middle">D: repository layer</text><text class="pele-cluster-label" fill="var(--_m)" x="304.71" y="323.9" text-anchor="middle">D: repository layer</text></g><g class="pele-cluster-title" data-id="SG1"><text fill="none" stroke="color-mix(in srgb,var(--_a) 50%,var(--_bg))" stroke-width="5" stroke-linejoin="round" x="93.2" y="285.4" text-anchor="middle">A–C: access pattern</text><text class="pele-cluster-label" fill="var(--_m)" x="93.2" y="285.4" text-anchor="middle">A–C: access pattern</text></g></g><g class="pele-edge-labels" font-size="12"><g class="pele-edge-label" data-id="L_START_INPUT_0"><rect x="300.21" y="65.5" width="110.73" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="78.7" text-anchor="middle">define request path</text></g><g class="pele-edge-label" data-id="L_A_B_0"><rect x="51.28" y="348.5" width="135.37" height="18" rx="3" fill="var(--_bg)"/><text x="118.96" y="361.7" text-anchor="middle">compare materialization</text></g><g class="pele-edge-label" data-id="L_B_C_0"><rect x="63.94" y="425.5" width="110.04" height="18" rx="3" fill="var(--_bg)"/><text x="118.96" y="438.7" text-anchor="middle">compare projection</text></g><g class="pele-edge-label" data-id="L_D1_D2_0"><rect x="296.89" y="387" width="117.38" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="400.2" text-anchor="middle">compare store paths</text></g><g class="pele-edge-label" data-id="L_E1_E2_0"><rect x="545.35" y="348.5" width="96.04" height="18" rx="3" fill="var(--_bg)"/><text x="593.37" y="361.7" text-anchor="middle">dispatch request</text></g><g class="pele-edge-label" data-id="L_E2_E3_0"><rect x="536.68" y="425.5" width="113.38" height="18" rx="3" fill="var(--_bg)"/><text x="593.37" y="438.7" text-anchor="middle">load repository data</text></g><g class="pele-edge-label" data-id="L_OUTPUT_END_0"><rect x="318.23" y="691.5" width="74.68" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="704.7" text-anchor="middle">record result</text></g><g class="pele-edge-label" data-id="L_INPUT_TOGGLE_0"><rect x="294.88" y="142.5" width="121.39" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="155.7" text-anchor="middle">select parsing engine</text></g><g class="pele-edge-label" data-id="L_TOGGLE_SG1_0"><rect x="39.6" y="234.5" width="158.72" height="18" rx="3" fill="var(--_bg)"/><text x="118.96" y="247.7" text-anchor="middle">run access-pattern workload</text></g><g class="pele-edge-label" data-id="L_TOGGLE_SG2_0"><rect x="289.22" y="234.5" width="132.7" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="247.7" text-anchor="middle">run repository workload</text></g><g class="pele-edge-label" data-id="L_TOGGLE_SG3_0"><rect x="530.34" y="234.5" width="126.06" height="18" rx="3" fill="var(--_bg)"/><text x="593.37" y="247.7" text-anchor="middle">run endpoint workload</text></g><g class="pele-edge-label" data-id="L_SG1_EVAL_0"><rect x="63.8" y="522.5" width="110.31" height="18" rx="3" fill="var(--_bg)"/><text x="118.96" y="535.7" text-anchor="middle">collect A–C timings</text></g><g class="pele-edge-label" data-id="L_SG2_EVAL_0"><rect x="285.89" y="522.5" width="139.36" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="535.7" text-anchor="middle">collect repository timings</text></g><g class="pele-edge-label" data-id="L_SG3_EVAL_0"><rect x="527.01" y="522.5" width="132.72" height="18" rx="3" fill="var(--_bg)"/><text x="593.37" y="535.7" text-anchor="middle">collect endpoint timings</text></g><g class="pele-edge-label" data-id="L_EVAL_OUTPUT_0"><rect x="277.55" y="614.5" width="156.06" height="18" rx="3" fill="var(--_bg)"/><text x="355.58" y="627.7" text-anchor="middle">compute paired comparison</text></g></g><g class="pele-nodes"><g class="pele-node pele-shape-stadium" data-id="START" transform="translate(355.58,38.5)"><rect x="-40.03" y="-22.5" width="80.07" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Start</text></g><g class="pele-node pele-shape-rect" data-id="INPUT" transform="translate(355.58,115.5)"><rect x="-70.53" y="-22.5" width="141.07" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">one request path</text></g><g class="pele-node pele-shape-rect" data-id="TOGGLE" transform="translate(355.58,200)"><rect x="-90.76" y="-30" width="181.52" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Engine: V8 parse or ZE</tspan><tspan x="0" y="13.9">on-demand</tspan></text></g><g class="pele-node pele-shape-rect" data-id="A" transform="translate(118.96,321.5)"><rect x="-82.57" y="-22.5" width="165.15" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">A: full materialization</text></g><g class="pele-node pele-shape-rect" data-id="B" transform="translate(118.96,398.5)"><rect x="-77.91" y="-22.5" width="155.83" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">B: partial projection</text></g><g class="pele-node pele-shape-rect" data-id="C" transform="translate(118.96,475.5)"><rect x="-82.96" y="-22.5" width="165.92" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">C: selective traversal</text></g><g class="pele-node pele-shape-rect" data-id="D1" transform="translate(355.58,360)"><rect x="-101.66" y="-22.5" width="203.31" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">D baseline: read and count</text></g><g class="pele-node pele-shape-rect" data-id="D2" transform="translate(355.58,437)"><rect x="-98.15" y="-22.5" width="196.3" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">D ZE: count cached bytes</text></g><g class="pele-node pele-shape-rect" data-id="E1" transform="translate(593.37,321.5)"><rect x="-79.07" y="-22.5" width="158.15" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">middleware, routing</text></g><g class="pele-node pele-shape-rect" data-id="E2" transform="translate(593.37,398.5)"><rect x="-84.14" y="-22.5" width="168.27" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">read four repositories</text></g><g class="pele-node pele-shape-rect" data-id="E3" transform="translate(593.37,475.5)"><rect x="-82.2" y="-22.5" width="164.39" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">render EJS, respond</text></g><g class="pele-node pele-shape-rect" data-id="EVAL" transform="translate(355.58,580)"><rect x="-108.26" y="-30" width="216.52" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Compare ZE vs V8; V8 is the</tspan><tspan x="0" y="13.9">baseline</tspan></text></g><g class="pele-node pele-shape-rect" data-id="OUTPUT" transform="translate(355.58,664.5)"><rect x="-114.1" y="-22.5" width="228.21" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">one cell per boundary, site, run</text></g><g class="pele-node pele-shape-stadium" data-id="END" transform="translate(355.58,741.5)"><rect x="-37.7" y="-22.5" width="75.41" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">End</text></g></g></svg>

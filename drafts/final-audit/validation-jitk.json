@@ -1,0 +1,239 @@
+{
+  "generated": "2026-12-23",
+  "docx": "article\\drafts\\article-jitk.docx",
+  "pdf": "article\\drafts\\article-jitk.pdf",
+  "template_sha256": "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199",
+  "docx_info": {
+    "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+    "title_words": 11,
+    "abstract_words": 250,
+    "abstract_paragraphs": 1,
+    "keywords": [
+      "JSON parsing",
+      "on-demand parsing",
+      "WebAssembly",
+      "Node.js",
+      "performance evaluation"
+    ],
+    "keyword_count": 5,
+    "required_sections": [
+      "INTRODUCTION",
+      "MATERIALS AND METHODS",
+      "RESULTS AND DISCUSSION",
+      "CONCLUSION",
+      "DECLARATION OF AI USE",
+      "AUTHOR CONTRIBUTIONS",
+      "FUNDING",
+      "CONFLICT OF INTEREST STATEMENT",
+      "REFERENCE"
+    ],
+    "required_sections_ok": true,
+    "figures": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tables": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "source_lines": 14,
+    "equations_omml": 14,
+    "column_sections": [
+      1,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2
+    ],
+    "two_column_sections": 15,
+    "inline_shapes": 7,
+    "images": [
+      {
+        "width_in": 0.92,
+        "height_in": 0.32,
+        "pixels": [
+          88,
+          31
+        ],
+        "effective_dpi": 96.0
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 3.38,
+        "pixels": [
+          7679,
+          4321
+        ],
+        "effective_dpi": 1279.8
+      },
+      {
+        "width_in": 5.4,
+        "height_in": 7.2,
+        "pixels": [
+          5760,
+          7679
+        ],
+        "effective_dpi": 1066.5
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 7.0,
+        "pixels": [
+          6320,
+          7370
+        ],
+        "effective_dpi": 1053.3
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 3.13,
+        "pixels": [
+          7292,
+          3802
+        ],
+        "effective_dpi": 1215.3
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 3.65,
+        "pixels": [
+          7034,
+          4274
+        ],
+        "effective_dpi": 1172.3
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 3.14,
+        "pixels": [
+          6975,
+          3654
+        ],
+        "effective_dpi": 1162.5
+      }
+    ],
+    "min_effective_dpi": 1053.3,
+    "reference_count": 42,
+    "references_2022_plus": 25,
+    "references_2021_plus": 28,
+    "references_2022_plus_pct": 59.5,
+    "references_2021_plus_pct": 66.7,
+    "reference_years": [
+      2017,
+      2024,
+      2019,
+      2017,
+      2018,
+      2022,
+      2019,
+      2020,
+      2017,
+      2021,
+      2025,
+      2023,
+      2025,
+      2019,
+      2025,
+      2025,
+      2020,
+      2019,
+      2023,
+      2023,
+      2021,
+      2021,
+      2024,
+      2025,
+      2023,
+      2022,
+      2020,
+      2026,
+      2026,
+      2025,
+      2023,
+      2026,
+      2025,
+      2025,
+      2022,
+      2024,
+      2026,
+      2015,
+      2019,
+      2020,
+      2026,
+      2025
+    ],
+    "core_properties": {
+      "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+      "author": "Rafi Indra Pramudhito Zuhayr",
+      "subject": "Original Research Article (JITK)"
+    }
+  },
+  "pdf_info": {
+    "pages": 19,
+    "words": 9684,
+    "has_all_references": true,
+    "has_all_figures": true,
+    "has_all_tables": true,
+    "has_ai_declaration": true,
+    "has_journal_banner": false
+  },
+  "checks": {
+    "template_untouched": true,
+    "title_le_14_words": true,
+    "abstract_le_250_words": true,
+    "keywords_at_least_5": true,
+    "required_sections_in_order": true,
+    "figures_1_to_6": true,
+    "tables_1_to_8": true,
+    "source_lines_14": true,
+    "editable_equations_present": true,
+    "two_column_body": true,
+    "images_at_least_300_dpi": true,
+    "pdf_references_complete": true,
+    "pdf_figures_complete": true,
+    "pdf_tables_complete": true,
+    "pdf_ai_declaration": true,
+    "jitk_page_limit_6_to_8": false,
+    "jitk_recent_primary_80pct": false
+  },
+  "failed_checks": [
+    "jitk_page_limit_6_to_8",
+    "jitk_recent_primary_80pct"
+  ]
+}

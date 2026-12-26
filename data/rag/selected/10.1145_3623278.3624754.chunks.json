@@ -1,0 +1,2092 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Supporting Descendants in SIMD-Accelerated JSONPath",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "| [Mateusz Gienieczko](https://orcid.org/0000-0002-6410-8884) | [Filip Murlak](https://orcid.org/0000-0003-0989-3717) | [Charles Paperman](https://orcid.org/0000-0002-6658-5238) |\n| --- | --- | --- |\n| mat@gienieczko.com | fmurlak@mimuw.edu.pl | charles.paperman@univ-lille.fr |\n| Univeristy of Warsaw | Univeristy of Warsaw | CRIStAL, Université de Lille, INRIA |\n| Warsaw, Poland | Warsaw, Poland | Lille, France |",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "### ABSTRACT",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ABSTRACT"
+    ],
+    "text": "Harnessing the power of SIMD can bring tremendous performance gains in data processing. In querying streamed JSON data, the state of the art leverages SIMD to fast forward significant portions of the document. However, it does not provide support for descen- dant, which excludes many real-life queries and makes formulating many others hard. In this work, we aim to change this: we consider the fragment of JSONPath that supports child, descendant, wild- card, and labels. We propose a modular approach based on novel depth-stack automata that process a stream of events produced by a state-driven classifier, allowing fast forwarding parts of the input document irrelevant at the current stage of the computation. We implement our solution in Rust and compare it with the state of the art, confirming that our approach allows supporting descendants without sacrificing performance, and that reformulating natural queries using descendants brings impressive performance gains in many cases.",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "### KEYWORDS",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "KEYWORDS"
+    ],
+    "text": "json, jsonpath, simd, query language, data management",
+    "blockRange": [
+      5,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "## ACM Reference Format:",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "Mateusz Gienieczko, Filip Murlak, and Charles Paperman. 2023. Supporting\n\nDescendants in SIMD-Accelerated JSONPath. In 28th ACM International Con- ference on Architectural Support for Programming Languages and Operating\n\nSystems, Volume 4 (ASPLOS ’23), March 25–29, 2023, Vancouver, BC, Canada. [ACM, New York, NY, USA, 24 pages. https://doi.org/10.1145/3623278.3624754](https://doi.org/10.1145/3623278.3624754)",
+    "blockRange": [
+      7,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 1 INTRODUCTION",
+    "blockRange": [
+      10,
+      10
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1 INTRODUCTION"
+    ],
+    "text": "JSON is the format of choice for both modern web communication and large datasets. Due to its prevalence, all modern programming frameworks provide some facility for JSON processing. While the technology is relatively mature, substantial performance gains can be still achieved by exploiting the Single Instruction, Multiple Data (SIMD) capabilities of modern commodity processors [20, 23 , 24]. Langdale and Lemire harnessed SIMD instructions to parse JSON data, validate it and produce its tree representation (the DOM, Doc- ument Object Model), achieving impressive speed-ups over conven- tional parsers [22]. While DOM allows us to query the document efficiently, it is prohibitively costly for large datasets. Not only does it take up massive amounts of RAM, but constructing it would also\n\nPermission to make digital or hard copies of all or part of this work for personal or\n\nclassroom use is granted without fee provided that copies are not made or distributed\n\nfor profit or commercial advantage and that copies bear this notice and the full citation\n\non the first page. Copyrights for components of this work owned by others than the\n\nauthor(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or\n\nrepublish, to post on servers or to redistribute to lists, requires prior specific permission\n\nand/or a fee. Request permissions from permissions@acm.org.\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\n\n© 2023 Copyright held by the owner/author(s). Publication rights licensed to ACM.\n\nACM ISBN 979-8-4007-0394-2/23/03. . . \\$15.00\n\n[https://doi.org/10.1145/3623278.3624754](https://doi.org/10.1145/3623278.3624754)\n\ntake most of the query execution time – parsing can amount to up to 90% of time spent in such an application, while the actual query only touches a small portion of the input data [25]. When faced with terabytes of data to query, the only feasible solution is a streaming algorithm with minimal memory footprint.",
+    "blockRange": [
+      11,
+      23
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 1.1 State of the Art",
+    "blockRange": [
+      24,
+      24
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.1 State of the Art"
+    ],
+    "text": "General tools for querying streamed JSON data, such as JsonSurfer [32 ] and jq [12], are slow: the throughput of JsonSurfer oscillates around 200MB/s and jq is an order of magnitude slower. Mean- while, Langdale and Lemire’s simdjson can parse gigabytes of data per second, providing access via a SAX-like on-demand API [30]. Jiang and Zhao’s recent JSONSki [21] shows that certain queries can be evaluated even faster, surpassing the throughput of simd- json thanks to clever SIMD-accelerated fast-forwarding through irrelevant fragments of the stream.\n\nJSONSki supports a useful but limited subset of the popular JSONPath query language [17]. It has no support for descendant selectors, and their wildcard selector implements only a part of the JSONPath specification, stepping into every entry of an array, but not into every field of an object. Importantly, JSONSki relies on knowing whether a selector acts on objects or lists, which the authors identify as an obstacle for supporting descendant, and which is also incompatible with idiomatic wildcard.",
+    "blockRange": [
+      25,
+      26
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 1.2 Motivation",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.2 Motivation"
+    ],
+    "text": "Full support for wildcards and descendants is a highly desirable feature. Idiomatic wildcards allow accessing elements without spec- ifying the full path. Descendants allow reaching deep down the document and accessing elements at multiple depths with a sin- gle query. When they are supported, tasks like fetching all values associated with a given property name in the document become very easy, as they can be succinctly represented with a descendant query. For example, one could scrape all url property values from a document without knowing anything about the paths leading to them, whereas without descendants the user would need to know the depth of the property, and without full wildcard support also specify all labels on the path, leading to an explosion of possibilities. A more general example is the code-as-data application scenario (for instance, harvesting code for AI [13]), fueled by the prolif- eration of large code repositories and archives such as Software Heritage [28]. Tools such as clang output abstract syntax trees of programs as JSON documents, deep and highly irregular. Exploring such documents without wildcard and descendant is infeasible.",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 1.3 Our Contribution",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution"
+    ],
+    "text": "We present an engine supporting JSONPath queries with labels, child, wildcard, and descendant selectors that does not rely on the\n\n\n![image](images/10.1145_3623278.3624754/image_001.png)\n\n\n![image](images/10.1145_3623278.3624754/image_002.png)\n\n\n![image](images/10.1145_3623278.3624754/image_003.png)\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nadvance knowledge of types of processed elements. We propose a 2 BACKGROUND\n\nnovel modular approach based on depth-stack automata that process JSON is a serialization format for JavaScript objects. A JSON docu- a stream of events produced by a state-driven classifier capable ment 𝐽 is one of the following:\n\nof fast-forwarding through currently irrelevant fragments of the\n\n• an atomic value: a string, a number, or one of the special stream using SIMD acceleration.",
+    "blockRange": [
+      30,
+      38
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution",
+      "• an atomic value: a string, a number, or one of the special stream using SIMD acceleration."
+    ],
+    "text": "values true, false, null;\n\nAbstract automaton execution. The classifier consumes the raw\t• an array of the form 𝐽1, 𝐽2, . . . , 𝐽𝑛 where 𝐽1, 𝐽2, . . . , 𝐽𝑛 are JSON stream and produces events associated with symbols mean-\tJSON documents;",
+    "blockRange": [
+      39,
+      41
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0018",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution",
+      "• an atomic value: a string, a number, or one of the special stream using SIMD acceleration."
+    ],
+    "text": "| ingful for the query, such as structural symbols and relevant labels. | • an object of the form ℓ1 : 𝐽1, ℓ2 : 𝐽2,...,ℓ𝑛 : 𝐽𝑛 where |\n| --- | --- |\n| Every step of the automaton is costly, but the classifier generates | here 𝐽1, 𝐽2, . . . , 𝐽𝑛 are JSON documents and ℓ1, ℓ2,...,ℓ𝑛 are |\n| only the necessary events, allowing the automaton to skip over | strings (called property names or labels). |",
+    "blockRange": [
+      43,
+      43
+    ],
+    "page": 2,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution",
+      "• an atomic value: a string, a number, or one of the special stream using SIMD acceleration."
+    ],
+    "text": "most of the raw input stream. This modular architecture allows one We call 𝐽1, 𝐽2, . . . , 𝐽𝑛 direct subdocuments (or children) of 𝐽 . A string is to compare different classifiers and different automata models. It a sequence of Unicode characters, wrapped in double quotes, using also provides a general abstraction separating fast branchless SIMD- backslash escapes. For instance, {\"a\":\"{\\\\\"b\\\\\":2022}\"} is an ob- enhanced stream processing from the heavily branching sequential ject with a single property a whose value is the string {\"b\":2022}.code implementing the query logic, potentially of use elsewhere. The escaping mechanism poses additional challenges for rapid pro- cessing of JSON documents.\n\nSparse stack representation. In the described model, queries com-\n\nWhile JSONPointer [33] can point to a specific subdocument, bining child and descendant segments can be easily executed by\n\nusing property names and array indices, a JSONPath query selects a push-down automaton, but using the stack is potentially costly.\n\nall subdocuments accessible by a path specified using more flexible Depth-register automata [7] are stackless, but they cannot handle\n\nselectors. We work with a fragment of JSONPath that uses selectors all queries mixing child and descendant. Aiming to get the best of\n\n\\$, .ℓ, .∗, and ..ℓ; that is, we allow expressions given by the grammar both worlds, we propose depth-stack automata which are equivalent\n\nto pushdown automata but offer a flexible sparse representation of\t𝑒 ::= \\$ \\| 𝑒.ℓ \\| 𝑒.∗ \\| 𝑒..ℓ\n\nthe stack, allowing to keep its depth to a bare minimum.\n\nwhere ℓ is a property name. These selectors allow navigating to, State-driven classifier. Because the automaton cares about dif- respectively, the document root, the property ℓ of the current ele- ferent events in different states, additional savings can be made ment, any direct subdocument (object property or array entry) of by adjusting the set of recognized symbols depending on the cur- the current element, the property ℓ of the current element or any rent needs of the automaton. This way we reduce the workload of of its subdocuments.\n\nthe automaton (fewer events to process), and allow the classifier\tMore precisely, we apply the node semantics, defined formally as to pick an algorithm optimized for a particular character set. The follows. When evaluated over a JSON document 𝐽 , an expression idea is implemented at two levels. Internally, our main classifier 𝑒 returns a (possibly empty) set 𝑒 (𝐽 ) of subdocuments of 𝐽 , in the is capable of toggling specific symbols on the fly. Externally, our order in which they occur in 𝐽 , distinguishing different occurrences multi-classifier pipeline allows switching dynamically between the of syntactically identical subdocuments. The expression \\$ returns 𝐽 : main classifier and additional specialized classifiers. In principle, \\$(𝐽 ) = {𝐽 }. Suppose\n\nthere is an optimal classifier for each state of the automaton, but\n\n𝑒 (𝐽 ) = {𝐽1, 𝐽2, . . . , 𝐽𝑛 }\n\nthe cost of switching often exceeds the gain. This is why we do not\n\nswitch whenever a state change occurs, but only when the expected with 𝑛 ≥ 0. Then, for 𝑠 = .ℓ or 𝑠 = .∗ or 𝑠 = ..ℓ ,\n\nbenefits justify it. In the remaining cases we rely on the flexibility\n\n𝑒𝑠 (𝐽 ) = 𝑠 (𝐽1) ∪ 𝑠 (𝐽2)∪···∪ 𝑠 (𝐽𝑛 ) ,\n\nof the main classifier.\n\nwhere 𝑠 (𝐽𝑖 ) is the set of subdocuments selected by the selector 𝑠\n\nImplementation and Experiments. We implemented our solution in 𝐽𝑖 : .ℓ (𝐽𝑖 ) is the singleton of the value of property ℓ in 𝐽𝑖 or the in Rust. The resulting tool, dubbed rsonpath, is available online [15]. empty set if 𝐽𝑖 is an array or does not have property ℓ; . ∗ (𝐽𝑖 ) is the",
+    "blockRange": [
+      44,
+      63
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0020",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution",
+      "• an atomic value: a string, a number, or one of the special stream using SIMD acceleration."
+    ],
+    "text": "| In a series of experiments we compare rsonpath with the state of the | set of all direct subdocuments of 𝐽𝑖 ; and ..ℓ (𝐽𝑖 ) is the set of values |\n| --- | --- |\n| art, and confirm that our approach allows supporting descendant and idiomatic wildcard without sacrificing performance (actually, | of property ℓ in all objects in 𝐽𝑖 , including 𝐽𝑖 itself; that is, |\n| with 10-20% performance boost) and that by using descendants | ..ℓ (𝐽𝑖 ) = .ℓ (𝐽𝑖 ) ∪ ..ℓ (𝐽𝑖1 ) ∪ ..ℓ (𝐽𝑖2 )∪···∪ ..ℓ (𝐽𝑖𝑛𝑖 ) , |",
+    "blockRange": [
+      64,
+      64
+    ],
+    "page": 2,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "1.3 Our Contribution",
+      "• an atomic value: a string, a number, or one of the special stream using SIMD acceleration."
+    ],
+    "text": "some natural queries can be sped up impressively (up to an order\t1 2 𝑛𝑖\n\nwhere 𝐽𝑖 , 𝐽𝑖 , . . . , 𝐽 𝑖 are the direct subdocuments of 𝐽𝑖 . For example, of magnitude).\n\nin the document {a:[{b:{c:1}},{b:[2]}]}, the query \\$.a..b.\\* returns 1 and 2.\n\n1.4 Outline\tThere exists an alternative path semantics, in which it matters In Section 2 provide the necessary background on JSON and JSON- how a given subdocument is reached. For example, in the document Path. Then we explain how the query logic is implemented using {a:{a:{a:{b:42}}}} the query \\$..a..b can select 42 by matching depth-stack automata (Section 3). Next, we describe the classifiers the selector ..a either to the child or to the grandchild or to the and how they are orchestrated to provide the automaton with suit- great-grandchild of the root. Under the node semantics it does not able access to the stream (Section 4). Section 5 is devoted to the matter. Under the path semantics this is reflected by returning 42 experimental evaluation. We conclude in Section 6.\tthree times: once for each way it can be reached. Path semantics\n\nSupporting Descendants in SIMD-Accelerated JSONPath\n\ncan be defined formally by replacing sets with multisets in the definition above.\n\nUsing the JSONPath comparison project [9] we found that most existing implementations of JSONPath use path semantics: out of 44 tested implementations, 34 use path semantics (including the original implementation by Gössner [17]), while only 6 use node semantics (4 were errors); see Appendix E for details. The upcoming RFC has also settled on path semantics [18].\n\nWe posit that, despite its prevalence, path semantics is undesir- able. The reasons are three-fold.\n\nFirst, cluttering results with duplicated answers is usually not what the user wants and deduplication a posteriori is provably impossible without additional information identifying returned answers with subdocuments of the input document. For instance, under path semantics, on the document {a:{a:{b:42}}} the query \\$..a..b returns 42 twice, each time referring to the same subdoc- ument. On {a:[{b:42},{b:42}]} the same query also returns 42 twice, but this time referring to different subdocuments. Under node semantics, 42 is returned once on the first document, and twice on the second document. As the results on the two documents under path semantics are indistinguishable, there is no way to recover node semantics from path semantics.\n\nSecond, the multiplicity blow-up can be not only inconvenient, but even harmful. Indeed, by generalising the above example we can see that the result set might be exponentially large in the length of the query. As the implementation of JSONPath in PostgreSQL also adheres to path semantics, one can exploit this blow-up in an attack against a PostgreSQL database by inserting into the data- base compact antagonistic documents targeting specific queries, expected to be run there.\n\nThird, path semantics is actually harder to compute. One might think it is easier, as it does not require eliminating duplicates, but this intuition is correct only for a naive recursive implementation. An efficient implementation will traverse the document only once, naturally producing no duplicates. As path semantics obviously cannot be recovered from node semantics a posteriori, reproducing the multiplicities of path semantics would incur additional cost throughout the computation.\n\nFrom now on, we consider only node semantics, as not only more useful and safer, but also better suited for optimization in our streaming model, which inherently demands a linear pass over the document.",
+    "blockRange": [
+      65,
+      76
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0022",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3 QUERY EXECUTION",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3 QUERY EXECUTION"
+    ],
+    "text": "Our query execution algorithm has two phases. In the first phase, de- tailed in Section 3.1 below, the query is compiled into a deterministic query automaton recognizing access paths leading to subdocuments selected by the query. In the second phase, the query automaton is simulated over the streamed document. The simulation uses a concise stack representation (Section 3.2) as well as four skipping techniques (Section 3.3) allowing it to fast-forward through irrel- evant fragments of the stream. The implementation (Section 3.4) abstracts away access to the stream as an iterator, which can be seen as a SIMD-enhanced lexer, capable of filtering out irrelevant tokens on demand. The iterator is the workhorse of rsonpath; we discuss it in detail in Section 4.\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\n\nFigure 1: Minimal DFA recognising paths matching query \\$.a.b.\\*.c.\\* (trash state omitted).",
+    "blockRange": [
+      78,
+      80
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3.1 Constructing query automata",
+    "blockRange": [
+      81,
+      81
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.1 Constructing query automata"
+    ],
+    "text": "A JSONPath query can be naturally represented as a finite automa- ton that runs on a word formed by the sequence of labels on a path from the root to a node in the document tree (array entries are given an artificial label, different from property names).\n\nFor descendant-free queries the situation is simple. Consider a query of the form \\$.ℓ1.ℓ2 · · · .ℓ𝑛 , where each ℓ𝑖 is either a label or a wildcard. An automaton for such a query has a very regular form, illustrated in Figure 1. It consists of a chain of states corresponding to the selectors of the query. From selector .ℓ𝑖 , the automaton moves to selector .ℓ𝑖+1 when it sees a matching label. That is, if ℓ𝑖 is a label it must see ℓ𝑖 itself, and if ℓ𝑖 is wildcard every letter is fine. From the last selector, the automaton moves to the accepting state (when it sees a matching label). Importantly, the automaton is a deterministic finite automaton (DFA), and as such it is ready for simulation.\n\nFor queries with descendants, things get more complicated. One can still construct an automaton with states corresponding to se- lectors, but in states corresponding to descendants, the automaton can not only pass to the next state when it sees a matching label, but it can also loop regardless of the seen label; see Figure 2 (top). We call such states recursive. States corresponding to child selectors are called direct. As in recursive states the automaton has some- times two choices for a single label, it is a nondeterministic finite automaton (NFA). To ease the simulation, we need to turn the NFA into a minimal DFA. One can, of course, use a general method to determinize and minimize an NFA, but it is useful to understand certain common structural properties of minimal DFAs obtained from JSONPath queries.\n\nDescendant selectors split the query into segments. Each seg- ment begins with a descendant selector (or \\$) and ends just before the next descendant selector (or at the end of the query). For exam- ple, the query \\$.a..b.\\*..c.\\* consists of three segments: segment \\$.a, segment ..b.\\*, and segment ..c.\\*. The following greedy match property is key: when searching for query matches in the document, as soon as we find a match for a segment on some branch, we can ignore any further matches of the segment on this branch, and start looking for a match for the next segment, etc. Note that we crucially rely on node semantics here. Under the path semantics, we would have to consider each subsequent match too, as they would lead to different matches of the whole query even if the final selected node is the same. For example, for the query \\$.a..b.\\*..c.\\* and document {a:{b:{b:{b:{c:[42]}}}}}, we would have to consider matches of segment ..b.\\* at all b nodes.\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\n\nMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nancestor 𝑛 levels up has label 𝑎, reconstructs the classical example of exponential blowup when passing from an NFA to a DFA.",
+    "blockRange": [
+      82,
+      88
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3.2 Simulating query automata on streamed",
+    "blockRange": [
+      89,
+      89
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed"
+    ],
+    "text": "trees\n\nWith the determinized query automaton at hand, executing a query boils down to simulating this automaton on all paths in the tree. The tree, however, is streamed. For now, let us take a high-level view and treat the streamed document as a sequence of tokens: structural characters ‘{’, ‘}’, ‘[’, ‘]’, ‘:’, ‘,’ , labels, and atomic values. In a pass over the streamed document we can simulate a DFA easily, as long as we use a stack:\n\n• whenever an opening character (‘[’ or ‘{’) is encountered, the state of the DFA is pushed to the stack;\n\n• each encountered label (including the “non-label” of array entries) triggers a transition of the DFA and, if the new state is accepting, an answer is reported;\n\n• a closing character (‘]’ or ‘}’) pops the stack and restores the state to what it was before visiting the subtree.",
+    "blockRange": [
+      90,
+      94
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed",
+      "• a closing character (‘]’ or ‘}’) pops the stack and restores the state to what it was before visiting the subtree."
+    ],
+    "text": "In this work, however, we aim at minimising the use of the stack, the hypothesis being that such code will have fewer branches and thus should be more performant when paired with SIMD processing.\n\nQuerying streamed trees in a stackless manner was investigated in [7], where the authors characterise the kinds of queries that can be effectively executed on depth-register automata, which are finite automata with a constant number of depth registers and access to the current depth in the tree. The only operations allowed on registers are storing the current depth and comparing whether the stored value is less than, equal to, or greater than the current depth. It is easy to see that such automata can be effectively implemented, as the current depth can be tracked in a single integer variable that is incremented on every occurrence of a opening character and decremented on every occurrence of a closing character.\n\nAutomata resulting from descendant-only queries can be simu- lated stacklessly in the depth-register model. A stackless algorithm for the query \\$..ℓ1..ℓ2 . . . ..ℓ𝑛 uses depth registers 𝛿1, . . . , 𝛿𝑛−1 and states 1, 2, . . . , 𝑛 + 1. We start in state 1 and report an answer when- ever in state 𝑛 + 1. When in state 𝑖, there are two kids of events that trigger a transition:",
+    "blockRange": [
+      95,
+      97
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed"
+    ],
+    "text": "• if the current depth falls to the value in register 𝛿𝑖 −1, move to state 𝑖 − 1 (not applicable when 𝑖 = 1);\n\n• if label ℓ𝑖 is found, set 𝛿𝑖 to the current depth and move to state 𝑖 + 1 (not applicable when 𝑖 = 𝑛 + 1).",
+    "blockRange": [
+      98,
+      99
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed",
+      "• if label ℓ𝑖 is found, set 𝛿𝑖 to the current depth and move to state 𝑖 + 1 (not applicable when 𝑖 = 𝑛 + 1)."
+    ],
+    "text": "For automata resulting from queries mixing descendant and child selectors, the depth-register model is too weak [7]. Intuitively, this is due to the non-local nature of such queries: two children of the same node can be arbitrarily far away from each other in the input JSON string. For instance, for the query \\$..ℓ1.ℓ2 the automaton would have to remember every occurrence of label ℓ1 on the current path from the root in order to be able to check all its children, because the children of shallower ℓ1 nodes might occur both before and after the children of deeper ℓ1 nodes. While all DFAs can be simulated using a stack, this becomes costly when the stack gets large. As a remedy, we generalize the depth-register model by employing a depth-stack. Rather than just symbols from a fixed finite alphabet,\n\nFigure 2: NFA (top) and minimal DFA (bottom) recognising paths matching query \\$.a..b.\\*..c.\\*. Different shades of grey represent segments in the NFA and corresponding com- ponents in the DFA.\n\nUltimately we would discover that the first two matches can be ex- tended to the whole query, but the third one cannot, and we would report two matches in total (even though there is only one way to match the last segment). Under node semantics, we can assume that ..b.\\* is matched at the first b and disregard subsequent matches. The greedy match property implies that once we reach a given recursive state in the NFA, we can forget about all previous states. This breaks the automaton down into segments such that only one segment needs to be simulated at a time. Consequently, each segment can be determinized separately, usually—but not always— yielding a single strongly connected component of the DFA; see Figure 2 (bottom). Each state has some transitions over concrete labels (typically advancing the matching), and a single fallback transition over the remaining labels (typically leading to the initial state of the component, corresponding to a recursive state of the NFA). The segment of the NFA corresponding to selectors before the first descendant is always deterministic and is simply copied to the DFA. In this component, fallback transitions from non-wildcard states lead to an all-rejecting trash state (not shown in Figure 2). Other segments may easily yield exponentially large components. For example, the query \\$..𝑎. ∗ . ∗ . · · · .∗, selecting nodes whose\n\na depth-stack stores stack frames, which consist of a symbol and a depth. By replacing the registers in a depth-register automaton with a depth-stack we obtain a depth-stack automaton. The automaton can pop a frame, push a frame with the current depth, and compare the depth in the top frame with the current depth.\n\nThe adventage of the depth-stack over the classical stack is con- ciseness. In the ordinary stack-based simulation the height of the stack is tied to the depth of the tree. In the depth-stack model we keep track of the depth using the counter and the stack is only used to record when the state of the simulated DFA changes:",
+    "blockRange": [
+      100,
+      104
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed"
+    ],
+    "text": "• whenever a label is about to trigger a state change, the cur- rent state and depth are pushed to the depth-stack;\n\n• whenever the current depth drops to the value in the topmost frame, the frame is popped and the current state is reverted to the one in the frame.",
+    "blockRange": [
+      105,
+      106
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.2 Simulating query automata on streamed",
+      "• whenever the current depth drops to the value in the topmost frame, the frame is popped and the current state is reverted to the one in the frame."
+    ],
+    "text": "For a child-free query with 𝑛 selectors this results in O(𝑛) memory usage, and the at most 𝑛 frames on the stack correspond directly to the 𝑛 registers from the stackless algorithm. For a query with child selectors the stack can grow up to the depth of the JSON tree, but for most real-life data this is rare: it requires documents where nodes with the same label are nested in itself, and the query asks for a child of a node with such a label (see query A1 in Section 5). In the implementation we represent the depth-stack using a special Rust structure SmallVec. This puts our depth-stack on the actual stack of the executing thread as long as it is relatively shallow (less than 128 elements, bounded by 512 bytes). In the rare cases when it grows larger than that, it is moved to the heap.\n\nApart from the depth-stack, the simulation algorithm stores the query automaton, whose size is negligible for practically useful queries. The overall memory footprint is linear in the depth of the document. Time complexity is linear in the size of the input data.",
+    "blockRange": [
+      107,
+      108
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3.3 Skipping",
+    "blockRange": [
+      109,
+      109
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.3 Skipping"
+    ],
+    "text": "While the algorithm described in Section 3.2 dutifully steps through every element of the document, the key insight from [21] is that one can skip fragments of the document that are known not to contain query matches. Of course, we cannot really jump over fragments of the stream, but we can fast-forward through them using SIMD pro- cessing. Below we discuss in the abstract the four types of skipping used in our query engine; their SIMD implementation is explained Section 4. In order to ensure correct semantics of wildcards, we skip less agressively than JSONSki, which assumes that wildcards match only array elements and so skips over objects if the next selector is a wildcard. Also, because automata for queries with wildcard and descendant are structurally non-trivial (as we have seen in Section 3.1), the criteria for skipping become more subtle. Finally, the last kind of skipping is entirely new: it is impossible for queries without descendant selectors.\n\nSkipping leaves. We call a state internal if it has no transitions to accepting states. When the simulated DFA is in an internal state, it makes no sense to visit leaves (i.e. atomic values) in the tree because the automaton needs to descend at least two levels to accept. That is, when going through the children of some node 𝑣 we would like to skip all leaves ahead of us and jump straight to the next child that has some descendants. For example, consider the query \\$.a..b.\\*..c.\\* from Figure 2 and the document\n\n{b:\"Long string with no matches for sure\",\n\nc:[1,2,...,1000], a:{...}, ... } .\n\nAfter reading the initial ‘{’ we are in the initial state of the DFA in Figure 2 (bottom), which is an internal state. We would now like to skip the b child, because the DFA has nowhere to go below it. This can be done by jumping to the next opening character. However, we should also be mindful of closing characters because, if all remaining siblings are leaves, the next opening character will be already outside of the scope of the current subtree, which affects the simulation. Overall, when skipping leaves, we will be tracking structural characters ‘{’, ‘}’, ‘[’, ‘]’, fast-forwarding between their successive occurrences. In order to simulate the DFA, we will also need the label before each ‘{’, but we can get it by backtracking. When not skipping leaves, we will have to pay attention also to the remaining structural characters: commas and colons.\n\nSkipping children. When reading the label of the current node 𝑣 moves the simulated DFA to the trash state, it makes no sense to visit the children of 𝑣. Instead, we would like to jump straight to the closing character marking the end of the whole subtree. Continuing the example above, after jumping to the first ‘[’, we see a label 𝑐\n\nbefore it which would lead us to the trash state (not depicted in Figure 2). We would like to skip all the children of this node (i.e., all the entries in the array) and jump straight to the closing ‘]’. Importantly, since we have already seen the opening character, we know what the matching closing character will be, so we need to track only two characters: either ‘{’, ‘}’ or ‘[’, ‘]’.\n\nSkipping siblings. We call a state unitary if it has a single tran- sition over a concrete label and its fallback transition leads to the trash state. (Such states correspond to non-wildcard selectors in the query before the first descendant selector.) Suppose that upon reading the label of the current node 𝑣 the simulated DFA enters a unitary state with a transition over label ℓ. As soon as we discover a child 𝑣′ of 𝑣 with label ℓ, it makes no sense to visit the remaining siblings of 𝑣′, because labels do not repeat among siblings. That is, after processing the subtree rooted at 𝑣, just like in the previ- ous case, we would like to jump straight to the closing character marking the end of the subtree rooted at the parent of 𝑣, and we know that this character will be ‘}’. Moving on with our example, after reading the character ‘}’ marking the end of the subdocument a:{...}, no matter if we have found some query matches there or not, we know that there can be no more properties with label a in the root object, so we can jump directly to the closing brace.\n\nSkipping to a label. We call a state waiting if it has exactly one transition over a concrete label ℓ and its fallback transition is loop- ing. Such a state corresponds to descendant selectors ..ℓ. When the simulated DFA is in such a state, it would make sense to jump directly to the next descendant of the current node that has label ℓ. This is hard in general, as it requires monitoring the depth and the label, but if the waiting state is the initial state of the automaton (this is the case for queries that begin with \\$..ℓ) then the current node is the root and we can jump to the next occurrence of label ℓ.",
+    "blockRange": [
+      110,
+      118
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 3.4 Main algorithm",
+    "blockRange": [
+      119,
+      119
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "3.4 Main algorithm"
+    ],
+    "text": "The pseudocode of the main algorithm, shown in Listing 1 in a Python-like syntax for brevity, combines the depth-stack based\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nalgorithm with skipping leaves, children, and siblings. It uses an iterator that abstracts away all access to the stream. The iterator allows advancing to the next relevant structural character with method next() and peeking it without advancing with method peek(). Both these methods yield items of an algebraic sum type with four variants: Closing for ‘{’ and ‘[’, Colon for ‘:’, Comma for ‘,’, and Opening for ‘}’ and ‘]’. Whenever an opening character is found, the method get_label() is used to get the label corre- sponding to the subdocument. The iterator does that simply by backtracking through whitespace characters (and possibly a colon) to the label and returning it. If instead it finds a comma or an open- ing character, it means that the encompassing element is an array and there is no label. In that case, an artificial label is returned, falling under the fallback transition of the simulated automaton.\n\nBy default, the iterator returns only opening and closing char- acters, which amounts to skipping leaves. The method toggle() checks if the automaton can accept in a single step from the current state in the current type of element (object or list). If so, it extends the set of structural characters to be iterated over: it adds commas if the current element is a list and colons if it is an object. (It would be possible to use commas in objects as well, but we found the current solution more efficient.) We make sure that only leaves are processed in cases Colon and Comma by checking if the next structural character is not an Opening character. If it is, the current node is not a leaf and it is handled in the main two cases. An ad- ditional corner case is the first item of an array, which will not be caught in the Comma case nor in the Opening case if it is leaf. We handle it using try_match_first_item() in the Open('[') case for the encompassing array, which reports an answer if: the array is non-empty, the next structural character is not opening, and the target of the fallback transition is accepting.\n\nSkipping children and siblings is handled by calling the method skip() for the opening character that needs to be closed. Skipping to label is implemented outside of the above algorithm: if the query starts from a descendant selector ..ℓ , the engine finds the first oc- currence of ℓ in the stream using the highly optimized SIMD-based memmem function from the memchr crate [14 ], and runs the described algorithm from there. When the whole subdocument associated with the first occurence of ℓ is processed, the external loop identifies the next occurrence of ℓ and runs the algorithm again, and so on.",
+    "blockRange": [
+      120,
+      124
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 4 VECTORISED CLASSIFICATION",
+    "blockRange": [
+      125,
+      125
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4 VECTORISED CLASSIFICATION"
+    ],
+    "text": "The core of our engine is a state-driven SIMD pipeline that quickly locates relevant characters and fast-forwards through irrelevant fragments of the stream, allowing to implement the iterator used in the main algorithm from Section 3.4. The pipeline consists of: a structural classifier that recognizes structural characters shown in Table 1 (with the possibility to toggle commas and colons) and fast-forwards through whitespaces, labels, and atomic values; a depth classifier used to fast-forward through entire subdocuments; and a quote classifier that detects characters placed between quotes and handles escaping.\n\nThe structural classifier is obtained as a special case of a gen- eral method for raw classification (Section 4.1), which can be of use for fast parsing of other document formats. Along with the quote classifier (Section 4.2), it underlies the main functionality\n\n1 state = automaton.init_state()\n\n2 stack = init_stack()",
+    "blockRange": [
+      126,
+      129
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0039",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4 VECTORISED CLASSIFICATION"
+    ],
+    "text": "<table>\n<tr><th></th><th>3 while event = iterator.next():</th><th></th></tr>\n<tr><td>4</td><td>match event:</td><td></td></tr>\n<tr><td>5</td><td>case Opening(c):</td><td></td></tr>\n<tr><td>6</td><td></td><td>label = iterator.get_label()</td></tr>\n<tr><td>7</td><td></td><td>target = state.transition(label)</td></tr>\n<tr><td>8</td><td></td><td>if target.is_rejecting():</td></tr>\n<tr><td>9</td><td>iterator.skip(c)</td><td></td></tr>\n<tr><td>10</td><td>continue</td><td></td></tr>\n<tr><td>11</td><td>if target != state:</td><td></td></tr>\n<tr><td>12</td><td></td><td>stack.push(state, depth, c)</td></tr>\n<tr><td>13</td><td>state = target</td><td></td></tr>\n<tr><td>14</td><td>depth = depth + 1</td><td></td></tr>\n<tr><td>15</td><td></td><td>if state.is_accepting():</td></tr>\n<tr><td>16</td><td>report_match()</td><td></td></tr>\n<tr><td>17</td><td></td><td>iterator.toggle(state, c)</td></tr>\n<tr><td>18</td><td>if c == '[':</td><td></td></tr>\n<tr><td>19</td><td></td><td>try_match_first_item()</td></tr>\n<tr><td>20</td><td>case Closing(c):</td><td></td></tr>\n<tr><td>21</td><td>depth = depth - 1</td><td></td></tr>\n<tr><td>22</td><td>prev = stack.top()</td><td></td></tr>\n<tr><td>23</td><td>if depth == prev.depth:</td><td></td></tr>\n<tr><td>24</td><td>state = prev.state</td><td></td></tr>\n<tr><td>25</td><td>stack.pop()</td><td></td></tr>\n<tr><td>26</td><td></td><td>if state.is_unitary():</td></tr>\n<tr><td>27</td><td></td><td>iterator.skip('{')</td></tr>\n<tr><td>28</td><td>continue</td><td></td></tr>\n<tr><td>29</td><td></td><td>iterator.toggle(state, prev.c)</td></tr>\n<tr><td>30</td><td>else:</td><td></td></tr>\n<tr><td>31</td><td></td><td>iterator.toggle(state, '{')</td></tr>\n<tr><td>32</td><td>case Colon:</td><td></td></tr>\n<tr><td>33</td><td></td><td>if iterator.peek() == Opening(_):</td></tr>\n<tr><td>34</td><td>continue</td><td></td></tr>\n<tr><td>35</td><td></td><td>label = iterator.get_label()</td></tr>\n<tr><td>36</td><td></td><td>target = state.transition(label)</td></tr>\n<tr><td>37</td><td></td><td>if target.is_accepting():</td></tr>\n<tr><td>38</td><td>report_match()</td><td></td></tr>\n<tr><td>39</td><td>if state.is_unitary():</td><td></td></tr>\n<tr><td>40</td><td>iterator.skip('{')</td><td></td></tr>\n<tr><td>41</td><td>case Comma:</td><td></td></tr>\n<tr><td>42</td><td></td><td>if iterator.peek() != Opening(_):</td></tr>\n<tr><td>43</td><td>report_match()</td><td></td></tr>\n<tr><td colspan=\"3\">Listing 1: Main algorithm</td></tr>\n<tr><td colspan=\"3\">Table 1: JSON Structural Characters</td></tr>\n<tr><td></td><td></td><td>Character { } [ ] : ,</td></tr>\n<tr><td></td><td>UTF</td><td>0x7b 0x7d 0x5b 0x5d 0x3a 0x2c</td></tr>\n</table>",
+    "blockRange": [
+      130,
+      130
+    ],
+    "page": 6,
+    "table": {
+      "rows": 45,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4 VECTORISED CLASSIFICATION"
+    ],
+    "text": "of the iterator (Section 4.3), whereas the depth classifier powers skipping (Section 4.4). Together, the classifiers build up a flexible and extensible multi-classifier pipeline (Section 4.5).\n\nTable 2: Classification on Intel Skylake (S) and Ice Lake (IL). Cycles per iteration (cpi) computed with uops.info [1].\n\nNaive",
+    "blockRange": [
+      131,
+      133
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4 VECTORISED CLASSIFICATION"
+    ],
+    "text": "|  |  | Values 1 2 3 4 5 6 7 8 16 32 cpi (S) [1.33](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm1%2C%20ymm0%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [2.00](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm2%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm2%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm2%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [2.25](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm3%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm3%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm3%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm4%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [2.82](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm4%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm4%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm4%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm5%2C%20ymm5%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm4%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm4%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [3.50](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm5%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm5%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm5%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm5%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm5%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm5%2C%20ymm6%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [4.20](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm6%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm6%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm6%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm6%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm6%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm6%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm6%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm9%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm8%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [5.20](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm7%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm7%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm7%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm7%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm7%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm7%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm7%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm10%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm7%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm9%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm7%2C%20ymm7%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [5.92](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm8%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm8%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm8%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm8%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm8%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm9%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm8%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm8%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm8%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm12%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm10%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm8%2C%20ymm8%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [11.40](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm0%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm1%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_0%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_1%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_2%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_3%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_4%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm5%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm2%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm1%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm1%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_5%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm0%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm0%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm8%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm9%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm10%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm11%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm12%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm13%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm14%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm0%2C%20ymm15%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm5%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm0%2C%20ymm0%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [21.89](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm9%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_0%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_1%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_2%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_3%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_4%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_5%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_6%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_7%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_8%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_9%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_10%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_11%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_12%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_13%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymm14%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymm15%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm11%2C%20ymm9%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm11%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm11%2C%20ymm9%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm11%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm9%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm9%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm9%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm11%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm9%2C%20ymm9%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20eax%2C%20edx%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) cpi (IL) [1.10](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm1%2C%20ymm0%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [1.86](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm2%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm2%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm2%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [2.11](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm3%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm3%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm3%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm4%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [2.81](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm4%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm4%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm4%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm5%2C%20ymm5%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm4%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm4%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [3.48](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm5%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm5%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm5%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm5%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm5%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm5%2C%20ymm6%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [4.16](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm6%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm6%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm6%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm6%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm6%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm6%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm6%2C%20ymm6%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm9%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm6%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm6%2C%20ymm8%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [5.23](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm7%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm7%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm7%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm7%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm7%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm7%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm7%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm10%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm7%2C%20ymm7%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm9%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm7%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm7%2C%20ymm7%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [5.92](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm8%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm8%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm8%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm8%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm8%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm9%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm8%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm8%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm8%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm8%2C%20ymm8%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm12%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm8%2C%20ymm8%2C%20ymm10%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm8%2C%20ymm8%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [11.35](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm0%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm1%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_0%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_1%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_2%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_3%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_4%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm5%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm2%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm1%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm1%2C%20ymm1%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm2%2C%20ymm0%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_5%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm0%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm0%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm8%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm2%2C%20ymm3%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm3%2C%20ymm9%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm10%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm11%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm3%2C%20ymm4%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm4%2C%20ymm12%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm13%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm4%2C%20ymm5%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm5%2C%20ymm14%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm0%2C%20ymm15%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm5%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm0%2C%20ymm0%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm0%2C%20ymm0%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) [21.60](https://uica.uops.info/?code=.LBB1_4%3A%0D%0A%20%20%20%20%20%20%20%20vmovdqu%20ymm9%2C%20ymmword%20ptr%20%5Brdi%20%2B%20rcx%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm10%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_0%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_1%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_2%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_3%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_4%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_5%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_6%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_7%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_8%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_9%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_10%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_11%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_12%5D%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymmword%20ptr%20%5Brip%20%2B%20.LCPI1_13%5D%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm12%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm9%2C%20ymm14%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm13%2C%20ymm9%2C%20ymm15%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm11%2C%20ymm9%2C%20ymm0%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm11%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm2%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm3%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm4%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm10%2C%20ymm10%2C%20ymm11%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm11%2C%20ymm9%2C%20ymm5%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm11%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm6%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm12%2C%20ymm9%2C%20ymm7%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm13%2C%20ymm12%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm12%2C%20ymm12%2C%20ymm13%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm11%2C%20ymm11%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpaddb%20%20ymm9%2C%20ymm9%2C%20ymm8%0D%0A%20%20%20%20%20%20%20%20vpminub%20ymm12%2C%20ymm9%2C%20ymm1%0D%0A%20%20%20%20%20%20%20%20vpcmpeqb%20%20%20%20%20%20%20%20ymm9%2C%20ymm9%2C%20ymm12%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm11%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpor%20%20%20%20ymm9%2C%20ymm10%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20vpsllw%20%20ymm9%2C%20ymm9%2C%207%0D%0A%20%20%20%20%20%20%20%20vpmovmskb%20%20%20%20%20%20%20edx%2C%20ymm9%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20eax%2C%20edx%0D%0A%20%20%20%20%20%20%20%20add%20%20%20%20%20rcx%2C%2032%0D%0A%20%20%20%20%20%20%20%20cmp%20%20%20%20%20rcx%2C%20rsi%0D%0A%20%20%20%20%20%20%20%20jl%20%20%20%20%20%20.LBB1_4&syntax=asIntel&uArchs=SKL&uArchs=ICL&tools=uiCA&alignment=0) |  |\n| --- | --- | --- | --- |\n|  | Non-overlapping | Few groups | General |\n| cpi (S) | [2.25](https://bit.ly/3RhtCKH) | [2.50](https://bit.ly/3sWaSGb) | [4.00](https://tinyurl.com/5n8f8h3x) |\n| cpi (IL) | [2.03](https://bit.ly/3RhtCKH) | [2.31](https://bit.ly/3sWaSGb) | [3.67](https://tinyurl.com/5n8f8h3x) |",
+    "blockRange": [
+      134,
+      134
+    ],
+    "page": 7,
+    "table": {
+      "rows": 4,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:"
+    ],
+    "text": "### 4.1 Raw classification",
+    "blockRange": [
+      135,
+      135
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4.1 Raw classification"
+    ],
+    "text": "Our algorithm has to solve a special case of a more general binary classification problem, asking to classify an input vector of 𝑛 bytes into 2 buckets.\n\nPROBLEM 1 (BINARY CLASSIFICATION). Fix a classification set\n\n𝐴 ⊆ {0x00, 0x01,..., 0xff} .\n\nGiven a vector 𝑣 = [𝑣0, 𝑣1, . . . , 𝑣𝑛−1] of 𝑛 bytes, compute the 𝑛-bit classification mask whose 𝑖 -th bit is set iff 𝑣𝑖 ∈ 𝐴.\n\nIn the engine, we run the classification algorithm in a loop, pro- cessing consecutive blocks of the input. We seek to minimize the reciprocal throughput of this loop, expressed in cycles per itera- tion (cpi), measured as the average number of CPU cycles it takes to perform a single iteration of the loop’s body, assuming it it- erates forever. To estimate the reciprocal throughput on specific microarchitectures we use the uops.info Code Analyzer powered by nanoBench [1–3].\n\nA naive classification algorithm compares (vectorially) elements of the input vector with each value from the classification set separately, and aggregates the answers using (vectorial) OR. This method is very fast when the classification set is small, but becomes costly as it grows (see Table 2). For 4 and more values one can do better.\n\nFollowing [22], we use the shuffle instruction, which essen- tially allows one to compose functions represented as vectors, except that the values of the inner vector are trimmed to the lower nibbles (4-bit parts). For 128-bit vectors a and b, the result of shuffle_epi8(a, b) is a 128-bit vector with a[b[i] & 0x0F] at postion 𝑖, for all 0 ≤ 𝑖 < 16 (assuming that the upper nib- bles of b are zeroed).1 For instance, if b = [15, 14,..., 0], then shuffle_epi8(a, b) is the reverse of a.\n\nWhile the original purpose of shuffle was to reorder entries of vector a based on vector b, as in the example above, one can also think of it as a way to perform parallel lookup in a table a at the positions indicated by vector b. We can use it to quickly classify a vector b of bytes into at most 16 buckets depending on their lower nibble. We can do the same for the upper nibbles (by simply shifting all bytes right by 4). While not every binary classification problem over bytes can be easily expressed as a combination of classifications of upper and lower nibbles, in what follows we describe two cases\n\n1Zeroing the upper nibbles is important because the exact semantics of shuffle make\n\nbits there meaningful – if the most significant bit is set, the result is mapped to zero. For all our purposes we want the upper nibbles to be zeroed.\n\nwhen it is possible. In both cases we construct two lookup tables such that the results of the lookups can be easily combined to provide the final classification. We also describe an original working solution for the general case, readily applicable wherever fast lexing is needed.\n\nFix a classification set 𝐴. We identify each byte with a pair of an upper and lower nibble; e.g. 0x3a is identified with ⟨3, a⟩. We let Nib := {0, 1,..., e, f}.\n\nDEFINITION 1. The acceptance set low (𝑢) of a nibble 𝑢 is the set of all nibbles 𝑙 such that ⟨𝑢, 𝑙⟩ is accepted, i.e.\n\nlow(𝑢) = {𝑙 ∈ Nib \\| ⟨𝑢, 𝑙 ⟩ ∈ 𝐴}.\n\nDEFINITION 2. An acceptance group is a defined by a maximal set of upper nibbles that have the same acceptance sets. For a nibble 𝑢 let 𝑈𝑢 = {𝑢′ ∈ Nib \\| low (𝑢′) = low(𝑢)}. The set 𝐺 of all acceptance groups is defined as\n\n𝐺 = {⟨𝑈𝑢, low(𝑢)⟩ \\| 𝑢 ∈ Nib}.\n\nNote that \\|𝐺 \\| ≤ \\|Nib\\| = 16.\n\nDEFINITION 3. Acceptance groups ⟨𝑈1, 𝐿1⟩, ⟨𝑈2, 𝐿2⟩ ∈ 𝐺 are over- lapping if 𝑈1 ≠ 𝑈2 and 𝐿1 ∩ 𝐿2 ≠ ∅.\n\nFor instance, if the classification set is\n\n𝐴 = {0xa1, 0xa2, 0xb1, 0xb2, 0xc2}\n\nthen\n\nlow(a) = low(b) = {1, 2}, low(c) = {2},\n\n𝐺 = {⟨{a, b}, {1, 2}⟩, ⟨{c}, {2}⟩}.\n\nThe two groups in 𝐺 are overlapping, as they share the element 2. Depending on the properties of the set 𝐺 of all acceptance groups, we distinguish three cases of increasing complexity.\n\nNon-overlapping groups. If 𝐺 contains no overlapping groups, the simplest solution is to map lower and upper nibbles from a single group to a unique value, compare the results with cmpeq, and convert the resulting vector into a bit mask with movemask, as follows. Take an arbitrary enumeration ⟨𝑈1, 𝐿1⟩,..., ⟨𝑈\\|𝐺 \\|, 𝐿\\|𝐺 \\|⟩ of groups in 𝐺. Then construct an upper table as a vector utab such that 𝑢𝑡𝑎𝑏[𝑥] = 𝑖 if 𝑥 ∈ 𝑈𝑖 , and 𝑢𝑡𝑎𝑏 [𝑥] = 254 if there is no such 𝑖 . Analogously construct a lower table ltab as 𝑙𝑡𝑎𝑏 [𝑥] = 𝑖 if 𝑥 ∈ 𝐿𝑖 , and 𝑙𝑡𝑎𝑏[𝑥 ] = 255 if there is no such 𝑖. Naturally, \\|𝐺 \\| < 254. The classification mask is then obtained as follows:\n\nlet usrc = shiftright_epi8(src, 4);\n\nlet llookup = shuffle_epi8(ltab, src);\n\nlet ulookup = shuffle_epi8(utab, usrc);\n\nlet b = cmpeq_epi8(llookup, ulookup);\n\nlet mask = movemask_epi8(b);\n\nAn example is shown in Figure 3. Note that x86 SIMD does not have the shiftright_epi8 instruction, but it can be simulated with two instructions: first, 16-bit right shift by 4, then zero the upper nibbles with a precomputed mask. Assume that the mask is in register ymm1, the block of input is in ymm3, while the lower and upper lookup tables are in ymm0 and ymm2, respectively. The compiled body of the classification loop is then:\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman",
+    "blockRange": [
+      136,
+      167
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0044",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4.1 Raw classification"
+    ],
+    "text": "| vpsrlw | ymm4, ymm3, 4 |\n| --- | --- |\n| vpand | ymm4, ymm4, ymm1 |\n| vpshufb | ymm4, ymm2, ymm4 |\n| vpshufb | ymm3, ymm0, ymm3 |\n| vpcmpeqb | ymm3, ymm3, ymm4 |\n| vpmovmskb | edx, ymm3 |",
+    "blockRange": [
+      168,
+      168
+    ],
+    "page": 8,
+    "table": {
+      "rows": 6,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "ACM Reference Format:",
+      "4.1 Raw classification"
+    ],
+    "text": "For Intel Skylake the predicted reciprocal throughput is 2.25 cpi, while for the modern Ice Lake microarchitecture we get 2.03 cpi [6]. This is on par or better than naive already for 3 values (see Table 2). As it happens, the non-overlapping case is sufficient for our JSON structural classifier. JSON structural characters are shown in Table 1. The groups are",
+    "blockRange": [
+      169,
+      169
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "## {⟨{5, 7}, {b, d}⟩, ⟨{2}, {c}⟩, ⟨{3}, {a}⟩}",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "{⟨{5, 7}, {b, d}⟩, ⟨{2}, {c}⟩, ⟨{3}, {a}⟩}"
+    ],
+    "text": "and they are non-overlapping. Consequently, the lower and upper lookup tables used in our structural classifier, and in the example in Figure 3, are\n\n𝑢𝑡𝑎𝑏 = [0xfe, 0xfe, 0x02, 0x03, 0xfe, 0x01, 0xfe, 0x01,\n\n0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe, 0xfe] ,\n\n𝑙𝑡𝑎𝑏 = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,",
+    "blockRange": [
+      171,
+      174
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0048",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath"
+    ],
+    "text": "## 0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+    "blockRange": [
+      175,
+      175
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "Compared with the naive method for 6 values, we save 2 cpi (see Table 2). Simdjson [22] uses the same code with the same lookup tables, but does not abstract the general method as we do here.\n\nAn additional challenge in rsonpath is that sikipping leaves re- quires toggling commas and colons on request. This has an elegant solution. We can simultaneusly disable all symbols with upper nib- ble 𝑏 by zeroing utab at position 𝑏. Because ltab contains only non-zero values, cmpq will return 0 for all symbols with upper nib- ble 𝑏. As commas and colons do not share their upper nibble with any other accepted symbol, we can toggle them independently by XOR-ing utab with the following bitmasks:\n\n𝑡𝑜𝑔𝑔𝑙𝑒\\_𝑐𝑜𝑚𝑚𝑎 = [0x00, 0x00, 0x02, 0x00, 0x00, . . . , 0x00] ,\n\n𝑡𝑜𝑔𝑔𝑙𝑒\\_𝑐𝑜𝑙𝑜𝑛 = [0x00, 0x00, 0x00, 0x03, 0x00, . . . , 0x00] .\n\nWhen both commas and colons are disabled, our classifier has only 4 symbols to accept, but it is still faster than the naive method (see Table 2).\n\nFew groups. Another case that can be efficiently solved is when \\|𝐺 \\| ≤ 8. The idea is to assign a unique index from 0 to 7 to each group and then let the upper nibble lookup zero the bit at the index corresponding to the unique group containing the nibble, and the lower nibble lookup set bits at all indices corresponding to groups whose acceptance set contains the nibble. That is, we take an arbitrary enumeration ⟨𝑈1, 𝐿1⟩,..., ⟨𝑈\\|𝐺 \\|, 𝐿\\|𝐺 \\| ⟩ of groups in 𝐺. We construct the upper table utab such that 𝑢𝑡𝑎𝑏[𝑥] = 28 − 1 − 2𝑖 −1\n\nif 𝑥 ∈ 𝑈𝑖 , and 𝑢𝑡𝑎𝑏 [𝑥] = 0 if no such 𝑖 exists. The lower table is defined as\n\n𝑖1−1 𝑖2 −1\t𝑖𝑐 −1\n\n𝑙𝑡𝑎𝑏[𝑥] = 2 + 2 + . . . + 2 ,\n\nwhere 𝑥 ∈ 𝐿𝑖1, 𝑥 ∈ 𝐿𝑖2 ,..., 𝑥 ∈ 𝐿𝑖𝑐 . Then, for every byte 𝑏 = ⟨𝑢, 𝑙⟩, 𝑓 (𝑏) = 1 if and only if the bitwise OR of 𝑢𝑡𝑎𝑏[𝑢] and 𝑙𝑡𝑎𝑏 [𝑙 ] is 28 − 1. The classification vector 𝑏 is obtained with just one more operation than in the non-overlapping case:\n\nlet usrc = shiftright_epi8(src, 4);\n\nlet llookup = shuffle_epi8(ltab, src);\n\nlet ulookup = shuffle_epi8(utab, usrc);\n\nlet lookup = or(llookup, ulookup);\n\nlet b = cmpeq_epi8(lookup, ALL_ONES);\n\nlet mask = movemask_epi8(b);\n\nThis is faster than the naive method for 4 or more symbols. For Intel Skylake the predicted reciprocal throughput is 2.50 cpi, while for the modern Ice Lake microarchitecture we get 2.31 cpi [4], which is slightly worse than the non-overlapping case.\n\nGeneral case. We have not found an elegant solution to the gen- eral case for 8 < \\|𝐺 \\| ≤ 16. A working approach is to apply the algorithm for the small case twice. First partition the set 𝐺 into 𝐺1, 𝐺2 such that \\|𝐺1 \\| ≤ 8 and \\|𝐺2 \\| ≤ 8. Then classify the bytes according to 𝐺1 and 𝐺2, possibly with local parallelism. In the end, take the OR of both classifications to obtain a classification for 𝐺.\n\nlet usrc = shiftright_epi8(src, 4);\n\nlet llookup1 = shuffle_epi8(ltab1, src);\n\nlet ulookup1 = shuffle_epi8(utab1, usrc);\n\nlet lookup1 = or(llookup1, ulookup1);\n\nlet llookup2 = shuffle_epi8(ltab2, src);\n\nlet ulookup2 = shuffle_epi8(utab2, usrc);\n\nlet lookup2 = or(llookup2, ulookup2);\n\nlet lookup = or(lookup1, lookup2);\n\nlet b = cmpeq_epi8(lookup, ALL_ONES);\n\nlet mask = movemask_epi8(b);\n\nFor Intel Skylake the reciprocal throughput is 4.00 cpi, and for Ice Lake it is 3.67 cpi [5]. This is significantly worse than we could do in the two simpler cases, and there might be better solutions for other special cases, but it is also significantly faster than the naive method, because the general method is applied only when \\|𝐺 \\| > 8, and the number of accepted symbols is at least \\|𝐺 \\| − 1 (see Table 2).",
+    "blockRange": [
+      176,
+      204
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0050",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 4.2 Recognising quoted sequences",
+    "blockRange": [
+      205,
+      205
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "4.2 Recognising quoted sequences"
+    ],
+    "text": "The next step is to ignore characters recognised as structural by the lookup, but located inside JSON strings, that is, between unescaped double quotes. A double quote is escaped if and only if it is pre- ceded by a sequence of backslashes of odd length: \"x\\\\\"\" contains a single escaped double quote, while \"x\\\\\\\\\" contains a single escaped backslash and none of the double quotes are escaped.\n\nWe use the same solution as simdjson [22 ]. First, we mark all backslash and quote characters with a cmpeq. Then we mark starts of backslash sequences and use add-carry propagation to find their ends. Based on this we mark unescaped double quote characters. Finally, we compute the prefix-xor of the resulting bitmask using carry-less multiplication (the clmul instruction) by a vector with all bits lit, and the bits set in the result indicate the positions between quotes.\n\nWe deal with block boundaries by maintaining a state storing two bits of information: whether the previous block’s last character was an unescaped backslash and whether the last block ended while still within quotes.\n\nSupporting Descendants in SIMD-Accelerated JSONPath\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\n\nFigure 3: JSON document classified using the structural classifier’s ltab and utab lookup tables.",
+    "blockRange": [
+      206,
+      211
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0052",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 4.3 Structural iterator",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "4.3 Structural iterator"
+    ],
+    "text": "All the classification we have performed up to this point was on a single block of data. To feed information to the main algorithm we need an abstraction on top of a block classifier that will give us a classifier for the entire input stream. As explained in Section 3.4, the abstraction is provided by an iterator.\n\nThe iterator operates on classified blocks of structural characters, which contain a bitmask with all structural characters marked as described in the sections above, along with a reference to the original input block. The iterator begins by classifying the first block of input. Then, when asked for the next structural character, it examines the current classified block and its bitmask. If it is all- zeroes, then there are no structural characters in the current block and we need to classify the next one. If it is not, then we extract the position of the first set bit by calculating trailing zeroes of the mask and check the original input block for the character located at that position. Additionally, we modify the stored bitmask by zeroing the set bit we just processed.\n\nWhile the SIMD pipeline calculating structural bitmasks is com- pletely branchless, the outer loop of the iterator contains branching when we compare the mask with zero, and then when we branch on the input character to return a proper variant of the algebraic sum type.\n\nThe method toggle() enables and disables colons and commas by XOR-ing the upper lookup tables with precomputed bit masks, as explained in Section 4.1. When a character is enabled, the cur- rent block has to be reclassified. When a character is disabled, its occurrences in the reminder of the block are simply stepped over by the outer loop of the iterator.",
+    "blockRange": [
+      213,
+      216
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0054",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 4.4 Depth classifier",
+    "blockRange": [
+      217,
+      217
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "4.4 Depth classifier"
+    ],
+    "text": "Skipping children and siblings is implemented by iterating over closing characters (of the suitable kind) and checking the relative depth at each time, until it drops to 0 for the first time. We use a specialised depth classifier here, because it has fewer characters to classify but additionally needs to maintain the depth.\n\nWe need to keep track of two characters only: either ‘[’ and ‘]’, or ‘{’ and ‘}’. Hence, instead of using the complex method of the structural classifier (5 SIMD instructions), we can mark all opening and closing characters in the block using two cmpeq instructions. This results in two separate bitmasks, rather than a common bit- mask for all relevant characters. As it happens, this suits us even better, because we can now find the next closing character by lo- cating the first set bit in the respective bitmask and we can update the relative depth by counting set bits in the relevant chunk of the other bitmask.\n\nWe also use an additional heuristic that goes beyond JSONSki’s methods. If the number of closing characters in the whole block is strictly smaller than the current relative depth, nowhere in the block the relative depth can drop to 0. We then jump directly to the end of the block instead of iterating through all closing characters and checking the relative depth for each of them. We update the relative depth based on the total numbers of opening and closing symbols in the block. This makes the algorithm much more efficient, especially on real-life JSON documents",
+    "blockRange": [
+      218,
+      220
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 4.5 Multi-classifier pipeline",
+    "blockRange": [
+      221,
+      221
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "4.5 Multi-classifier pipeline"
+    ],
+    "text": "As skipping children and siblings is performed on demand, we need to be able to trigger depth classification at any moment, pausing the\n\n\n![image](images/10.1145_3623278.3624754/image_004.png)\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nTable 3: Datasets used in experiments\n\nfull structural classifier for the duration of the fast-forward. After we are done skipping, we need to resume structural classification. To facilitate this we propose a robust multi-classifier pipeline ready for extension with different classifiers in the future.\n\nOur pipeline consists of the core classifier, the quote classifier, which is responsible for creating the bitmasks marking characters that are within quotes and should be ignored. This classification is always required to maintain correctness. On top of that, we can run either the structural or the depth classifier. To allow quick switch- ing between them, they both expose stop and resume methods. The stop returns an object that encapsulates the state of the un- derlying quote classifier – all of its internal structures and the last classified block along with the index to which classification was performed. The resume counterpart can take such an object, re- store the quote classifier, and begin the top-level depth or structural classification. By leveraging Rust’s ownership system we can easily pass the internal quote classifier structures between components without copying (which would be slow) or complicated memory management (which would be error-prone and hard to modify): Rust statically ensures that only one classifier has write access to the shared structures at a time.\n\nWhile our implementation has only two classifiers in the pipeline, one can easily add further specialised classifiers by simply provid- ing them with appropriate stop and resume methods. One can envision a progression of more and more refined classifiers. Our depth classifier allows to keep track of the depth to stay within an element. This can be extended to a classifier that allows to fast-forward to the next occurrence of a label within an object. Such a classifier could be leveraged to speed up the execution of nested descendant selectors. Finally, one could additionally demand stay- ing at the same depth, which would be useful in processing child states.\n\nWe believe that a flexible pipeline is an important engineering milestone that can enable programmers to construct SIMD solutions that are naturally composable and easily modifiable. This increases the level of abstraction on which we operate when designing SIMD accelerations, while not sacrificing low-level control required to produce very performant code.",
+    "blockRange": [
+      222,
+      229
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5 EXPERIMENTS",
+    "blockRange": [
+      230,
+      230
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5 EXPERIMENTS"
+    ],
+    "text": "We performed a series of experiments comparing our engine with existing solutions. Our goals were three-fold: estimate the overall overhead incurred by supporting descendants and idiomatic wild- cards; showcase the benefits from working directly with descen- dant queries rather than semantically equivalent descendant-free queries; and identify improvement opportunities. The benchmark code and all datasets are available online [15].",
+    "blockRange": [
+      231,
+      231
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0060",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.1 Competitors",
+    "blockRange": [
+      232,
+      232
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.1 Competitors"
+    ],
+    "text": "For the baseline we chose JsonSurfer [32], which works in the streaming model and supports full JSONPath, but does not apply any SIMD optimizations. We exclude the popular jq, which supports a much more expressive variant of JSONPath, because it is much slower than JsonSurfer (one order of magnitude slower on the query A1 from Table 6). Our main point of reference is JSONSki [ 21], to the best of our knowledge the only JSONPath engine using SIMD",
+    "blockRange": [
+      233,
+      233
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0062",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.1 Competitors"
+    ],
+    "text": "| Name |  | Size [MB] Depth Verbosity |  |\n| --- | --- | --- | --- |\n| \\* AST (A) | 25.6 | 102 | 14.3 |\n| BestBuy (B) | 1044.6 | 8 | 24.5 |\n| \\* Crossref (C) | 550.5 | 9 | 27.0 |\n| GoogleMap (G) | 1136.1 | 10 | 36.9 |\n| NSPL (N) | 1210.2 | 10 | 13.8 |\n| Twitter (T) | 842.5 | 12 | 29.0 |\n| \\* Twitter small (Ts) | 0.7 | 11 | 50.6 |\n| Walmart (Wa) | 995.4 | 5 | 96.9 |\n| Wikimedia (Wi) | 1099.0 optimization. We do not include simdjson [22] in the comparison, | 13 | 18.7 |",
+    "blockRange": [
+      234,
+      234
+    ],
+    "page": 10,
+    "table": {
+      "rows": 10,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.1 Competitors"
+    ],
+    "text": "because it does not support JSONPath queries directly; instead, queries have to be implemented by hand using an on-demand API. From previous studies we know that JSONSki performs better [21]. JsonSurfer is implemented in Java. We run it without any modifi- cations via JNI [29] using Java 11 (OpenJDK). The overhead incurred by Rust-Java interop amounts to nanoseconds per call, which is neg- ligible considering that the query execution times are in the range of milliseconds. JSONSki is implemented in C++. In order to inte- grate it with our Rust-based benchmark harness, we introduced a few tweaks. First, we removed gathering results with std::vector in favour of a simple match counter. This slightly increases the performance of JSONSki compared to the original [21]. Second, we fixed a few memory-management issues that manifest when the engine is run many subsequent times within the same process. These were identified by running the executable under Valgrind and are minor changes in constructor and destructor code, with no effect on the actual performance. To compile JSONSki we used gcc version 10.2.1 20210110 (Debian 10.2.1-6) with flags\n\n-O3 -std=c++11 -mavx2 -mpclmul -static-libstdc++\n\nFor rsonpath we used rustc 1.67.1 (d5a82bbd2 2023-02-07) with flags-C target-cpu=native -C opt-level=3 -C lto=thin",
+    "blockRange": [
+      235,
+      237
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.2 Datasets",
+    "blockRange": [
+      238,
+      238
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.2 Datasets"
+    ],
+    "text": "In our experiments we use the 6 datasets from the JSONSki bench- mark as well as 3 additional datasets representing characteristic usecases. The first one is the twitter.json file extracted from simdjson’s quick-start tutorial in the project’s repository [31]. It is a typical file obtained by querying an API, small but irregular. The second dataset is an arbitrarily chosen fragment of the datad- ump [11] of the Crossref service [10] collecting metadata of several hundred millions of scientific publications. The document is highly regular: it contains collections of sub-documents of very similar shape. The third dataset is a deep and highly irregular file: it is the abstract syntax tree of a single large C file (23K lines of code) obtained with clang. It falls within the code-as-data application scenario mentioned in Section 1.2. Detailed characteristics of the datasets are shown in Table 3; the asterisk indicates added datasets. By verbosity we mean the ratio of the size of the document to the number of nodes in the underlying tree: the lower the verbosity, the harder it is to achieve high throughput. All datasets are available on Zenodo [27].\n\nTable 4: JSONSki queries",
+    "blockRange": [
+      239,
+      240
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.3 Setup",
+    "blockRange": [
+      241,
+      241
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.3 Setup"
+    ],
+    "text": "We use Rust Criterion [ 19] as the benchmarking harness. A bench- mark is executed as follows. First, a warm-up is performed, ensuring that the low-level caches are filled for the actual measurements. Measurements are performed on a number of samples, each of which consists of many iterations of the benchmarked routine. The mean execution time of all iterations is taken as a single sample. Finally, collected samples are analysed to find the statistical dis- tribution, outliers are detected, and a mean time is reported. We calculate throughput based on that.\n\nAll experiments were run in a stable environment, on machines hosted by Grid’5000, a federated testbed setup providing a high diversity of architectures [16]. We show the results for the Chetemi nodes which offer Intel Xeon E5-2630 v4 CPUs (Intel Broadwell) with 256 GiB of (8x16GiB) of 24000 MHz RAM. Plots for further architectures (Intel Skylake, Intel Cascade-Lake, and AMD Zen 2) can be found in Appendix C. Results in tabular form can be found in Appendix D, and raw results can be found on Zenodo [26].",
+    "blockRange": [
+      242,
+      243
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.4 Experiment I: Overhead",
+    "blockRange": [
+      244,
+      244
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.4 Experiment I: Overhead"
+    ],
+    "text": "Here we aimed to estimate how the added support for descendants and idiomatic wildcards influences the performance on descendant-free queries. We compared the performance of jsurfer, JSONSki, and rsonpath on the JSONSki benchmark (Table 4). We modified queries B1 and N2 by replacing slices (which we do not support) with wildcards, adding more equivalent work for all implementations, and dropped the other Wikipedia query because it coincides with Wi when slice is replaced with wildcard. We also added one query, indicated with \\*.\n\nThe results (Figure 4) show that the multi-classifier pipeline not only incurs no overhead, but actually boosts the performance by 10-20%. With no SIMD acceleration to muster, jsurfer consistently performs an order of magnitude worse (missing bar indicates that jsurfer was unable to load the dataset into memory due to the limitations of the JVM).\n\nWe added query B3 to explore the effect of JSONSki’s assumption that wildcard only traverses array elements. B3 was obtained from B2 by removing the last two selectors. It returns much fewer an- swers but, because of the missing wildcard selector, JSONSki cannot conclude that .videoChapters must match an array and needs to check objects and atomic values as well. In consequence, JSONSki is around three times faster on B2 than on B3. While JSONSki exploits this assumption for each wildcard selector, it does not give it an edge one might expect. Interestingly, rsonpath is also slower on B3, because it cannot apply leaf skipping any more.\n\nOn query N1 (not plotted), after processing the meta element contained in a small initial fragment of the document, JSONSki exits early instead of skipping the remaining children of the root in the usual way by fast-forwarding to the corresponding closing character. Because the overall size of the document is large, this gives terabytes per second of throughput. We have not implemented this optimization in rsonpath, but it is easy to add. When early exit is factored out by computing throughput with respect to the processed part of the document, we see that the raw performance of rsonpath and JSONSki on N1 follows the trend visible in Figure 4.",
+    "blockRange": [
+      245,
+      248
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0070",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.4 Experiment I: Overhead"
+    ],
+    "text": "| ID | Query | Matches |\n| --- | --- | --- |\n| B1 | \\$.products.\\*.categoryPath.\\*.id | 697440 |\n| B2 | \\$.products.\\*.videoChapters.\\*.chapter | 8857 |\n|  | \\*B3 \\$.products.\\*.videoChapters | 769 |\n| G1 | \\$.\\*.routes.\\*.legs.\\*.steps.\\*.distance.text | 1716752 |\n| G2 | \\$.\\*.available_travel_modes | 90 |\n| N1 | \\$.meta.view.columns.\\*.name | 44 |\n| N2 | \\$.data.\\*.\\*.\\* | 8774410 |\n| T1 | \\$.\\*.entities.urls.\\*.url | 88881 |\n| T2 | \\$.\\*.text | 150135 |\n|  | W1 \\$.items.\\*.bestMarketplacePrice.price | 15892 |\n|  | W2 \\$.items.\\*.name | 272499 |\n|  | Wi \\$.\\*.claims.P150.\\*.mainsnak.property | 15603 |",
+    "blockRange": [
+      249,
+      249
+    ],
+    "page": 11,
+    "table": {
+      "rows": 13,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.4 Experiment I: Overhead"
+    ],
+    "text": "Figure 4: Throughput [GB/s] for descendant-free queries.",
+    "blockRange": [
+      250,
+      250
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0072",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.5 Experiment II: Benefits from descendants",
+    "blockRange": [
+      251,
+      251
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.5 Experiment II: Benefits from descendants"
+    ],
+    "text": "Here we explore how the performance changes when queries are reformulated using descendants (without altering the semantics). Whenever such rewritings exist, they are simpler than the originals (Table 5). The results, shown in Figure 5, confirm that descendants not only simplify formulating queries, but also significantly boost performance, reaching throughput above 10GB/s for most tested queries. This is largely due to the memmem-based skipping to a label: rsonpath essentially jumps from one shallowest occurrence of the first label in the query to another. The boost is particularly impres- sive for the added query B3, whose original version is particularly hard for both JSONSki and rsonpath. The two queries with through- put below 10GB/s have an order of magnitude more matches than others, and the sheer cost of label comparison and the branching code to accumulate the results cannot be compensated by SIMD. Jsurfer performs orders of magnitude worse, essentially the same on the original and rewritten queries.",
+    "blockRange": [
+      252,
+      252
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.6 Experiment III: Limitations and",
+    "blockRange": [
+      253,
+      253
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### Opportunities",
+    "blockRange": [
+      254,
+      254
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "Opportunities"
+    ],
+    "text": "In this experiment we aim to learn more about the behaviour of rsonpath in diverse scenarios. We use the new datasets and queries shown in Table 6; the results are shown in Figure 6.\n\n\n![image](images/10.1145_3623278.3624754/image_005.png)\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman",
+    "blockRange": [
+      255,
+      257
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0077",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "Opportunities"
+    ],
+    "text": "**Table 5: JSONSki queries rewritten with descendants\tTable 6: Additional queries of interest**\n\n| ID | Query | ID Query | Matches |\n| --- | --- | --- | --- |\n|  | B1𝑟 \\$..categoryPath..id 697440 A1 \\$..decl.name | B2𝑟 \\$..videoChapters..chapter 8857 A2 \\$..inner..inner..type.qualType 78129 \\*B3𝑟 \\$..videoChapters 769 C1 \\$..DOI 1073589 | 35 |\n|  | G2𝑟 \\$..available_travel_modes 90 |  | C2 \\$.items.\\*.author.\\*.affiliation.\\*.name 64495 |\n|  | W1𝑟 \\$..bestMarketplacePrice.price 15892 | C2𝑟 \\$..author..affiliation..name | 64495 |\n| W2𝑟 \\$..name |  | 272499 C3 \\$.items.\\*.editor.\\*.affiliation.\\*.name 39 |  |\n|  | Wi𝑟 \\$..P150..mainsnak.property 15603 | C3𝑟 \\$..editor..affiliation..name | 39 |\n|  | Ts | \\$.search_metadata.count | 1 |\n|  | Ts𝑟 | \\$..count | 1 |\n|  |  | Ts𝑝 \\$..search_metadata.count | 1 |",
+    "blockRange": [
+      258,
+      258
+    ],
+    "page": 12,
+    "table": {
+      "rows": 9,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0078",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "Opportunities"
+    ],
+    "text": "-\n\nFigure 5: Throughput [GB/s] for descendant-free queries and their rewritings using descendants.\n\nQueries A1, A2, and C1 cannot be expressed without descendant because of relevant labels appearing at different levels. We plot them in green to put them visually in the same group with rewritings, as they are all descendant queries. Our target is the memmem-based skipping to a label. A1 illustrates how fast one can go for highly selective queries. On A2 the performance is very low (only x4 speedup over JsonSurfer). This is because inner labels are nested and the query is highly ambiguous, which makes the depth-stack grow deep, as described in Section 3.2. No good implementation for such queries is known, even theoretically. The purpose of C1 is to test the memmem acceleration in a very low selectivity situation. As expected, performance is mediocre because repeated calls to memmem result in numerous short fast-forwards, rather a few long ones. Yet, low selectivity (C1) does not slow rsonpath down as much as nested labels (A2).\n\nQueries C2 and C3 illustrate how the gain from rewriting with descendants may depend on the structure of the document. The queries have the same structure, yet the gain for C2 is negligible. Indeed, the rewriting of C2 is hard for rsonpath. JSONSki only examines author nodes at depth 3 while rsonpath goes through all author nodes (12x more), and each time looks through the whole subdocument searching for affiliation names (and finds no additional ones). We would improve our performance on this query if we could fast-forward to a given label within an element (see Section 4.5): this would allow us to quickly discard authors without affiliations. In contrast, the rewriting of C3 is easy for rsonpath,\n\nFigure 6: Throughput [GB/s] for additional queries and their rewritings.\n\nbecause all editors are at the same level, so there are no additional subdocuments to process.\n\nThe query Ts𝑝 is a partial rewriting of Ts: it keeps the label search_metadata even though it is semantically redundant. Thus, the query Ts, its rewriting (Ts𝑟 ), and partial rewriting (Ts𝑝 ), all return the same results, but specify the access path with varying precision. They show that in our approach the less specified the path, the better. On Ts rsonpath and JSONSki display similar perfor- mance. If we knew how to find the next label at the same depth (a sibling) we could do better, possibly closing the gap to the rewritten variants.",
+    "blockRange": [
+      259,
+      265
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0079",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 5.7 Experiment IV: Scalability",
+    "blockRange": [
+      266,
+      266
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.7 Experiment IV: Scalability"
+    ],
+    "text": "To test the scalability of rsonpath on various architectures (see Ap- pendix C), we ran the query \\$..affiliation..name on fragments of the Crossref dataset of increasing size (Table 7). As expected, we observed no significant variation.",
+    "blockRange": [
+      267,
+      267
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0081",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.7 Experiment IV: Scalability"
+    ],
+    "text": "**Table 7: Throughput [GB/s] on the Crossref dataset**\n\n<table>\n<tr><th>Size [GB]</th><th>0.3</th><th>0.5</th><th>1.1</th><th>2</th></tr>\n<tr><td>Broadwell</td><td>7.9</td><td>7.8</td><td>7.9</td><td>7.8</td></tr>\n<tr><td>Skylake</td><td>8.2</td><td>8.2</td><td>8.1</td><td>8.1</td></tr>\n<tr><td></td><td>Cascade-Lake 8.3</td><td>8.1</td><td>8.1</td><td>8.1</td></tr>\n<tr><td>Zen 2</td><td></td><td></td><td>9.8 10.0 10.1 9.8</td><td></td></tr>\n<tr><td colspan=\"5\">349</td></tr>\n</table>",
+    "blockRange": [
+      268,
+      268
+    ],
+    "page": 12,
+    "table": {
+      "rows": 6,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "5.7 Experiment IV: Scalability"
+    ],
+    "text": "![image](images/10.1145_3623278.3624754/image_006.png)\n\n\n![image](images/10.1145_3623278.3624754/image_007.png)",
+    "blockRange": [
+      269,
+      270
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0083",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### 6 LOOKING AHEAD",
+    "blockRange": [
+      271,
+      271
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "6 LOOKING AHEAD"
+    ],
+    "text": "We have shown that it is possible to support descendants and id- iomatic wildcards in SIMD-accelerated JSONPath processing with- out paying a penalty and that natural queries can be sped up signifi- cantly by using descendants. Supporting array indexing is compati- ble with our approach and we plan to implement it in the near future. Filters, on the other hand, are highly problematic because multi- ple potential matches must be stored until all filters are evaluated and it transpires which matches should be returned. This requires unbounded working memory and departs from the streaming par- adigm. Another challenge is compositionality; that is, processing queries in succession, with the output of one query fed directly to another.\n\nThe key lesson from our work is that it pays off to split complex SIMD optimization tasks into a simple lower layer with high po- tential for SIMD acceleration, and a stateful sequential upper layer. This facilitates optimizations that would otherwise be impossible to design. One can apply it to any stateful SIMD processing task: regexp matching, DNA processing, XML parsing and querying, etc. Moreover, the separation into a hardware-dependent branchless layer and a higher-level sequential layer is relevant not only for SIMD but also for FPGAs and ASICs, except that acceleration op- tions are richer. Ideally, one would want to use the acceleration to compute matching parentheses in the stream, but even theoretically efficient algorithms for this task are not known.",
+    "blockRange": [
+      272,
+      273
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0085",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### ACKNOWLEDGMENTS",
+    "blockRange": [
+      274,
+      274
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "This work was supported by Poland’s National Science Centre grant 2018/30/E/ST6/00042. We salute the reviewers, whose insightful comments helped us improve both our work and its presentation.",
+    "blockRange": [
+      275,
+      275
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0087",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A ARTIFACT APPENDIX",
+    "blockRange": [
+      276,
+      276
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0088",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.1 Abstract",
+    "blockRange": [
+      277,
+      277
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0089",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.1 Abstract"
+    ],
+    "text": "This artifact includes the source code of rsonpath, the source code of our benchmarking workflow, and instructions on how to build, test, and run the experiments. The instructions provided here are for reproducing the data behind the three core figures in our paper, 4, 5, and 6 (also given in Table 9 in Appendix D). All datasets are separately archived on Zenodo [27 ], and the artifact includes code that automatically downloads them and verifies their integrity. The base requirement to run the benches is a standard Rust toolchain with cargo. The artifact is also publish in the newest version in the rsonpath GitHub repository, but for reproducibility we recommend using the Zenodo archived version [15].",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0090",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.2 Artifact check-list (meta-information)",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.2 Artifact check-list (meta-information)"
+    ],
+    "text": "• Algorithm: new JSONPath evaluation algorithm.\n\n• Program: custom benchmarks.\n\n• Compilation: Standard rustc compiler, lld linker, Java Runtime.\n\n• Data set: all published on Zenodo [27], automatically downloaded by",
+    "blockRange": [
+      280,
+      283
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0092",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.2 Artifact check-list (meta-information)",
+      "• Data set: all published on Zenodo [27], automatically downloaded by"
+    ],
+    "text": "benchmark script, approx. size 6GB",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.2 Artifact check-list (meta-information)"
+    ],
+    "text": "• Run-time environment: Linux OS; cargo toolchain version at least",
+    "blockRange": [
+      285,
+      285
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0094",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.2 Artifact check-list (meta-information)",
+      "• Run-time environment: Linux OS; cargo toolchain version at least"
+    ],
+    "text": "1.70.1, glibc in version at least 2.32, including lld; Java runtime in\n\nversion at least 1.8 for jsurfer benchmarks.",
+    "blockRange": [
+      286,
+      287
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.2 Artifact check-list (meta-information)"
+    ],
+    "text": "• Hardware: x86_64 CPU with AVX2 extensions.\n\n• Execution: 1–2 hours.\n\n• Metrics: execution time and throughput.\n\n• Output: console output with time, throughput, and statistical analysis; CSV file with results; PNG files with charts similar to 4–6.\n\n• Experiments: ran by an automated workflow using Criterion.\n\n• Disk space required (approximately): 6GB.\n\n• Time needed to prepare workflow (approximately): 15 minutes.\n\n• Time needed to complete experiments (approximately): 1–2 hours.\n\n• Publicly available: [https://github.com/V0ldek/rsonpath.](https://github.com/V0ldek/rsonpath)\n\n• Code licenses (if publicly available): MIT.\n\n• Data licenses (if publicly available): CC BY v4.\n\n• Workflow framework used: [https://github.com/bheisler/criterion.rs.](https://github.com/bheisler/criterion.rs)\n\n• Archived (provide DOI): [https://doi.org/10.5281/zenodo.8400854.](https://doi.org/10.5281/zenodo.8400854)",
+    "blockRange": [
+      288,
+      300
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0096",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.3 Description",
+    "blockRange": [
+      301,
+      301
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0097",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.3 Description"
+    ],
+    "text": "A.3.1 How to access. Recommended: download the archive from [https://doi.org/10.5281/zenodo.8400854. Alternative: get the newest](https://doi.org/10.5281/zenodo.8400854) [version from GitHub: https://github.com/V0ldek/rsonpath.](https://github.com/V0ldek/rsonpath)\n\nA.3.2 Hardware dependencies. To achieve similar level of perfor- mance a CPU with the AVX2 extension set available is required. Our main benchmark is executed on Intel’s Broadwell architecture. AMD’s Zen2 is also sufficient. The latest GitHub version also ac- celerates on older platforms. Outside of x86_64 SIMD acceleration is unavailable – the application will run, but our results concern SIMD acceleration specifically.\n\nA.3.3 Software dependencies. Stable Rust toolchain in version at least 1.65.0 (1.71.0 for the GitHub version) and the lld linker in ver- sion 2.32 are required. The benchmark script requires the JAVA_HOME environment variable to be set to the directory of the JDK (on debian export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64/) in version at least 1.8, and a C++ compiler capable of compiling JSON- Ski available. We recommend installing just [(https://github.com/](https://github.com/casey/just) casey/just), which will allows one to run command aliases we de- fined. This is easiest to do with cargo install just.\n\nA.3.4 Data sets. In the experiments described in the body of the paper we use the 6 datasets from the JSONSki benchmark (BestBuy, GoogleMap, NSPL, Twitter, Walmart, Wikimedia) and 3 additional datasets (AST, Crossref, Twitter). These 9 datasets are archived on Zenodo [27]. The archive also contains the original C file under- lying the AST dataset, and an additional OpenFood dataset, used in experiments that did not make it to the body of the paper (see Appendix D). The benchmark script automatically looks into the benchmark’s data directory and validates the integrity of present datasets against a SHA256 hash. They are automatically down- loaded from Zenodo when invalid or not present. One can also download them manually and put them into the correct location (see Section A.4). The src/framework/dataset.rs contains all dataset definitions: paths, names, Zenodo links, and checksums.",
+    "blockRange": [
+      302,
+      305
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0098",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.4 Installation",
+    "blockRange": [
+      306,
+      306
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0099",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.4 Installation"
+    ],
+    "text": "Setup all required dependencies, most notably the Rust toolchain. Unpack the artifact, go to the crates/rsonpath-benchmarks and build the benchmarks with\n\njust build or cargo build –release.\n\nIf downloading datasets manually, put them into the directory crates/rsonpath-benchmarks/data\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nfollowing the file hierarchy below:\n\nast\n\nast.json\n\ncrossref\n\ncrossref0.json\n\ncrossref1.json\n\ncrossref2.json\n\ncrossref4.json\n\npison\n\nbestbuy_large_record.json\n\ngoogle_map_large_record.json\n\nnspl_large_record.json\n\ntwitter_large_record.json\n\nwalmart_large_record.json\n\nwiki_large_record.json\n\ntwitter\n\ntwitter.json",
+    "blockRange": [
+      307,
+      327
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0100",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.5 Experiment workflow",
+    "blockRange": [
+      328,
+      328
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0101",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.5 Experiment workflow"
+    ],
+    "text": "There are four separate benchmark group defined. To get all results included in our charts you need to run them all.\n\n• just bench paper_parity;\n\n• just bench paper_rewrite;\n\n• just bench paper_other;\n\n• just bench paper_jsurfer.",
+    "blockRange": [
+      329,
+      333
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0102",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.5 Experiment workflow",
+      "• just bench paper_jsurfer."
+    ],
+    "text": "Criterion produces raw results into target/criterion. To produce the charts use our python script:\n\npython3 -m chart ./target/criterion -o \\<OUT>\n\nThree PNG charts will be written to the \\<OUT> directory:",
+    "blockRange": [
+      334,
+      336
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0103",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.5 Experiment workflow"
+    ],
+    "text": "• main corresponding to Figure 4,\n\n• rewrite corresponding to Figure 5,\n\n• other corresponding to Figure 6.",
+    "blockRange": [
+      337,
+      339
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0104",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.5 Experiment workflow",
+      "• other corresponding to Figure 6."
+    ],
+    "text": "Raw data is put into data.csv. For details consult help:\n\npython3 -m chart -h",
+    "blockRange": [
+      340,
+      341
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0105",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.6 Evaluation and expected results",
+    "blockRange": [
+      342,
+      342
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.6 Evaluation and expected results"
+    ],
+    "text": "During benchmark execution the Criterion framework will print times and throughputs of all experiments ran, as follows:\n\n./data/ast/ast.json_decl_name/rsonpath\n\ntime: [1.7530 ms 1.7580 ms 1.7637 ms]\n\nthrpt: [14.511 GB/s 14.558 GB/s 14.600 GB/s]\n\nThe three values are the confidence interval, with the middle value being the mean (for more information on Criterion’s statistical [properties see the user guide: https://bheisler.github.io/criterion.rs/](https://bheisler.github.io/criterion.rs/book) book). These results can be postprocessed with the aforementioned python script.\n\nThe absolute numbers will heavily depend on the architecture chosen. The experiments from the body of the paper were ran on a Broadwell-microarchitecture CPU – an older architecture should be expected to perform worse, and a newer one should perform better. The key results that should be reproduced are:\n\n• SIMD solutions are at least an order of magnitude faster than no-SIMD: rsonpath and JSONSki outclass jsurfer;\n\n• rsonpath performs on par or better than JSONSki;\n\n• rsonpath performs much better in most experiments with the rewritten query, especially on Ts; notable experiments",
+    "blockRange": [
+      343,
+      351
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0107",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.6 Evaluation and expected results",
+      "• rsonpath performs much better in most experiments with the rewritten query, especially on Ts; notable experiments"
+    ],
+    "text": "where the difference is less pronounced are W2 and C2, as these were specifically chosen to show limitation of rewrit- ing; for details consult Section 5.",
+    "blockRange": [
+      352,
+      352
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0108",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.7 Experiment customization",
+    "blockRange": [
+      353,
+      353
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0109",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.7 Experiment customization"
+    ],
+    "text": "All our Criterion benchmarks are easily extensible.\n\nA.7.1 Adding a benchmark. To add a custom set of benchmarks it is recommended to create a new file under the benches subdirectory. Assume we create mybench.rs. Then, a relevant entry at the end of the project’s Cargo.toml needs to be added:\n\n[[bench]]\n\nname = \"mybench\"\n\nharness = false\n\nIn mybench.rs, first include our workflow prelude:\n\nuse rsonpath_benchmarks::prelude::\\*;\n\nThen define one or more benchmark functions. These need to be pub, take a single parameter of type &mut Criterion, and return a Result<(), BenchmarkError>. Inside, create a new Benchset with a unique ID and referencing the dataset to be benched. After that add the targets to be benched, keeping in mind each can be referenced at most once. For example, if we wished to compare how rsonpath fares against jsonski when enumerating all topmost symbols in the AST dataset, we could create a function like:\n\npub fn a4(c: &mut Criterion) -> Result<(), BenchmarkError> { let bench = Benchset::new(\"A3_inner\", dataset::ast())? .add_target(BenchTarget::JsonSki(\"\\$.inner[\\*]\"))? .add_target(BenchTarget::Rsonpath(\"\\$.inner[\\*]\"))? .finish();\n\nbench.run(c);\n\nOk(())\n\n}\n\nFinally, reference all functions you wish to run at the end of the file with the benchsets macro, providing a name of the benchset first and then each function:\n\nbenchsets!(my_custom_benches, a4);\n\nYou can then run such a bench with just bench mybench.\n\nA.7.2 Adding a dataset. All datasets are defined in src/framework/datasets.rs. To include a custom one, you need to provide a path and the SHA 256 checksum of the file. It is easiest if your dataset is available via a URL. For example, to add a gzipped JSON file hosted on Zenodo, declare a new function in the file, such as\n\npub const fn my_dataset() -> Dataset {\n\nDataset {\n\nname: \"my_new_dataset\",\n\npath: dataset_path!(\"custom/directory/my.json\"),\n\nsource: DatasetSource::UrlArchive(DatasetArchive {\n\nurl: \"https://zenodo.org/record/\\<ID>/files/my.json.gz\", checksum: hex!(\"\\<CHECKSUM OF my.json.gz>\"),\n\n}),\n\nchecksum: hex!(\"\\<CHECKSUM OF UNCOMPRESSED my.json>\"),\n\n}\n\n}\n\nThis dataset can then be referenced in a Benchset::new invocation. A.7.3 Benchmarking the binary directly. One may wish to bench- mark the binary directly. To do so, build it from the root folder of the entire archive with\n\njust build release or cargo build –release\n\nThe binary will be located at target/release/rsonpath. It takes two arguments, the JSONPath query and a path to the file. For example, the A1 benchmark can be executed directly as:\n\n./target/release/rsonpath '\\\\\\$..decl.name'\n\n./crates/rsonpath-benchmarks/data/ast/ast.json -rcount\n\nThis can be then benchmarked using external tools like perf. Note that measuring time of this invocation will provide worse results than our workflow, as it will also measure the file loading time, which we exclude in our experiments.",
+    "blockRange": [
+      354,
+      385
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0110",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.8 Notes",
+    "blockRange": [
+      386,
+      386
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0111",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.8 Notes"
+    ],
+    "text": "If the system is under memory pressure, the benchmarks will de- grade. It is important to have plenty of free RAM, and in general it is recommended to have an otherwise “quiet” system – no other CPU or RAM intensive tasks running during benchmarks.\n\nMemory pressure is particularly pronounced with jsurfer, where the JVM might run out of heap space and panic. The mitigations are, in the order of severeness:\n\n• make sure the system has more memory;\n\n• allow the JVM to allocate more heap space by increasing the value in the -Xmx JVM option (line 88 of crates/rsonpath-benchmarks/src/rust_jsurfer.rs);\n\n• do not run jsurfer benches – they are not core to the paper.",
+    "blockRange": [
+      387,
+      391
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0112",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### A.9 Methodology",
+    "blockRange": [
+      392,
+      392
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0113",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "A.9 Methodology"
+    ],
+    "text": "Submission, reviewing and badging methodology:\n\n• [https://www.acm.org/publications/policies/artifact-review-badging](https://www.acm.org/publications/policies/artifact-review-badging)\n\n• [http://cTuning.org/ae/submission-20201122.html](http://ctuning.org/ae/submission-20201122.html)\n\n• [http://cTuning.org/ae/reviewing-20201122.html](http://ctuning.org/ae/reviewing-20201122.html)",
+    "blockRange": [
+      393,
+      396
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0114",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### REFERENCES",
+    "blockRange": [
+      397,
+      397
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0115",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "REFERENCES"
+    ],
+    "text": "[1] Andreas Abel and Jan Reineke. uops.info: Characterizing latency, throughput, and port usage of instructions on intel microarchitectures. In ASPLOS, ASPLOS\n\n’19, pages 673–686, New York, NY, USA, 2019. ACM.\n\n[2] Andreas Abel and Jan Reineke. nanobench: A low-overhead tool for running\n\nmicrobenchmarks on x86 systems. In 2020 IEEE International Symposium on\n\nPerformance Analysis of Systems and Software (ISPASS), pages 34–46, 2020.\n\n[3] Andreas Abel and Jan Reineke. uiCA: Accurate throughput prediction of ba- sic blocks on recent Intel microarchitectures. In Lawrence Rauchwerger, Kirk\n\nCameron, Dimitrios S. Nikolopoulos, and Dionisios Pnevmatikatos, editors, ICS\n\n’22: 2022 International Conference on Supercomputing, Virtual Event, USA, June\n\n27-30,2022, ICS ’22, pages 1–12. ACM, June 2022.\n\n[4] Andreas Abel and Jan Reineke. The uops.info Code Analyzer: analysis of few\n\ngroups classification loop, September 2023. https://bit.ly/3sWaSGb.\n\n[5] Andreas Abel and Jan Reineke. The uops.info Code Analyzer: analysis of general\n\nclassification loop, September 2023. https://tinyurl.com/2s3byyzf.\n\n[6] Andreas Abel and Jan Reineke. The uops.info Code Analyzer: analysis of non-overlapping group classification loop, September 2023. https://bit.ly/3RhtCKH.\n\n[7] Corentin Barloy, Filip Murlak, and Charles Paperman. Stackless processing of\n\nstreamed trees. In Proceedings of the 40th ACM SIGMOD-SIGACT-SIGAI Sympo- sium on Principles of Database Systems, PODS’21, page 109–125, New York, NY, USA, 2021. Association for Computing Machinery.\n\n[8] Raphaël Bolze, Franck Cappello, Eddy Caron, Michel Daydé, Frédéric Desprez, Emmanuel Jeannot, Yvon Jégou, Stephane Lanteri, Julien Leduc, Nouredine Melab, Guillaume Mornet, Raymond Namyst, Pascale Primet, Benjamin Quétier, Olivier\n\nRichard, El-Ghazali Talbi, and Iréa Touche. Grid’5000: A Large Scale And Highly\n\nReconfigurable Experimental Grid Testbed. International Journal of High Perfor- mance Computing Applications, 20(4):481–494, 2006.\n\n[9] Christoph Burgmer et al. json-path-comparison, 2019. [https://github.com/](https://github.com/cburgmer/json-path-comparison)[cburgmer/json-path-comparison.](https://github.com/cburgmer/json-path-comparison)\n\n[10] Crossref. Crossref. https:cd//www.crossref.org/.\n\n[11] [Crossref. Crossref datadump, 2022. https://www.crossref.org/blog/2022-public-](https://www.crossref.org/blog/2022-public-data-file-of-more-than-134-million-metadata-records-now-available/)\n\n[data-file-of-more-than-134-million-metadata-records-now-available/.](https://www.crossref.org/blog/2022-public-data-file-of-more-than-134-million-metadata-records-now-available/)\n\n[[12] Stephen Dolan. jq. https://stedolan.github.io/jq/.](https://stedolan.github.io/jq/)\n\n[13] James Finnie-Ansley, Paul Denny, Brett A. Becker, Andrew Luxton-Reilly, and James Prather. The robots are coming: Exploring the implications of OpenAI codex on introductory programming. In Australasian Computing Education Conference. ACM, February 2022.\n\n[14] Andrew Gallant. memchr[, 2015. https://crates.io/crates/memchr.](https://crates.io/crates/memchr)\n\n[15] Mateusz Gienieczko, Filip Murlak, and Charles Paperman. rsonpath, 2023. https: [//zenodo.org/record/8400854.](https://zenodo.org/record/8400854)\n\n[16] Groupement d’Intérêt Scientifique. Grid’5000 hardware, 2018.\n\n[[17] Stefan Gössner. JSONPath, 2007. https://goessner.net/articles/JsonPath/.](https://goessner.net/articles/JsonPath/)\n\n[18] Stefan Gössner, Glyn Normington, and Carsten Bormann. JSONPath: Query expressions for JSON. Internet-Draft draft-ietf-jsonpath-base-20, Internet Engi- neering Task Force, August 2023. Work in Progress.\n\n[19] Brook Heisler. criterion-rs[, 2017. https://crates.io/crates/criterion-rs.](https://crates.io/crates/criterion-rs)\n\n[20] Lin Jiang, Junqiao Qiu, and Zhijia Zhao. Scalable structural index construction for JSON analytics. Proc. VLDB Endow., 14(4):694–707, December 2020.\n\n[21] Lin Jiang and Zhijia Zhao. JSONSki: Streaming semi-structured data with bit- parallel fast-forwarding. In ASPLOS, pages 200–211. ACM, 2022.\n\n[22] Geoff Langdale and Daniel Lemire. Parsing gigabytes of JSON per second. VLDB J., 28(6):941–960, 2019.\n\n[23] Yinan Li, Nikos R. Katsipoulakis, Badrish Chandramouli, Jonathan Goldstein, and Donald Kossmann. Mison. Proc. VLDB Endow., 10(10):1118–1129, June 2017.\n\n[24] Tobias Mühlbauer, Wolf Rödiger, Robert Seilbeck, Angelika Reiser, Alfons Kemper, and Thomas Neumann. Instant loading for main memory databases. Proc. VLDB Endow., 6(14):1702–1713, September 2013.\n\n[25] Shoumik Palkar, Firas Abuzaid, Peter D. Bailis, and Matei A. Zaharia. Filter before you parse: Faster analytics on raw data with sparser. Proc. VLDB Endow., 11:1576–1589, 2018.\n\n[26] Charles Paperman. Rsonpath benchmark data files, Sep 2023. https://doi.org/10.[5281/zenodo.8386339.](https://doi.org/10.5281/zenodo.8386339)\n\n[27] Charles Paperman, Mateusz Gienieczko, and Filip Murlak. Dataset for bencharmk- [ing rsonpath, Sep 2023. https://doi.org/10.5281/zenodo.8386388.](https://doi.org/10.5281/zenodo.8386388)\n\n[28] Antoine Pietri, Diomidis Spinellis, and Stefano Zacchiroli. The software heritage graph dataset: Large-scale analysis of public software development history. In Proceedings of the 17th International Conference on Mining Software Repositories, pages 1–5, 2020.\n\n[[29] Prevoty, Inc. and jni-rs contributors. jni. https://crates.io/crates/jni.](https://simdjson.org/api/0.6.0/md_doc_ondemand.html)\n\n[30] [simdjson. On-demand API. https://simdjson.org/api/0.6.0/md_doc_ondemand.](https://simdjson.org/api/0.6.0/md_doc_ondemand.html) [html.](https://simdjson.org/api/0.6.0/md_doc_ondemand.html)\n\n[[31] simdjson. simdjson. https://github.com/simdjson/simdjson.](https://github.com/simdjson/simdjson)\n\n[32] Leo Wang. A streaming JSONPath processor in Java. https://github.com/jsurfer/ [JsonSurfer/.](https://github.com/jsurfer/JsonSurfer/)\n\n[33] K Zyp. Rfc 6901: Javascript object notation (json) pointer, 2013.\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada",
+    "blockRange": [
+      398,
+      443
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0116",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### B ARCHITECTURE OVERVIEW",
+    "blockRange": [
+      444,
+      444
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0117",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "B ARCHITECTURE OVERVIEW"
+    ],
+    "text": "Mateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nFigure 7: An overview of rsonpath’s architecture\n\n\n![image](images/10.1145_3623278.3624754/image_008.png)",
+    "blockRange": [
+      445,
+      447
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0118",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### C ADDITIONAL EXPRIMENTS",
+    "blockRange": [
+      448,
+      448
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0119",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C ADDITIONAL EXPRIMENTS"
+    ],
+    "text": "The CPU information is available from the G5000 website [8]. The RAM information is extracted by the output of the lshw command. All value are in GB/s",
+    "blockRange": [
+      449,
+      449
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0120",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### C.1 Broadwell (Chetemi): Throughput comparison",
+    "blockRange": [
+      450,
+      450
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0121",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.1 Broadwell (Chetemi): Throughput comparison"
+    ],
+    "text": "• CPU: Intel(R) Xeon(R) CPU E5-2630 v4 @ 2.20GHz (Broadwell)\n\n• RAM: 8x16GiB DIMM DDR4 Synchronous Registered (Buffered) 2400 MHz",
+    "blockRange": [
+      451,
+      452
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0122",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.1 Broadwell (Chetemi): Throughput comparison",
+      "• RAM: 8x16GiB DIMM DDR4 Synchronous Registered (Buffered) 2400 MHz"
+    ],
+    "text": "ASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada",
+    "blockRange": [
+      453,
+      453
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0123",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### C.2 Skylake (Chifflot): Throughput comparison",
+    "blockRange": [
+      454,
+      454
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0124",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.2 Skylake (Chifflot): Throughput comparison"
+    ],
+    "text": "• CPU: Intel(R) Xeon(R) Gold 6126 CPU @ 2.60GHz (Skylake)\n\n• RAM: 12x16GiB DIMM DDR4 Synchronous Registered (Buffered) 2666 MHz",
+    "blockRange": [
+      455,
+      456
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0125",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.2 Skylake (Chifflot): Throughput comparison",
+      "• RAM: 12x16GiB DIMM DDR4 Synchronous Registered (Buffered) 2666 MHz"
+    ],
+    "text": "Mateusz Gienieczko, Filip Murlak, and Charles Paperman Supporting Descendants in SIMD-Accelerated JSONPath\n\n\n![image](images/10.1145_3623278.3624754/image_009.png)\n\n\n![image](images/10.1145_3623278.3624754/image_010.png)\n\n\n![image](images/10.1145_3623278.3624754/image_011.png)",
+    "blockRange": [
+      457,
+      460
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0126",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### C.3 Cascade-Lake (Troll): Throughput comparison",
+    "blockRange": [
+      461,
+      461
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0127",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.3 Cascade-Lake (Troll): Throughput comparison"
+    ],
+    "text": "• CPU: Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz (Cascade-Lake)\n\n• RAM:",
+    "blockRange": [
+      462,
+      463
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0128",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.3 Cascade-Lake (Troll): Throughput comparison",
+      "• RAM:"
+    ],
+    "text": "– 12x32GiB DIMM DDR4 Synchronous Registered (Buffered) 2933 MHz\n\n– 12x128GiB DIMM DDR4 Synchronous Non-volatile LRDIMM 2666 MHz\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada ASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\n\n\n![image](images/10.1145_3623278.3624754/image_012.png)\n\n\n![image](images/10.1145_3623278.3624754/image_013.png)\n\n\n![image](images/10.1145_3623278.3624754/image_014.png)",
+    "blockRange": [
+      464,
+      469
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0129",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### C.4 Zen 2 (Servan): Throughput comparison",
+    "blockRange": [
+      470,
+      470
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0130",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.4 Zen 2 (Servan): Throughput comparison"
+    ],
+    "text": "• CPU: AMD EPYC 7352 (Zen 2)\n\n• RAM: 8x16GiB DIMM DDR4 Synchronous Registered (Buffered) 3200 MHz",
+    "blockRange": [
+      471,
+      472
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0131",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "C.4 Zen 2 (Servan): Throughput comparison",
+      "• RAM: 8x16GiB DIMM DDR4 Synchronous Registered (Buffered) 3200 MHz"
+    ],
+    "text": "Mateusz Gienieczko, Filip Murlak, and Charles Paperman\n\n\n![image](images/10.1145_3623278.3624754/image_015.png)\n\n\n![image](images/10.1145_3623278.3624754/image_016.png)\n\n\n![image](images/10.1145_3623278.3624754/image_017.png)",
+    "blockRange": [
+      473,
+      476
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0132",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### D EXPERIMENT RESULTS IN TABULAR FORMAT",
+    "blockRange": [
+      477,
+      477
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0133",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "D EXPERIMENT RESULTS IN TABULAR FORMAT"
+    ],
+    "text": "**Table 8: All queries used in the experiments**\n\n| id | rsonpath_id | dataset | query | count |\n| --- | --- | --- | --- | --- |\n| A1 | decl_name | ast | \\$..decl.name | 35 |\n| A2 | nested_inner | ast | \\$..inner..inner..type.qualType | 78129 |\n| A3 | included_from | ast | \\$..loc.includedFrom.file | 482 |\n| B1 | BB1_products_category | bestbuy_large_record | \\$.products[\\*].categoryPath[\\*].id | 697440 |\n| B1r | BB1’\\_products_category | bestbuy_large_record | \\$..categoryPath..id | 697440 |\n| B2 | BB2_products_video | bestbuy_large_record | \\$.products[\\*].videoChapters[\\*].chapter | 8857 |\n| B2r | BB2’\\_products_video | bestbuy_large_record | \\$..videoChapters..chapter | 8857 |\n| B3 | BB3_products_video_only | bestbuy_large_record | \\$.products[\\*].videoChapters | 769 |\n| B3r | BB3’\\_products_video_only | bestbuy_large_record | \\$..videoChapters | 769 |\n| C1 | DOI | crossref2 | \\$..DOI | 1073589 |\n| C2 | author_affiliation | crossref2 | \\$.items[\\*].author[\\*].affiliation[\\*].name | 64495 |\n| C2r | author_affiliation_descendant | crossref2 | \\$..author..affiliation..name | 64495 |\n| C3 | editor | crossref2 | \\$.items[\\*].editor[\\*].affiliation[\\*].name | 39 |\n| C3r | editor_descendant | crossref2 | \\$..editor..affiliation..name | 39 |\n| C4 | title | crossref2 | \\$.items[\\*].title | 93407 |\n| C4r | title_descendant | crossref2 | \\$..title | 93407 |\n| C5 | orcid | crossref2 | \\$.items[\\*].author[\\*].ORCID | 18401 |\n| C5r | orcid_descendant | crossref2 | \\$..author..ORCID | 18401 |\n| G1 | GMD1_routes | google_map_large_record | \\$[\\*].routes[\\*].legs[\\*].steps[\\*].distance.text | 1716752 |\n| G2 | GMD2_travel_modes | google_map_large_record | \\$[\\*].available_travel_modes | 90 |\n| G2r | GMD2’\\_travel_modes | google_map_large_record | \\$..available_travel_modes | 90 |\n| N1 | NSPL1_meta_columns | nspl_large_record | \\$.meta.view.columns[\\*].name | 44 |\n| N2 | NSPL2_data | nspl_large_record | \\$.data[\\*][\\*][\\*] | 8774410 |\n| O1 | vitamins_tags | openfood | \\$.products[\\*].vitamins_tags | 24 |\n| O1r | vitamins_tags_descendant | openfood | \\$..vitamins_tags | 24 |\n| O2 | added_counties_tags | openfood | \\$.products[\\*].added_countries_tags | 24 |\n| O2r | added_countries_tags_descendant | openfood | \\$..added_countries_tags | 24 |\n| O3 | specific_ingredients | openfood | \\$.products[\\*].specific_ingredients[\\*].ingredient | 5 |\n| O3r | specific_ingredients_descendant | openfood | \\$..specific_ingredients..ingredient | 5 |\n| S0 | scalability_affiliation0 | crossref0 | \\$..affiliation..name | 38352 |\n| S1 | scalability_affiliation1 | crossref1 | \\$..affiliation..name | 64535 |\n| S2 | scalability_affiliation2 | crossref2 | \\$..affiliation..name | 116187 |\n| S4 | scalability_affiliation4 | crossref4 | \\$..affiliation..name | 221443 |\n| T1 | TT1_entities_urls | twitter_large_record | \\$[\\*].entities.urls[\\*].url | 88881 |\n| T2 | TT2_text | twitter_large_record | \\$[\\*].text | 150135 |\n| Ts1 | metadata_1 | twitter | \\$.search_metadata.count | 10 |\n| Ts2 | metadata_2 | twitter | \\$..search_metadata.count | 2 |\n| Ts3 | metadata_3 | twitter | \\$..count | 1 |\n| Ts4 | all_hashtags | twitter | \\$..hashtags..text | 1 |\n| Ts5 | hashtags_of_retweets | twitter | \\$..retweeted_status..hashtags..text | 1 |\n| W1 | WM1_items_price | walmart_large_record | \\$.items[\\*].bestMarketplacePrice.price | 15892 |\n| W1r | WM1’\\_items_price | walmart_large_record | \\$..bestMarketplacePrice.price | 15892 |\n| W2 | WM2_items_name | walmart_large_record | \\$.items[\\*].name | 272499 |\n| W2r | WM2’\\_items_name | walmart_large_record | \\$..name | 272499 |\n| Wi | WP1_claims_p150 | wiki_large_record | \\$[\\*].claims.P150[\\*].mainsnak.property | 15603 |\n| Wir | WP1’\\_claims_p150 | wiki_large_record | \\$..P150..mainsnak.property | 15603 |",
+    "blockRange": [
+      478,
+      478
+    ],
+    "page": 21,
+    "table": {
+      "rows": 47,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0134",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "D EXPERIMENT RESULTS IN TABULAR FORMAT"
+    ],
+    "text": "ASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman",
+    "blockRange": [
+      479,
+      479
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0135",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "D EXPERIMENT RESULTS IN TABULAR FORMAT"
+    ],
+    "text": "**Table 9: Results for all queries over all architectures**\n\n| id | servan rsonpath | jsonski | jsurfer | chetemi rsonpath | jsonski | jsurfer | chifflot rsonpath | jsonski | jsurfer | troll rsonpath | jsonski | jsurfer |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| A1 | 16.7 |  | 0.1 | 16.0 |  | 0.1 | 14.3 |  | 0.1 | 18.7 |  | 0.2 |\n| A2 | 1.0 |  | 0.1 | 1.0 |  | 0.1 | 1.1 |  | 0.1 | 1.2 |  | 0.1 |\n| A3 | 12.0 |  | 0.1 | 13.2 |  | 0.1 | 13.0 |  | 0.1 | 14.8 |  | 0.2 |\n| B1 | 4.4 | 3.4 | 0.2 | 3.9 | 3.2 | 0.2 | 4.4 | 3.8 | 0.2 | 4.5 | 3.9 | 0.2 |\n| B1r | 7.9 |  | 0.2 | 6.8 |  | 0.2 | 7.3 |  | 0.2 | 7.1 |  | 0.2 |\n| B2 | 3.7 | 2.9 | 0.2 | 3.1 | 2.7 | 0.2 | 3.6 | 3.3 | 0.2 | 3.7 | 3.4 | 0.2 |\n| B2r | 16.7 |  | 0.2 | 12.5 |  | 0.2 | 12.4 |  | 0.2 | 11.1 |  | 0.2 |\n| B3 | 1.2 | 0.9 | 0.2 | 1.0 | 0.7 | 0.2 | 1.2 | 0.8 | 0.2 | 1.3 | 0.9 | 0.2 |\n| B3r | 16.7 |  | 0.2 | 12.5 |  | 0.2 | 12.4 |  | 0.2 | 11.3 |  | 0.2 |\n| C1 | 5.6 |  | 0.2 | 4.8 |  | 0.2 | 5.2 |  | 0.2 | 5.2 |  | 0.2 |\n| C2 | 4.2 | 3.0 | 0.2 | 3.7 | 2.8 | 0.2 | 4.0 | 3.3 | 0.2 | 4.2 | 3.4 | 0.2 |\n| C2r | 4.4 |  | 0.2 | 3.9 |  | 0.2 | 4.3 |  | 0.2 | 4.4 |  | 0.2 |\n| C3 | 3.9 | 3.4 | 0.2 | 3.4 | 3.1 | 0.2 | 3.7 | 3.6 | 0.2 | 3.8 | 3.7 | 0.2 |\n| C3r | 16.4 |  | 0.2 | 12.5 |  | 0.2 | 12.3 |  | 0.2 | 11.4 |  | 0.2 |\n| C4 | 3.7 | 3.1 | 0.2 | 3.3 | 2.9 | 0.2 | 3.6 | 3.4 | 0.2 | 3.7 | 3.5 | 0.2 |\n| C4r | 11.9 |  | 0.2 | 9.2 |  | 0.2 | 9.4 |  | 0.2 | 9.2 |  | 0.2 |\n| C5 | 4.0 | 2.9 | 0.2 | 3.5 | 2.7 | 0.2 | 3.8 | 3.1 | 0.2 | 3.9 | 3.2 | 0.2 |\n| C5r | 3.9 |  | 0.2 | 3.4 |  | 0.2 | 3.8 |  | 0.2 | 3.9 |  | 0.2 |\n| G1 | 2.7 | 2.6 |  | 2.5 | 2.2 |  | 2.9 | 2.9 |  | 3.0 | 3.0 |  |\n| G2 | 6.7 | 5.5 |  | 6.3 | 4.9 |  | 6.4 | 5.9 |  | 6.2 | 5.7 |  |\n| G2r | 18.1 |  | 0.2 | 13.1 |  | 0.2 | 12.6 |  | 0.2 | 11.6 |  | 0.2 |\n| N1 | 7.6 | ∞ |  | 6.9 | ∞ |  | 6.9 | ∞ |  | 6.7 | ∞ |  |\n| N2 | 3.8 | 2.6 |  | 3.6 | 2.7 |  | 4.0 | 3.3 |  | 4.0 | 3.3 |  |\n| O1 | 3.0 | 2.0 | 0.2 | 2.7 | 1.8 | 0.2 | 3.1 | 2.0 | 0.2 | 3.3 | 2.2 | 0.2 |\n| O1r | 34.6 |  | 0.2 | 20.1 |  | 0.1 | 28.8 |  | 0.2 | 30.9 |  | 0.2 |\n| O2 | 8.1 | 4.3 | 0.2 | 7.8 | 3.9 | 0.2 | 8.6 | 4.5 | 0.2 | 9.1 | 4.9 | 0.2 |\n| O2r | 27.4 |  | 0.2 | 17.4 |  | 0.1 | 24.5 |  | 0.2 | 25.4 |  | 0.2 |\n| O3 | 4.2 | 2.9 | 0.2 | 3.7 | 2.6 | 0.2 | 4.3 | 3.0 | 0.2 | 4.5 | 3.2 | 0.2 |\n| O3r | 26.0 |  | 0.2 | 16.5 |  | 0.1 | 22.6 |  | 0.2 | 23.4 |  | 0.2 |\n| S0 | 9.8 |  |  | 9.6 |  |  | 8.3 |  |  | 8.3 |  |  |\n| S1 | 10.0 |  |  | 9.5 |  |  | 8.2 |  |  | 8.1 |  |  |\n| S2 | 10.1 |  |  | 7.9 |  |  | 8.2 |  |  | 8.1 |  |  |\n| S4 | 9.8 |  |  | 9.6 |  |  | 8.1 |  |  | 8.1 |  |  |\n| T1 | 4.6 | 3.8 | 0.2 | 4.4 | 3.4 | 0.2 | 4.7 | 4.2 | 0.2 | 4.7 | 4.2 | 0.2 |\n| T2 | 5.3 | 4.1 | 0.2 | 5.1 | 3.8 | 0.2 | 5.4 | 4.4 | 0.2 | 5.4 | 4.5 | 0.2 |\n| Ts | 8.2 | 5.0 | 0.3 | 7.9 | 4.6 | 0.3 | 8.6 | 5.6 | 0.3 | 9.0 | 6.0 | 0.3 |\n| Ts4 | 18.1 |  | 0.3 | 14.6 |  | 0.2 | 20.4 |  | 0.3 | 21.4 |  | 0.3 |\n| Ts5 | 8.5 | 4.1 | 0.3 | 8.2 | 3.9 | 0.2 | 10.3 | 4.7 | 0.3 | 10.6 | 5.1 | 0.3 |\n| Tsp | 25.6 | 5.0 | 0.3 | 20.5 | 4.6 | 0.2 | 33.8 | 5.6 | 0.3 | 35.6 | 5.9 | 0.3 |\n| Tsr | 28.2 | 5.0 | 0.3 | 23.6 | 4.6 | 0.2 | 40.1 | 5.6 | 0.3 | 39.5 | 5.9 | 0.3 |\n| W1 | 5.5 | 4.9 | 0.2 | 5.4 | 4.6 | 0.3 | 5.9 | 5.5 | 0.3 | 5.8 | 5.3 | 0.3 |\n| W1r | 16.8 |  | 0.3 | 12.5 |  | 0.3 | 12.2 |  | 0.3 | 11.3 |  | 0.3 |\n| W2 | 5.0 | 4.5 | 0.2 | 4.9 | 4.2 | 0.3 | 5.2 | 5.0 | 0.2 | 5.1 | 5.0 | 0.3 |\n| W2r | 6.3 |  | 0.3 | 5.8 |  | 0.3 | 6.1 |  | 0.3 | 5.8 |  | 0.3 |\n| Wi | 3.9 | 3.1 |  | 3.8 | 2.8 |  | 4.2 | 3.4 |  | 4.2 | 3.4 |  |\n| Wir | 15.3 |  | 0.1 | 11.6 |  | 0.1 | 11.9 |  | 0.2 | 10.8 |  | 0.2 |",
+    "blockRange": [
+      480,
+      480
+    ],
+    "page": 22,
+    "table": {
+      "rows": 47,
+      "cols": 13
+    }
+  },
+  {
+    "id": "c0136",
+    "type": "heading",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] ."
+    ],
+    "text": "### E JSONPATH IMPLEMENTATIONS – NODE AND PATH SEMANTICS",
+    "blockRange": [
+      481,
+      481
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0137",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "E JSONPATH IMPLEMENTATIONS – NODE AND PATH SEMANTICS"
+    ],
+    "text": "Using the json-path-comparison project [ 9] we ran a comparison of existing implementations of JSONPath w.r.t. node and path semantics, as described in Section 2. Results are shown in Table 10 below. We used the following JSON document:\n\n{\n\n\"person\": {\n\n\"name\": \"A\",\n\n\"thesis\": {\n\n\"name\": \"B\",\n\n\"advisors\": [\n\n{\n\n\"person\": {\n\n\"name\": \"C\"\n\n}\n\n},\n\n{\n\n\"person\": {\n\n\"name\": \"D\"\n\n}\n\n}\n\n]\n\n}\n\n}\n\n}\n\nThe query witnessing the difference between the semantics is \\$..person..name. Ignoring the ordering, the expected results are:\n\n• [\"A\", \"B\", \"C\", \"D\"] under node semantics; or\n\n• [\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"], under path semantics.",
+    "blockRange": [
+      482,
+      505
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0138",
+    "type": "text",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "E JSONPATH IMPLEMENTATIONS – NODE AND PATH SEMANTICS",
+      "• [\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"], under path semantics."
+    ],
+    "text": "To reprocduce the experiment, put the JSON document into a source.json file and execute, from the root of json-path-comparison:\n\ncat source.json \\| ./src/with_docker.sh ./src/one_off.sh '\\$..person..name';\n\nASPLOS ’23, March 25–29, 2023, Vancouver, BC, Canada\tMateusz Gienieczko, Filip Murlak, and Charles Paperman\n\nTable 10: Semantics chosen by known JSONPath implementations. Node semantics is highlighted in dark grey. Light grey indicates errors.",
+    "blockRange": [
+      506,
+      509
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0139",
+    "type": "table",
+    "breadcrumb": [
+      "Supporting Descendants in SIMD-Accelerated JSONPath",
+      "0xff, 0xff, 0x03, 0x01, 0x02, 0x01, 0xff, 0xff] .",
+      "E JSONPATH IMPLEMENTATIONS – NODE AND PATH SEMANTICS",
+      "• [\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"], under path semantics."
+    ],
+    "text": "<table>\n<tr><th colspan=\"3\">Implementation Output Classification</th></tr>\n<tr><td>[Bash JSONPath.sh](https://github.com/bashtools/JSONPath.sh)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[C json-glib](https://gitlab.gnome.org/GNOME/json-glib)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[Clojure json-path](https://github.com/gga/json-path) [C++ jsoncons](https://github.com/danielaparker/jsoncons) [Dart json_path](https://github.com/f3ath/jessie) [Elixir ExJsonPath](https://github.com/ispirata/exjsonpath)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path path path</td></tr>\n<tr><td>[Elixir jaxon](https://github.com/boudra/jaxon)</td><td>[\"A\"]</td><td>error</td></tr>\n<tr><td>[Elixir warpath](https://github.com/Cleidiano/warpath/) [Erlang ejsonpath](https://github.com/ostrovok-team/ejsonpath) [Go PaesslerAG/jsonpath](https://github.com/PaesslerAG/jsonpath) [Go jsonslice](https://github.com/bhmj/jsonslice) [Go ojg](https://github.com/ohler55/ojg)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[[\"A, B, C, D\"], [\"C\"], [\"D\"]]<br>[\"C\", \"D\", \"C\", \"D\", \"A\", \"B\"]</td><td>path path path path 2 path</td></tr>\n<tr><td>[Go oliveagle/jsonpath](https://github.com/oliveagle/jsonpath)</td><td>not supported</td><td>error</td></tr>\n<tr><td>[Go ajson](https://github.com/spyzhov/ajson) [Go yaml-jsonpath](https://github.com/vmware-labs/yaml-jsonpath) [Haskell jsonpath](https://github.com/akshaymankar/jsonpath-hs) [JavaScript Goessner](https://code.google.com/archive/p/jsonpath/) [JavaScript brunerd](https://github.com/brunerd/jsonpath) [JavaScript jsonpath](https://github.com/dchester/jsonpath) [JavaScript jsonpath-plus](https://github.com/s3u/JSONPath)</td><td>[\"A\", \"C\", \"D\", \"B\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path path path path path path</td></tr>\n<tr><td>[Java jsurfer](https://github.com/jsurfer/JsonSurfer)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[Java jsonpath](https://github.com/json-path/JsonPath/) [Kotlin jsonpathkt](https://github.com/codeniko/JsonPathKt) [Objective-C SMJJSONPath](https://github.com/javerous/SMJJSONPath) [PHP Goessner](https://code.google.com/archive/p/jsonpath/)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path path path</td></tr>\n<tr><td>[PHP galbar/jsonpath](https://github.com/Galbar/JsonPath-PHP)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[PHP remorhaz/jsonpath](https://github.com/remorhaz/php-json-path/)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[PHP softcreatr/jsonpath](https://github.com/SoftCreatR/JSONPath) [Perl JSON-Path](https://metacpan.org/pod/JSON::Path) [Python jsonpath](http://www.ultimate.com/phil/python/#jsonpath) [Python jsonpath-ng](https://github.com/h2non/jsonpath-ng) [Python jsonpath-rw](https://github.com/kennknowles/python-jsonpath-rw) [Python jsonpath2](https://github.com/pacifica/python-jsonpath2)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path path path path path</td></tr>\n<tr><td>[Raku JSON-Path](https://github.com/jnthn/json-path)</td><td>[\"C\", \"D\"]</td><td>error</td></tr>\n<tr><td>[Ruby jsonpath](https://github.com/joshbuddy/jsonpath)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path</td></tr>\n<tr><td>[Rust jsonpath](https://github.com/greyblake/jsonpath-rs)</td><td>not supported</td><td>error</td></tr>\n<tr><td>[Rust jsonpath_lib](https://github.com/freestrings/jsonpath) [Rust jsonpath_plus](https://github.com/CraftSpider/jsonpath-plus)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path</td></tr>\n<tr><td>[Scala jsonpath](https://github.com/gatling/jsonpath)</td><td>[\"A\", \"B\", \"C\", \"D\"]</td><td>node</td></tr>\n<tr><td>[Swift Sextant](https://github.com/KittyMac/Sextant) [.NET Json.NET](https://www.newtonsoft.com/json) [.NET JsonCons.JsonPath](https://github.com/danielaparker/JsonCons.Net) [.NET JsonPath.Net](https://github.com/gregsdennis/json-everything) [.NET JsonPathLib](https://github.com/atifaziz/JSONPath) [.NET Manatee.Json](https://github.com/gregsdennis/Manatee.Json)</td><td>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]<br>[\"A\", \"B\", \"C\", \"D\", \"C\", \"D\"]</td><td>path path path path path path</td></tr>\n</table>",
+    "blockRange": [
+      510,
+      510
+    ],
+    "page": 24,
+    "table": {
+      "rows": 19,
+      "cols": 3
+    }
+  }
+]

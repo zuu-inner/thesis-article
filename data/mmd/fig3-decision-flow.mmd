@@ -1,19 +1,20 @@
-%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 30, "diagramPadding": 4}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 16, "rankSpacing": 10, "diagramPadding": 4}}}%%
 flowchart TD
-    START(["Start: one cell, 15 paired rounds"])
+    START(["Start"]) -- "select inference cell" --> A["one cell, 15 paired rounds"]
     P["S = median(T_V8) / median(T_ZE); V8 is baseline"]
     BS["Paired bootstrap: 15 pairs, B = 10,000, 95% interval"]
     I{"Interval relative to 1?"}
     C1["ZE faster than V8 at this boundary, run, site"]
     C2["V8 faster than ZE at this boundary, run, site"]
     C3["Not distinguishable at this precision"]
-    END(["End: one claim per cell; no pooling"])
-    START --> P
-    P --> BS
-    BS --> I
-    I -- "entirely above 1" --> C1
-    I -- "entirely below 1" --> C2
-    I -- "includes 1" --> C3
-    C1 --> END
-    C2 --> END
-    C3 --> END
+    Z["one claim per cell; no pooling"]
+    A -- "compute ratio of medians" --> P
+    P -- "resample paired rounds" --> BS
+    BS -- "derive 95% interval" --> I
+    I -- "entirely above 1: ZE faster" --> C1
+    I -- "entirely below 1: V8 faster" --> C2
+    I -- "includes 1: not distinguishable" --> C3
+    C1 -- "record one-cell claim" --> Z
+    C2 -- "record one-cell claim" --> Z
+    C3 -- "record one-cell claim" --> Z
+    Z -- "finish without pooling" --> END(["End"])

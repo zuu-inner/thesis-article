@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 500 827" width="500" height="827" style="--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,Arial, Helvetica, sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart">
+<style><![CDATA[
+.pele {
+    /* Background */
+    --pele-bg: #ffffff;
+
+    /* Typography */
+    --pele-fg: #000000;
+    --pele-fg-on-light: #000000;
+    --pele-fg-on-dark: #ffffff;
+    --pele-muted: #333333;
+
+    /* Lines and borders */
+    --pele-line: #000000;
+    --pele-border: #000000;
+
+    /* Node surfaces */
+    --pele-surface: #ffffff;
+    --pele-surface-alt: #ffffff;
+
+    /* Accent and critical */
+    --pele-accent: #000000;
+    --pele-critical: #000000;
+
+    /* Typography */
+    --pele-font: Arial, Helvetica, sans-serif;
+    --pele-font-mono: "Courier New", monospace;
+
+    --pele-title-weight: bold;
+    --pele-heading-weight: bold;
+    --pele-bold-weight: bold;
+
+    /* Monochrome palettes */
+    --pele-series-1: #000000;
+    --pele-series-2: #000000;
+    --pele-series-3: #000000;
+    --pele-series-4: #000000;
+    --pele-series-5: #000000;
+    --pele-series-6: #000000;
+    --pele-series-7: #000000;
+    --pele-series-8: #000000;
+}
+
+/* Typography */
+.pele-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+.pele-edge-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Keep connector descriptions at the same nominal size as node labels.
+   The renderer sizes its background rectangles for a 12 px edge label, so the
+   text uses a white halo instead of that undersized rectangle. */
+.pele-edge-label text {
+    font-size: 14px;
+    paint-order: stroke fill;
+    stroke: #ffffff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+.pele-edge-label rect {
+    fill: transparent;
+}
+
+.pele-title,
+.pele-cluster-label {
+    font-family: Arial, Helvetica, sans-serif;
+    fill: #000000;
+}
+
+/* Edges */
+.pele-edge {
+    color: #000000;
+}
+
+/* SVG background */
+.pele {
+    background: #ffffff;
+}
+
+/* Geometry */
+.pele-node rect:not([rx]),
+.pele-node rect[rx="0"] {
+    rx: 4px;
+    ry: 4px;
+}
+]]></style><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_START_A_0"><path d="M187.78,61L187.78,83.25L187.78,77"/><path class="pele-marker" d="M187.78,84L184.42,76L191.14,76Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_W_R_0"><path d="M187.78,197L187.78,219.25L187.78,213"/><path class="pele-marker" d="M187.78,220L184.42,212L191.14,212Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_R_PAR_0"><path d="M187.78,280L187.78,302.25L187.78,296"/><path class="pele-marker" d="M187.78,303L184.42,295L191.14,295Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_PAR_VOID_0"><path d="M179.41,398.54C179.41,400.06 100.52,402.49 100.52,404.02L100.52,426.02L100.52,419.77"/><path class="pele-marker" d="M100.52,426.77L97.16,418.77L103.88,418.77Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_PAR_REC_0"><path d="M196.15,398.54C196.15,400.06 275.04,402.49 275.04,404.02L275.04,426.02L275.04,419.77"/><path class="pele-marker" d="M275.04,426.77L271.68,418.77L278.4,418.77Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_REC_VAL_0"><path d="M275.04,471.77L275.04,494.02L275.04,487.77"/><path class="pele-marker" d="M275.04,494.77L271.68,486.77L278.4,486.77Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_VAL_DROP_0"><path d="M267.04,586.15C267.04,587.46 177.17,590.09 177.17,591.4L177.17,614.65"/><path class="pele-marker" d="M177.17,621.65L173.81,613.65L180.53,613.65Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_VAL_LED_0"><path d="M283.04,586.15C283.04,587.46 372.91,590.09 372.91,591.4L372.91,613.4L372.91,607.15"/><path class="pele-marker" d="M372.91,614.15L369.55,606.15L376.27,606.15Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_LED_Z_0"><path d="M372.91,674.15L372.91,696.4L372.91,690.15"/><path class="pele-marker" d="M372.91,697.15L369.55,689.15L376.27,689.15Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_Z_END_0"><path d="M372.91,742.15L372.91,764.4L372.91,758.15"/><path class="pele-marker" d="M372.91,765.15L369.55,757.15L376.27,757.15Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_A_W_0"><path d="M187.78,129L187.78,151.25L187.78,145"/><path class="pele-marker" d="M187.78,152L184.42,144L191.14,144Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-edge-labels" font-size="12"><g class="pele-edge-label" data-id="L_START_A_0"><rect x="118.42" y="63.25" width="138.72" height="18" rx="3" fill="var(--_bg)"/><text x="187.78" y="76.45" text-anchor="middle">define measurement cell</text></g><g class="pele-edge-label" data-id="L_W_R_0"><rect x="115.41" y="199.25" width="144.73" height="18" rx="3" fill="var(--_bg)"/><text x="187.78" y="212.45" text-anchor="middle">start 15 measured rounds</text></g><g class="pele-edge-label" data-id="L_R_PAR_0"><rect x="87.73" y="282.25" width="200.1" height="18" rx="3" fill="var(--_bg)"/><text x="187.78" y="295.45" text-anchor="middle">check parity of 300 response bodies</text></g><g class="pele-edge-label" data-id="L_PAR_VOID_0"><rect x="46.17" y="406.02" width="108.69" height="18" rx="3" fill="var(--_bg)"/><text x="100.52" y="419.22" text-anchor="middle">mismatch: void run</text></g><g class="pele-edge-label" data-id="L_PAR_REC_0"><rect x="209.01" y="406.02" width="132.04" height="18" rx="3" fill="var(--_bg)"/><text x="275.04" y="419.22" text-anchor="middle">identical: persist exhibit</text></g><g class="pele-edge-label" data-id="L_REC_VAL_0"><rect x="227.69" y="474.02" width="94.7" height="18" rx="3" fill="var(--_bg)"/><text x="275.04" y="487.22" text-anchor="middle">validate schema</text></g><g class="pele-edge-label" data-id="L_VAL_DROP_0"><rect x="113.48" y="593.4" width="127.38" height="18" rx="3" fill="var(--_bg)"/><text x="177.17" y="606.6" text-anchor="middle">invalid: exclude record</text></g><g class="pele-edge-label" data-id="L_VAL_LED_0"><rect x="318.55" y="593.4" width="108.7" height="18" rx="3" fill="var(--_bg)"/><text x="372.91" y="606.6" text-anchor="middle">valid: derive ledger</text></g><g class="pele-edge-label" data-id="L_LED_Z_0"><rect x="313.55" y="676.4" width="118.71" height="18" rx="3" fill="var(--_bg)"/><text x="372.91" y="689.6" text-anchor="middle">publish validated cell</text></g><g class="pele-edge-label" data-id="L_Z_END_0"><rect x="311.55" y="744.4" width="122.72" height="18" rx="3" fill="var(--_bg)"/><text x="372.91" y="757.6" text-anchor="middle">complete provenance</text></g><g class="pele-edge-label" data-id="L_A_W_0"><rect x="126.42" y="131.25" width="122.72" height="18" rx="3" fill="var(--_bg)"/><text x="187.78" y="144.45" text-anchor="middle">initialize engine paths</text></g></g><g class="pele-nodes"><g class="pele-node pele-shape-stadium" data-id="START" transform="translate(187.78,38.5)"><rect x="-40.03" y="-22.5" width="80.07" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Start</text></g><g class="pele-node pele-shape-rect" data-id="A" transform="translate(187.78,106.5)"><rect x="-79.48" y="-22.5" width="158.96" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">one run, phase, site</text></g><g class="pele-node pele-shape-rect" data-id="W" transform="translate(187.78,174.5)"><rect x="-106.7" y="-22.5" width="213.41" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">3 untimed warmups per path</text></g><g class="pele-node pele-shape-rect" data-id="R" transform="translate(187.78,250)"><rect x="-99.09" y="-30" width="198.18" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">15 rounds; mean (A–D) or</tspan><tspan x="0" y="13.9">median of 10 requests (E)</tspan></text></g><g class="pele-node pele-shape-diam" data-id="PAR" transform="translate(187.78,353.38)"><polygon points="0,-50.38 80.61,0 0,50.38 -80.61,0" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Phase E parity?</text></g><g class="pele-node pele-shape-rect" data-id="VOID" transform="translate(100.52,449.27)"><rect x="-84.52" y="-22.5" width="169.04" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Mismatch: run voided</text></g><g class="pele-node pele-shape-rect" data-id="REC" transform="translate(275.04,449.27)"><rect x="-81.99" y="-22.5" width="163.99" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Raw exhibit + record</text></g><g class="pele-node pele-shape-diam" data-id="VAL" transform="translate(275.04,542.96)"><polygon points="0,-48.19 77.11,0 0,48.19 -77.11,0" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Schema valid?</text></g><g class="pele-node pele-shape-rect" data-id="DROP" transform="translate(177.17,644.15)"><rect x="-77.53" y="-22.5" width="155.06" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">Rejected, excluded</text></g><g class="pele-node pele-shape-rect" data-id="LED" transform="translate(372.91,644.15)"><rect x="-110.21" y="-30" width="220.42" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Evidence ledger: 16 SHA-256</tspan><tspan x="0" y="13.9">cells</tspan></text></g><g class="pele-node pele-shape-rect" data-id="Z" transform="translate(372.91,719.65)"><rect x="-99.31" y="-22.5" width="198.62" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">validated cell for inference</text></g><g class="pele-node pele-shape-stadium" data-id="END" transform="translate(372.91,787.65)"><rect x="-37.7" y="-22.5" width="75.41" height="45" rx="22.5" fill="var(--_s)" stroke="var(--_b)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">End</text></g></g></svg>

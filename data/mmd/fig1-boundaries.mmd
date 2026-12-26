@@ -1,26 +1,26 @@
-%%{init: {"flowchart": {"nodeSpacing": 16, "rankSpacing": 30, "diagramPadding": 3, "padding": 4}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 12, "rankSpacing": 10, "diagramPadding": 3, "padding": 4}}}%%
 flowchart TB
-    START(["Start: one request path"])
+    START(["Start"]) -- "define request path" --> INPUT["one request path"]
     TOGGLE["Engine: V8 parse or ZE on-demand"]
     subgraph SG1["A–C: access pattern"]
         direction TB
-        A["A: full materialization"] --- B["B: partial projection"] --- C["C: selective traversal"]
+        A["A: full materialization"] ---|"compare materialization"| B["B: partial projection"] ---|"compare projection"| C["C: selective traversal"]
     end
     subgraph SG2["D: repository layer"]
         direction TB
-        D1["D baseline: read and count"] --- D2["D ZE: count cached bytes"]
+        D1["D baseline: read and count"] ---|"compare store paths"| D2["D ZE: count cached bytes"]
     end
     subgraph SG3["E: HTTP endpoint"]
         direction TB
-        E1["middleware, routing"] --- E2["read four repositories"] --- E3["render EJS, respond"]
+        E1["middleware, routing"] -- "dispatch request" --> E2["read four repositories"] -- "load repository data" --> E3["render EJS, respond"]
     end
     EVAL["Compare ZE vs V8; V8 is the baseline"]
-    END(["End: one cell per boundary, site, run"])
-    START --> TOGGLE
-    TOGGLE --> SG1
-    TOGGLE --> SG2
-    TOGGLE --> SG3
-    SG1 --> EVAL
-    SG2 --> EVAL
-    SG3 --> EVAL
-    EVAL --> END
+    OUTPUT["one cell per boundary, site, run"] -- "record result" --> END(["End"])
+    INPUT -- "select parsing engine" --> TOGGLE
+    TOGGLE -- "run access-pattern workload" --> SG1
+    TOGGLE -- "run repository workload" --> SG2
+    TOGGLE -- "run endpoint workload" --> SG3
+    SG1 -- "collect A–C timings" --> EVAL
+    SG2 -- "collect repository timings" --> EVAL
+    SG3 -- "collect endpoint timings" --> EVAL
+    EVAL -- "compute paired comparison" --> OUTPUT

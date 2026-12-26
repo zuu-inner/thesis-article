@@ -1,0 +1,572 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## μOpTime: Statically Reducing the Execution Time of Microbenchmark Suites Using Stability Metrics",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "μOpTime: Statically Reducing the Execution Time of Microbenchmark Suites Using Stability Metrics"
+    ],
+    "text": "[NILS JAPKE and MARTIN GRAMBOW,](https://orcid.org/0000-0001-6866-5461) Scalable Software Systems Research Group,\n\nTechnische Universität Berlin, Berlin, Germany\n\n[CHRISTOPH LAABER,](https://orcid.org/0000-0001-6817-331X) Department of Engineering Complex Software Systems, Simula Research Laboratory AS, Oslo, Norway\n\n[DAVID BERMBACH,](https://orcid.org/0000-0002-7524-3256) Scalable Software Systems Research Group, Technische Universität Berlin, Berlin, Germany\n\nPerformance regressions have a tremendous impact on the quality of software. One way to catch regressions before they reach production is executing performance tests before deployment, e.g., using microbenchmarks, which measure performance at subroutine level. In projects with many microbenchmarks, this may take several hours due to repeated execution to get accurate results, disqualifying them from frequent use in CI/CD pipelines. We propose μOpTime, a static approach to reduce the execution time of microbenchmark suites by configuring the number of repetitions for each microbenchmark. Based on the results of a full, previous microbenchmark suite run, μOpTime determines the minimal number of (measurement) repetitions with statistical stability metrics that still lead to accurate results. We evaluate μOpTime with an experimental study on 14 open-source projects written in two programming languages and five stability metrics. Our results show that (i) μOpTime reduces the total suite execution time (measurement phase) by up to 95.83% (Go) and 94.17% (Java), (ii) the choice of stability metric depends on the project and programming language, (iii) microbenchmark warmup phases have to be considered for Java projects (potentially leading to higher reductions), and (iv) μOpTime can be used to reliably detect performance regressions in CI/CD pipelines.\n\nCCS Concepts: • General and reference → Measurement; Performance; • Software and its engineering → Software performance; Software testing and debugging;\n\nAdditional Key Words and Phrases: software microbenchmarking, software performance, microbenchmark configuration, JMH, Go",
+    "blockRange": [
+      1,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference format:",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference format:"
+    ],
+    "text": "Nils Japke, Martin Grambow, Christoph Laaber, and David Bermbach. 2025. μOpTime: Statically Reducing the Execution Time of Microbenchmark Suites Using Stability Metrics. ACM Trans. Softw. Eng. Methodol. 34,8, Article 231 (October 2025), 26 pages.\n\n[https://doi.org/10.1145/3715322](https://doi.org/10.1145/3715322)\n\nC. Laaber is supported by The Research Council of Norway project 309642.\n\nAuthors’ addresses: Nils Japke (corresponding author), Scalable Software Systems Research Group, Technische Universität Berlin, Berlin, Germany; e-mail: nj@3s.tu-berlin.de; Martin Grambow, Scalable Software Systems Research Group, Technische Universität Berlin, Berlin, Germany; e-mail: mg@mcc.tu-berlin.de; Christoph Laaber, Department of Engineering Complex Software Systems, Simula Research Laboratory AS, Oslo, Norway; e-mail: laaber@simula.no; David Bermbach, Scalable Software Systems Research Group, Technische Universität Berlin, Berlin, Germany; e-mail: db@3s.tu-berlin.de.\n\n[This work is licensed under Creative Commons Attribution International 4.0.](https://creativecommons.org/licenses/by/4.0)\n\n© 2025 Copyright held by the owner/author(s).\n\nACM 1557-7392/2025/10-ART231\n\n[https://doi.org/10.1145/3715322](https://doi.org/10.1145/3715322)",
+    "blockRange": [
+      9,
+      16
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      17,
+      17
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "As modern software systems grow in complexity and size, they are prone to experiencing perfor- mance regressions. To detect such regressions before deploying to production, benchmarking is an effective measurement-based solution. Microbenchmarks are the benchmarking technique of choice on source code level, similar to unit tests for functional testing, which can be integrated into con- tinuous integration and deployment (CI/CD) pipelines to automatically ensure performance requirements, ideally, after every code change.\n\nGrowing software projects often lead to growing microbenchmark suites, i.e., collections of individual microbenchmarks that are executed sequentially and repeatedly to evaluate a software’s performance. However, frequently executing large microbenchmark suites in CI/CD pipelines is unrealistic because they often run for several hours or even days [19, 20, 38]. One reason for these extensive execution times is the conservatively configured number of repetitions for each microbenchmark, i.e., more repetitions generally lead to more reliable results. Current standard practice is to configure repetitions across different levels (e.g., within a virtual machine (VM) and across different VMs), where each level potentially adds noise to performance measurements (e.g., variability inherent to the microbenchmark, variability of cloud platform performance). This leads to a high overall number of executions of each microbenchmark to guarantee sufficient result accuracy. At the same time, executing microbenchmarks after they have reached a stable result is dispensable, as it does not improve the ability to detect performance regressions, and, consequently, wastes time and computational resources. The state of practice, however, is using the same universal repetition configuration for all microbenchmarks, which provides an optimization opportunity to reduce execution time.\n\nPrevious research has focused on reducing the execution time of microbenchmarks by executing the microbenchmarks until a statistical threshold is reached [18, 24], dynamically reducing mi- crobenchmark warmup phases [38, 53], and selecting subsets of microbenchmarks [4, 5, 8, 13, 19, 20]. However, none of these approaches distinguish between different repetition levels, only reduce the benchmark warmup phase and neglect the measurement phase, or do not execute potentially regression-exposing microbenchmarks at all.\n\nIn this article, we propose μOpTime, an offline analysis approach which applies statistical methods to assess a microbenchmark’s result stability and determine an improved execution configuration for each microbenchmark in a suite. Our approach is the first to shorten the overall execution time of individual microbenchmarks across different repetition levels. This leads to each microbenchmark having an individual execution time in each repetition level, as opposed to a universally set execution time in standard practice. In contrast to existing approaches, which dynamically stop a benchmark during the execution when measurements are stable [4, 5, 23, 24, 38, 53], μOpTime statically creates an optimal measurement configuration based on measurements from a full suite execution once, which is then used in consecutive benchmark suite runs. μOpTime is orthogonal to the existing approaches and could potentially be combined, e.g., a performance engineer might first use μOpTime to reduce the execution time of all microbenchmarks, then during runtime reduce the set of microbenchmarks to be used [20], and finally dynamically optimize warmup time [38, 53].\n\nLeveraging this, μOpTime (i) executes the full microbenchmark suite with a full execution configuration once, (ii) then determines the execution configuration with the shortest execution time, which leads to reliable results for each microbenchmark individually, by simulating smaller execution configurations and calculating for which configurations microbenchmarks are below a stability threshold, and (iii) thus collects a set of short-running configurations for subsequent code changes.\n\nTo evaluate our approach, we address the following research questions:\n\nRQ1: To Which Extent Does μOpTime Reduce the Execution Time of Full Microbenchmark Suites without Affecting Their Result Accuracy?\n\nWe apply our approach, as well as two baseline approaches (i.e., minimum and random repetition levels), to 3 Go projects and 11 Java projects with 4,304 microbenchmarks in total. Some Java projects originate from two different research datasets, which is why we introduce the terms dataset 1 for the Go projects, and datasets 2 and 3 for the two Java datasets. Crucially, the benchmarking results in dataset 2 do not use warmup iterations in their result data, so that we can study the influence later (cf. RQ3). We observe that, compared to the baseline approaches, μOpTime provides better result accuracy and handles the tradeoff between execution time and accuracy better. Using μOpTime, we can reduce the execution time by up to 95.83% for Go (median of 76.8%), by up to 35.96% for Java projects in dataset 2 (median of 13.08%), and by up to 71.74% for Java projects in dataset 3 (median of 26.78%), where at least 80% of the microbenchmarks being within 3% of their original result with the full configuration. Some configurations of μOpTime lead to higher time reductions, but especially for Java, this leads to lower accuracy (details in Section 4.2). μOpTime shortened the duration from 57.5 to 2.32 minutes for zap, the Go project with the largest absolute reduction, and from 178.19 to 114.11 hours for rxjava, the Java project from dataset 2 with the largest absolute reduction. The Java project from dataset 3 with the largest absolute time reduction was xodus with a reduction of 35.05 minutes. The median execution time reductions were 33.6 minutes for Go, 2.45 hours for Java in dataset 2 and 17.45 minutes for Java in dataset 3. For some stability metrics, such as relative median absolute deviation (RMAD), the result quality of Java projects is negatively impacted, though, as more than 50% of microbenchmarks have results deviating more than 3% from the baseline result.\n\nRQ2: How Do Different Stability Metrics in μOpTime Affect the Execution Time Reduction?\n\nUsing five different stability metrics to minimize execution configurations, we show using statistical tests that the choice of metric has no influence for Go projects and the RMAD is most suitable. For Java projects, however, bootstrapping-based methods such as relative confidence interval width (RCIW) are preferable, as the result quality is otherwise negatively impacted. As an example, using RMAD for Java projects can lead to up to 64.1% of microbenchmarks to deviate more than 10% from their original result (rxjava), while using an RCIW based on the median leads to at least 75.37% of microbenchmarks to deviate less than 1%.\n\nRQ3: How Does the Microbenchmark Result Accuracy Change When Considering the Warmup Phase of Java Microbenchmarks?\n\nTo study the effects of the Java virtual machine (JVM) warmup behavior on μOpTime, we use the Java projects in dataset 2 and discard a fixed number of warmup iterations. This can, counter-intuitively, decrease the overall duration, as measurements afterward are more stable than before, thus letting μOpTime optimize the execution configuration further (an overall decrease of up to 63.58%, median of 42.77%). The Java project with the highest absolute reduction is again rxjava, with the duration decreasing from 178.19 to 81.12 hours overall. The median reduction in overall execution time is 8.75 hours. The result quality remains high, with all projects having more than 85% of microbenchmarks within 3% of the baseline result of the full configuration.\n\nRQ4: How Effective Are the Reduced Execution Configurations in Detecting Performance Changes in CI/CD Pipelines?\n\nTo simulate a realistic CI/CD pipeline, we apply μOpTime to three Go and four Java projects (only dataset 3) for successive versions and show that the reduced execution configurations detect the same performance changes as the full configurations. For the three Go projects, the total execution times for all versions (38.75, 43.75, and 26.25 minutes) were reduced to 2.75, 1.75, and 1.1 minutes, while the execution times for the four Java projects (40.0, 78.0, 94.0, and 104.0 minutes) were reduced to 36.43, 66.93, 81.23, and 92.6 minutes, respectively. The reduced configurations of μOpTime correctly detect the majority of the performance changes detected with the default configurations, experiencing only 3 and 29 false positives and 2 and 7 false negatives when executing 348 Go and 1,844 Java microbenchmarks, respectively.\n\nThese results show that μOpTime significantly reduces the execution time of microbenchmark suites while keeping a result accuracy. This closes the gap further toward enabling a continuous benchmarking with microbenchmark suites in CI/CD pipelines [21, 54].\n\nTo summarize, the main contributions of this article are as follows:\n\n— μOpTime, an offline optimization approach based on statistical methods, which produces a minimal execution configuration for each microbenchmark, while ensuring the accuracy of the microbenchmark results.\n\n— A microbenchmark experimental dataset specifically collected to evaluate μOpTime in a realistic cloud environment, consisting of three open-source Go projects in five versions.\n\n— An extensive experimental evaluation of μOpTime, including for regression testing in CI/CD pipelines, using our purpose-built dataset and two publicly available datasets from prior research [34, 35, 38, 39].\n\n— A cloud benchmark tool for executing microbenchmark suites of arbitrary Go projects in cloud environments using randomized multiple interleaved trials (RMIT) sequencing and a prototype implementation of μOpTime.",
+    "blockRange": [
+      18,
+      37
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 Background",
+    "blockRange": [
+      38,
+      38
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "2 Background"
+    ],
+    "text": "In this section, we give an overview of core concepts which the remainder of the article relies on. Microbenchmarks evaluate the performance of single subroutines (in the following: functions) on source code level by calling functions repeatedly with artificial input and gathering metrics, such as latency and memory usage. We refer to the entire collection of microbenchmarks for a single software package as a microbenchmark suite. During performance measurements, the entire suite is executed several times in succession (No. of suite runs) and on multiple cloud instances to ensure repeatability (No. of instances). In each run, every microbenchmark is executed several times successively (No. of iterations), and each microbenchmark then calls the respective function as often as possible for a fixed period of time (benchmark duration). Together, these four parameters define an execution configuration for a microbenchmark suite. Increasing these numbers yields more executions and thus more reliable benchmark results; however, the total execution time also increases accordingly.\n\nRMIT is a randomization technique for eliminating and counteracting random fluctuation and measurement bias in microbenchmark results using multiple repetition levels [1, 2]. Microbench- marks in particular often run faster on repeated runs, because the underlying OS and hardware use caching and speculative execution. To get statistically sound, comparable results, microbenchmarks within a suite have to be shuffled to minimize influence from speculative execution and caching, since following iterations of a particular microbenchmark are not executed directly after one another. In our setup, a suite is executed on a number of virtual cloud instances (𝑣), the full suite is executed on each instance s times, each benchmark within a suite is repeatedly executed for a number of iterations (i) following RMIT sequencing, and each iteration executes the evaluated function as often as possible for a fixed duration (d). In total, we define a tuple (𝑣, 𝑠, 𝑖, 𝑑) as the Fig. 1. RMIT schema: Each microbenchmark is executed twice within each suite run, with each iteration shuffled to a random position inside the suite run. The full suite is run twice on two cloud instances concur- rently. Not shown is the benchmark duration, which determines how long each iteration is executed.\n\nexecution configuration for a microbenchmark. Each entry in this tuple also represents the dif- ferent repetition levels. It is possible to implement different repetition levels to counteract other sources of measurement fluctuations. An example configuration can be seen in Figure 1. Using different repetition levels for microbenchmarks provides clear advantages for eliminating noise in measurements, but comes at the cost of increasing execution time and cost.\n\nBenchmarks in cloud environments can be used to easily integrate performance evaluations in CI/CD pipelines. Here, fresh cloud VMs are provisioned for a benchmark evaluating the re- spective system under test’s performance. Nevertheless, as cloud VMs vary in their performance [21, 36, 37, 42], it is challenging to obtain reliable and repeatable results. Thus, all benchmark experiments usually have to be repeated on multiple virtual cloud instances to ensure repeatability and relevance of results.\n\nStability metrics are standardized measures of variability, and we use them to determine the (in)stability of microbenchmark results. We use standardized measures, i.e., a variability measure divided by a measure of location (e.g., the arithmetic mean), because they are dimensionless and therefore independent of scale. Since the stability metrics are measures of relative variability, this means that a lower stability metric points to better stability. In particular, we apply:\n\n— The CV is a measure that standardizes the SD of a probability distribution by dividing it by the arithmetic mean.\n\n— The RMAD is a normalization of the median absolute deviation (MAD), which is the median distance between the data and their median. Here, the normalization is achieved by dividing the MAD by the median of the data.\n\n— The RCIW uses a normalization of a CI width, i.e., the length of a CI divided by a statistical average, to measure variability.\n\nEstimating CIs requires an estimator and an estimation method which constructs the CIs around a point estimate.\n\nFirst, for the estimator, we choose the arithmetic mean or the median. Both are a kind of “average” that is of interest in performance engineering, and their CIs quantify their variability.\n\nSecond, for the estimation method, we use two bootstrapping techniques: bootstrap percentile interval [12, 15, 25, 31] and bootstrap t-interval [12, 15, 25]. The former technique uses resampling to derive an empirical distribution for the estimator. Then, the percentiles of that empirical distribution can be used to derive the CI. This technique has the advantage of being easy to implement, because it does not need a distributional assumption or other estimates. It is also well-established within performance engineering [19, 31, 33]. A disadvantage, however, is that percentile intervals tend to be too narrow for small sample sizes [25]. The latter technique generates an empirical t-distribution of the estimator using standardization (instead of using resampling to generate a distribution of estimates). In order to standardize the estimates, we need to estimate the SE during every generated sample. For CI based on the mean, we use the empirical SD as an estimate for the SE. For CI based on the median, however, we would need another technique based on bootstrap to estimate the SE, leading to an iterated bootstrap [12, 15]. This makes the estimation of t-intervals more difficult to implement and their calculation more compute-intensive. Thus, we do not consider this estimator-method combination further.\n\nRelevant metrics which we use in our optimizing approach are as follows:\n\n—CV , normalized by the mean\n\n—RMAD, normalized by the median\n\n—RCIW 1, based on the mean using a percentile interval\n\n—RCIW 2, based on the mean using a t-interval\n\n—RCIW 3, based on the median using a percentile interval\n\nFor all our experiments, we estimate CIs using a confidence level of 99% with 10,000 bootstrap samples, which lines up with prior research [25, 33].",
+    "blockRange": [
+      39,
+      56
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 Approach",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "3 Approach"
+    ],
+    "text": "In this section, we introduce our approach μOpTime to statically reduce microbenchmark configu- rations, outline how μOpTime can be integrated into CI/CD pipelines, and introduce our prototype implementation.\n\nμOpTime relies on an existing dataset of microbenchmark results, e.g., from a previous full suite execution, which use a universal configuration of repetition levels for all microbenchmarks, and assesses the stability of each microbenchmark. It then simulates all potential smaller configurations, which typically exhibit lower stability (i.e., they give a higher value for stability metrics) due to fewer performance measurements. Since result variability decreases with increasing number of performance measurements, we can use this to balance the stability with execution time. μOp- Time calculates a chosen stability metric for each simulated configuration and picks the smallest configuration for which the stability metric is below a chosen threshold, classifying it as stable. Both the stability metric and the threshold are input parameters of μOpTime. The new individual configurations of repetition levels can then be used in future microbenchmarking runs to save time. While changes to the underlying code may affect a microbenchmark’s results, our approach assumes that it is rare that major changes, which fundamentally modify source code, occur in projects with a large code base [3, 41].",
+    "blockRange": [
+      58,
+      59
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Optimization",
+    "blockRange": [
+      60,
+      60
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Optimization"
+    ],
+    "text": "Our optimization algorithm works with data that use a universal configuration of repetition levels, such as the levels in an RMIT setup, for all microbenchmarks. These levels are represented by a tuple (𝑛1, . . . , 𝑛𝑙 ) ∈ N+ with 𝑙 ∈ N+ being the number of levels chosen for the experiment, and each 𝑛𝑖 being the number of repetitions inside a level. As an example, we might choose two levels for an experiment, where one level represents the iterations (i) of a benchmark, and the other level represents their duration (d). We then have to choose the maximum number of repetitions for each level in the experiment, such as 𝑖 = 3 iterations and 𝑑 = 5 seconds duration, making the tuple represent the levels (3, 5).1 As a general rule, we order the tuple with the outermost level first. In our example, the outermost level is iterations (left), since each iteration runs for the duration (right).\n\nWe note one possible execution configuration tuple (𝑛1, . . . , 𝑛𝑙 ) as 𝑒 ∈ 𝐸, where E is the union of all possible execution configurations. Moreover, 𝑒𝑚𝑎𝑥 ∈ 𝐸 represents the full execution configuration, which is (3, 5) in our example.\n\nHow the levels are chosen depends on the experiment being run, and which sources of randomness should be controlled for. This will typically be chosen by the developers, in accordance to the needs of their software project (such as repeated runs across instances of the JVM, or repeated runs across different cloud VMs). The goal of our optimization algorithm is to find a tuple 𝑒 ∈ 𝐸 of repetitions such that the execution time of a microbenchmark is lower without significantly affecting its result quality. We achieve this by using a stability metric that quantifies the variability of a microbenchmark result across repeated executions. The idea is that a microbenchmark of low(er) stability shows similar results with fewer measurements.\n\nAlgorithm 1 depicts our optimization algorithm. As input, it requires (i) the set of microbench- marks within a suite B, (ii) the full execution configuration tuple 𝑒𝑚𝑎𝑥 , (iii) the measurement values from the full suite execution M, (iv) a stability metric sm, and (v) a stability threshold value ts for classifying microbenchmark configurations as (in)stable. (i)–(iii) are determined by the microbench- marks, which a software project has implemented, and their settings for repetition levels. (iv) and (v) are settings for μOpTime itself, and adjust the behavior.\n\nThe stability metric sm (iv) measures the variability of individual microbenchmarks, while the stability threshold ts (v) is used to determine, if the stability metric is low enough to consider the microbenchmark stable. The key idea is that if we properly determine that results are stable, the result accuracy should not be affected much. In all our later experiments, we set 𝑡𝑠 = 0.01, which means that the stability metric sm needs to measure variability of 1% or lower to consider a benchmark stable. This value is informed by prior research on the variability of performance measurements. Specifically, according to Georges et al. [18], performance measurements often vary by approximately 3%. Huang et al. [26] consider performance regressions between 3% and 20% as relevant. We set ts to be more conservative than these values in order for performance regressions of 3% and over to still be detectable.\n\nInitially, the set of minimal execution configurations is empty, and we determine all possible execution configurations based on the full configuration (lines 2 and 3). Next, we initialize an empty set S and look up the measurement values for the full execution configuration m for all microbenchmarks, which will be our performance baseline to compare to (lines 4–6). We then iterate over all levels of repetition starting with the smallest execution configurations up to the full one (lines 7–14). This allows the algorithm to simulate benchmarking runs with fewer repetitions by only considering data that would have been collected in this scenario, up to the highest repetitions, where all measurement values are considered. Continuing our example from above, we might start by considering only the first iteration, of which we only use the first three seconds duration, to simulate the levels of repetition with the tuple (1, 3). Since some statistical calculations, such as calculating the variance, do not work with too few data points, we use a lower limit of three repetitions per microbenchmark, i.e., the tuple (1, 2) is skipped as we only have two measurements (line 8). For all possible configurations 𝑒 ∈ 𝐸 with more than three repetitions, we then collect\n\n1To simplify the use of durations of RMIT setups here, we only consider full seconds of duration going forward.\n\n231:8\n\nAlgorithm 1: μOpTime Optimization",
+    "blockRange": [
+      61,
+      69
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## N. Japke et al.",
+    "blockRange": [
+      70,
+      70
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "N. Japke et al."
+    ],
+    "text": "the benchmark name and configuration, calculate the execution time for e, determine the stability based on the stability metric sm, and store all values in the set S (lines 9–14).\n\nFinally, we filter all entries in S, discard all with a larger stability than the given threshold ts, pick the entry with the shortest execution time, and add the minimal configuration for the respective benchmark to the result set MIN (lines 15–19). If there are multiple with the same duration, we use the smaller stability metric as tie-break (lines 17 and 18). After iterating over all microbenchmarks, MIN contains the minimal individual execution configurations for each microbenchmark and is returned as result.\n\nThe time complexity of Algorithm 1 is 𝑂 (\\|𝐵\\| × \\|𝐸\\|), where \\|𝐵\\| is the amount of microbench- marks, and \\|𝐸\\| is the amount of all execution configurations smaller than 𝑒𝑚𝑎𝑥 . Since results of microbenchmarks do not depend on each other, the outer loop can be trivially parallelized. For the Go projects we investigate later in our evaluation, \\|𝐵\\| is between 20 and 40 (though projects exist with \\|𝐵\\| > 1, 000), while \\|𝐸\\| = 3 × 5 × 5, as we use an RMIT setup, where 3 repetition levels are optimized (see Section 4.1).\n\nFig. 2. μOpTime in CI/CD pipelines: The optimization runs after every major change to identify minimal execution configurations for each microbenchmark individually.",
+    "blockRange": [
+      71,
+      74
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Integrating μOpTime in CI/CD Pipelines",
+    "blockRange": [
+      75,
+      75
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Integrating μOpTime in CI/CD Pipelines"
+    ],
+    "text": "Figure 2 shows the integration of μOpTime into CI/CD pipelines. At first, because we do not know which microbenchmarks are more stable or unstable, they all have to be evaluated with the full configuration, which implies a long execution time. μOpTime then uses these results, analyzes which microbenchmarks are stable, and identifies for each microbenchmark an individual execution configuration which ensures reliable results while avoiding unnecessary executions. The individual and minimal execution configurations can then be used in regular CI/CD pipelines to quickly verify performance characteristics. The minimal configurations must be re-determined regularly, depending on how often and how severely the software is modified, for those microbenchmarks affected by software modifications.",
+    "blockRange": [
+      76,
+      76
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Implementation",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Implementation"
+    ],
+    "text": "μOpTime is implemented in an open-source Python prototype, available in our replication pack- age [28]. It reads microbenchmarking results from a CSV file, identifies minimal execution configu- rations, and writes the results back into new CSV files. All five stability metrics from Section 2 (CV, RMAD, RCIW1, RCIW2, and RCIW3) are already implemented, adding additional ones is simple. The results contain the benchmarking score (mean or median performance depending on analyzed setup), CI, and a lower bound on time saved (theoretical calculation, not including overhead) for both the full and reduced execution configurations.",
+    "blockRange": [
+      78,
+      78
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Experimental Evaluation",
+    "blockRange": [
+      79,
+      79
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "4 Experimental Evaluation"
+    ],
+    "text": "To evaluate our approach, we use two existing public datasets and collect a third one, studying 14 open-source projects written in Go (3 projects) or Java (11 projects) (details in Section 4.1). We then explore our research questions RQ1–RQ4 in Sections 4.2–4.5.\n\nTable 1. Study Subjects: Dataset 1 Includes Projects Written in Go and Was Collected for This Study by Us, While Datasets 2 and 3 Include Projects Written in Java and Were Collected by Laaber et al. for a Study of Optimizing Warmup Phases for Microbenchmarks [38, 39] and a Study on Test Case Prioritization [34, 35]",
+    "blockRange": [
+      80,
+      81
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "4 Experimental Evaluation"
+    ],
+    "text": "| Dataset | Projecta | Symbol | Newest Ver.b | \\# Ver. | \\# MBc |\n| --- | --- | --- | --- | --- | --- |\n|  | prometheus/common | G1 | 296ec92 | 5 | 31 |\n| 1 |  |  |  |  |  |\n|  | pelletier/go-toml | G2 | 9428417 | 5 | 35 |\n| Go |  |  |  |  |  |\n|  | uber-go/zap | G3 | 1ae5819 | 5 | 21–46 |\n|  | raphw/byte-buddy | J1 | c24319a | 1 | 39 |\n|  | JCTools/JCTools | J2 | 19cbaae | 1 | 148 |\n|  | jenetics/jenetics | J3 | 002f969 | 1 | 40 |\n|  | jmh-core-benchmarksd | J4 | a07e914 | 1 | 110 |\n| 2 | openjdk/jmh-jdk-microbenchmarks | J5 | 19cbaae | 1 | 1,381 |\n| Java | apache/logging-log4j2 | J6 | ac121e2 | 1 | 510 |\n|  | protostuff/protostuff | J7 | 2865bb4 | 1 | 31 |\n|  | ReactiveX/RxJava | J8 | 17a8eef | 1 | 1,282 |\n|  | SquidPony/SquidLib | J9 | 055f041 | 1 | 367 |\n|  | openzipkin/zipkin | J10 | 43f633d | 1 | 61 |\n|  | raphw/byte-buddy | J11 | 9aa0b2e | 31 | 20–39 |\n| 3 | jenetics/jenetics | J12 | de28ba1 | 21 | 39–58 |\n| Java | JetBrains/xodus | J13 | e2b902b | 10 | 47–74 |\n|  | openzipkin/zipkin | J14 | 36b7d32 | 20 | 34–71 |",
+    "blockRange": [
+      82,
+      82
+    ],
+    "page": 10,
+    "table": {
+      "rows": 20,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "4 Experimental Evaluation"
+    ],
+    "text": "Due to some gaps in the data of dataset 3, we only use a subset of its software projects and versions. Datasets 2 and 3 also have overlap in the projects they contain, giving us 14 Java project entries, with 11 distinct Java projects.\n\naAll projects are hosted on GitHub, except where noted.\n\nbOnly the newest version is listed. For commit hashes of all versions of dataset 1, see our replication package [28]), for datasets 2 and 3, see the respective replication package [34, 38]. Other versions than the newest one are only used for analyzing performance changes in RQ4 (Section 4.5).\n\ncWhenever the amount of microbenchmarks changes between versions we used, the range is indicated.\n\nd[Module directory in repository: https://github.com/openjdk/jmh.](https://github.com/openjdk/jmh)",
+    "blockRange": [
+      83,
+      87
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 Datasets",
+    "blockRange": [
+      88,
+      88
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Datasets"
+    ],
+    "text": "We use three different datasets to evaluate our approach. The datasets we use contain microbench- marking results in different programming languages (Go, Java), since we aim to provide gener- alizable results. Furthermore, the two datasets containing Java microbenchmarking results are public datasets and have been used in research before [34, 35, 38, 39]. Information on all datasets is summarized in Table 1.\n\nThe first dataset contains microbenchmarking results of five versions of three different software projects written in Go. We collected this dataset specifically to evaluate μOpTime, as we needed cloud benchmarking data following an RMIT execution configuration according to best practices using a different programming language than the public datasets. We used an execution configuration of (3, 3, 5, 5) when collecting the data to serve as a baseline. Here, the first number represents instance runs, the second number represents suite runs, the third number represents iterations, and finally the fourth number represents seconds per iteration. Grambow et al. [19] have used a similar setup before. Here, we increase the duration to 5 seconds, so that we can use another dimension, which affects stability, as this is effectively another way to increase repetitions of microbenchmarks. We do this to ensure that the microbenchmarks run long enough for most of them to become stable, which is especially important in a cloud environment. When using μOpTime on this dataset, we do not apply it to the level of cloud instances, as that level removes a factor of variability not inherent to the microbenchmarks (cloud platform variance), so reducing this level would violate best practices, giving us effectively (3, 5, 5) as the execution configuration for μOpTime. As multiple cloud instances can be used in parallel, the execution time of this configuration is unaffected by the number of cloud instances and becomes 3 × 5 × 5 = 75 seconds per microbenchmark. All data were collected on GCloud n2-standard-2 instances (2 vCPUs, 8 GB memory) running Arch Linux. We chose this particular instance type, as it is not affected by CPU bursting, as this affects software performance and introduces measurement bias.\n\nThe second and third datasets used in our study were collected by Laaber et al. and contain microbenchmarking results from ten different software projects each, which were written in Java [35, 39]. As such, they use the Java microbenchmark harness (JMH) to execute microbenchmarks. Since the JVM introduces further sources of variability by dynamically optimizing running code, it is best practice to discard the first few iterations as warmup iterations and re-run experiments on different instances of the JVM called forks. While forks are not completely equivalent to our notion of a suite run, they are similar, as they also repeat the execution of the entire microbenchmark suite, so we will use forks in their place for this dataset. Both datasets were collected on bare-metal machines to minimize cloud influence on the measurements, unlike dataset 1, for which we specifically used a cloud environment.\n\nLaaber et al. originally used the second dataset to study, how warmup phases typically used in microbenchmarking of Java software can be shortened [38]. To that end, all data were collected without using JMH warmup iterations, so that each iteration is contained in the dataset for further analysis. Laaber et al. used an execution configuration of (1, 5, 100, 1), since all experiments were run on a single bare-metal instance. The JMH baseline for warmup iterations used by Laaber et al. consists of five iterations that last 10 seconds each before measurement begins, which corresponds to 50 iterations that last 1 second each in their execution configuration.\n\nSimilarly, Laaber et al. used the third dataset to study test case prioritization (TCP) applied to microbenchmarks [34]. This dataset contains multiple versions for each software project, which were all executed using a configuration of (1, 3, 20, 1) with 20 warmup iterations of 1 second, which are already removed from the data. Unfortunately, a few of the software projects measurement data had missing gaps, such as one fork not including one benchmark. We decided to exclude every software project, which had some missing data, from further analysis, leaving us only with a subset of versions of four software projects for this dataset.",
+    "blockRange": [
+      89,
+      93
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 RQ1: To Which Extent Can the Execution Time of Full Microbenchmark Suites Be",
+    "blockRange": [
+      94,
+      94
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 RQ1: To Which Extent Can the Execution Time of Full Microbenchmark Suites Be"
+    ],
+    "text": "Shortened without Affecting the Accuracy of Results?\n\nContext. The first research question concerns the time savings of our approach. We apply μOpTime to all study subjects from all three datasets to get a minimal configuration for each microbenchmark. Then, we calculate the lowest possible time the minimal and full execution configurations take (i.e., the execution time without any overhead) and compare how much time the minimal configuration saves. For comparison, we include two simple baseline approaches, as other state-of-the-art ap- proaches are orthogonal to μOpTime (Section 1). The first baseline approach (minimum baseline) always picks the smallest possible execution configuration, thereby maximizing time savings, while the second baseline approach (random baseline) picks a random execution configuration between the full and smallest execution configuration.\n\nMethodology. To assess the effects on accuracy, we calculate a change rate c for the performance results of each microbenchmark based on the results of the minimal and the full configuration (𝑟𝑚𝑖𝑛 and 𝑟𝑓 𝑢𝑙𝑙 , respectively). The change rate is defined in Equation (1) and quantifies a relative change in measured results when using the minimal instead of the full configuration.\n\n<u>\\|𝑟𝑚𝑖𝑛 − 𝑟𝑓 𝑢𝑙𝑙 \\|</u>\n\n𝑐 =\t(1)\n\n𝑟𝑓 𝑢𝑙𝑙\n\nThe results of a microbenchmark are either given as the mean, or the median of all measurements for that microbenchmark. In practice, the mean is often used as a default (e.g., in the go test tooling), while the median is chosen in some contexts for being more robust. We use the mean for performance results, when the stability metric is based on the mean (CV, RCIW1, RCIW2), and use the median for performance results, when the stability metric is based on the median (RMAD, RCIW3). For the baseline approaches, we include both results based on the mean and the median. Results. Figure 3 shows the results for all individual study subjects. The bars show a comparison between the execution time of the full and minimal configuration (with the time decreasing from the full bar to the smaller portion). The different marks show the fraction of microbenchmarks with a change rate in performance results of 1%, 3%, and 5%. We choose these different thresholds to better understand, where substantial differences in the results may be able to obfuscate potential performance regressions. This is informed by prior research, similar to how we set ts (see Section 3.1), according to which performance measurements often vary by 3% [18], with performance regressions of 3%–20% being relevant to practitioners [26]. Thus, if a high number of microbenchmarks has change rates lower than our thresholds, the majority of relevant performance changes can still be detected.\n\nThe minimum baseline (Figure 3(a) and (b)) shows the highest possible time savings (95%–99%) but has the lowest accuracy. It still fares well on dataset 1 (Go), with all projects having at least 62% of their microbenchmarks within 1% of the original result when comparing the mean, with that number increasing to 95% when comparing the median. For dataset 2 (Java), the accuracy of the minimum baseline plummets, however, with all projects having at most 20% of their microbenchmarks with a 5% change or lower when comparing the mean. Using the median gives slightly better results, where at most 40% of each project’s microbenchmarks are within a 5% change of the original result. The result quality for dataset 3 (Java) is between datasets 1 and 2 for the minimum baseline, with all projects having at least 50% of their microbenchmarks with a 3% change or lower.\n\nThe random baseline (Figure 3(c) and (d)) shows time savings between 50% and 60% for dataset 1 (Go), 70% and 75% for dataset 2 (Java), and around 66% for dataset 3 (Java). The accuracy loss is miniscule for dataset 1, with the worst performing project still having 74.3% of microbenchmarks with a less than 1% change when comparing the mean, which jumps to 89.1% when comparing the median. For the java projects, the accuracy loss slightly higher. For dataset 2 (java), at least 41% of each project’s microbenchmarks have a 3% change or lower when comparing the mean, with that number increasing to 64.1% when comparing the median. The results on dataset 3 (Java) are better than on dataset 2, with at least 68.9% of each project’s microbenchmarks showing a 3% change or lower when comparing the mean, with that number increasing to 74.3% when comparing the median.\n\nOut of the stability metrics, RMAD has the highest time savings, reducing the execution time by 92.9%–95.97% (dataset 1, Go), 49.66%–90.78% (dataset 2, Java), and 55.73%–94.17% (dataset 3, Java), but for the Java projects the accuracy suffers the most, as 11 out of 14 projects have less than 50% microbenchmarks with at most a 1% change rate across both datasets 2 and 3. All the RCIW-based measures have a high accuracy, even for the Java projects, with RCIW2 having no project with less than 80% microbenchmarks with a 1% change in dataset 2. The RCIW-based measures have, Fig. 3. Time savings of μOpTime: The x-axis shows every project from datasets 1, 2, and 3. The left y-axes of all three facets show the execution time in hours of the bars. Since the projects in each dataset have a different number of microbenchmarks as well as a different execution configuration, the overall execution time varies strongly across datasets. Therefore, the left y-axes are scaled differently. The right y-axis shows different fractions of microbenchmarks (MBs) with low change rates after using μOpTime, represented by marks in the figure (e.g., the fraction of MBs with a change rate smaller than 1%).\n\nhowever, lower time savings, with 43.33% to 86.19% for the Go projects and 0% to 50.11% for the Java projects. CV has similar results to RCIW1, with CV saving 76.8% to 89.76% (Go) and 3.21% to 71.74% (Java, across both datasets), and RCIW1 saving 65.85% to 86.19% (Go) and 0.68% to 50.11% (Java, across both datasets). While the time savings from CV are all higher, it has a lower result accuracy for the Java projects (the fraction of microbenchmarks with a 3% and 5% change rate is always lower for CV than for RCIW1).\n\nComparing the results of the different stability metrics to both simple baselines, we observe that each strategy provides different ways to balance the tradeoff between accuracy and time savings. The minimum baseline has the highest possible time savings, but trades these for high accuracy loss. The random baseline provides a better comparison point for the stability metrics, since it still provides high time savings, with still some accuracy loss notable in datasets 2 and 3. Out of the five stability metrics, RMAD shows results comparable to the random baseline, with RMAD reducing execution time even more with a higher accuracy loss mostly notable in datasets 2 and 3. RMAD performs favorably on dataset 1, with time savings comparable to the minimum baseline, but providing higher accuracy. The other metrics, CV, RCIW1, RCIW2, and RCIW3, balance this tradeoff better in the other direction, providing much higher accuracy for comparatively lower time savings. We can therefore conclude that the stability metrics provide a way to affect how μOpTime should balance time savings and accuracy loss, with accuracy results ranging from comparable to random (RMAD), to providing higher accuracy (all other metrics).\n\nRQ1 Summary: μOpTime reduces the execution time by 92.9%–95.97% (Go) and 49.66%–94.17% (Java), when using RMAD as a stability metric. Other measures result in lower time savings, but higher accuracy. While the accuracy is always high for the Go projects, the Java projects often suffer from low accuracy. All the stability metrics except RMAD provide higher accuracy than the baselines, with RMAD still outperforming both baselines on dataset 1.",
+    "blockRange": [
+      95,
+      107
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 RQ2: How Does the Choice of the Stability Metric Affect the Execution Time",
+    "blockRange": [
+      108,
+      108
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 RQ2: How Does the Choice of the Stability Metric Affect the Execution Time"
+    ],
+    "text": "Reduction?\n\nContext. In RQ2, we investigate the differences between the stability metrics to better understand their impact on time savings and accuracy. As they all quantify stability in different ways, their impact also has to be considered in the context of different environments, such as the differences between Go and Java, as the JVM introduces more variability.\n\nMethodology. To check whether there are statistically significant differences between the results of μOpTime with different stability metrics, we use the Kruskal-Wallis H test [32] to compare the distribution of change rates of each stability metric. This test compares the medians of multiple samples, with the null hypothesis stating that all medians are the same. If the null hypothesis can be rejected, we use Dunn’s post hoc test [14], which compares all pairs to show, which have a statistically different median. We use a significance level of 𝛼 = 0.01 with Bonferroni correction [49] where multiple comparisons are used.\n\nFor each statistically different pair of stability metrics, we also calculate Cliff’s 𝛿 [9] to quantify how strongly they differ. If the observations of two groups are the same, then 𝛿 = 0. Should group 1 be larger than group 2, then 𝛿 > 0, otherwise 𝛿 < 0. Cliff’s 𝛿 is bounded by \\|𝛿 \\| ≤ 1. We also use the following commonly used categories [47]: negligible (\\|𝛿 \\| < 0.147), small (0.147 ≤ \\|𝛿 \\| < 0.33), medium (0.33 ≤ \\|𝛿 \\| < 0.474), large (\\|𝛿 \\| ≥ 0.474).\n\nResults. The Kruskal-Wallis H test shows no statistically significant differences for all projects in dataset 1 (Go) and dataset 3 (Java), while all projects in dataset 2 (Java) contain statistically significant differences between the stability metrics. Thus, we use Dunn’s post hoc test on all projects in dataset 2.\n\nDunn’s post hoc test reports a statistically significant difference between RMAD and every other stability metric for all software projects, except for jenetics and rxjava. For jenetics, only RMAD and RCIW2 are statistically different, while for rxjava all pairs of stability metrics, except for RCIW1 and RCIW3, are statistically different.\n\nFor all the software projects, aside from jenetics and rxjava, \\|𝛿 \\| ranges from “small” to “large” for all pairs involving RMAD. For jenetics, the only statistically significant pair (RMAD and RCIW2) shows a “medium” effect size. For rxjava, we investigate all pairs, except RCIW1 and RCIW3 further. RCIW2 and RCIW3 have a “negligible” effect size, while all pairs involving RMAD have a “medium” to “large” effect size. All other pairs have a “small” effect size.\n\nWe conclude that the choice of stability metric largely does not matter for the software projects written in Go, as it has no statistically significant impact for all the software projects in dataset 1. For the Java projects, RMAD produces consistently statistically different results, which, together with the overall lower accuracy (see Section 4.2), leads us to conclude that RMAD leads to worse results. In the case of rxjava, even more differences are statistically significant, but only RMAD has differences larger than “small” to the other stability metrics. To further illustrate this point using the data from RQ1, using RMAD for rxjava leads to 64.1% of microbenchmarks to deviate more than 10% from their original result. Even for dataset 3, where the Kruskal-Wallis H test did not indicate statistically significant differences between stability metrics, using RMAD still produces higher change rates in most projects.\n\nTherefore, we recommend choosing either CV or RMAD for software projects written in Go, and RCIW1 or RCIW3 for software projects written in Java. As CV and RCIW1 are based on the mean, they should be used when using mean performance results, while RMAD and RCIW3 should be used with median performance results, as they are based on the median. For all the following sections, we choose RMAD for the Go projects, and RCIW3 for the Java projects, to simplify further analysis.\n\nThe result data for this research question are available in our replication package.\n\nRQ2 Summary: While there are no statistical differences between the stability metrics for the Go projects, there are statistical differences for the Java projects. After considering the effect sizes using Cliff’s 𝛿 , we recommend choosing either CV or RMAD for Go projects, and RCIW1 or RCIW3 for Java projects for a minimal impact on accuracy.",
+    "blockRange": [
+      109,
+      119
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 RQ3: How Accurate Is μOpTime When Considering the Warmup Phase of Java",
+    "blockRange": [
+      120,
+      120
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 RQ3: How Accurate Is μOpTime When Considering the Warmup Phase of Java"
+    ],
+    "text": "Microbenchmarks?\n\nContext. The lower performance values for the Java projects, especially regarding inaccuracy, may be due to the warmup phases of the microbenchmarks. Due to the JVM’s dynamic compilation, the performance can change depending on how long a program runs. Laaber et al. [38] have studied how warmup phases can be shortened without impacting result quality, but μOpTime does not consider a dedicated warmup phase, because its goal is to optimize measurement iterations. In this RQ, we study the impact of optimizing measurement iterations with μOpTime in the presence of warmup iterations.\n\nMethodology. As we investigate the impact of JVM warmup behavior, we only use the Java projects from dataset 2 in RQ3. Datasets 1 and 3 are not suitable for this analysis, since dataset 1 contains Go microbenchmarks, which do not require warmup iterations, and dataset 3 already has warmup iterations removed from the dataset. We assign a fixed number of warmup iterations to each fork, which are discarded from the result. After this static warmup phase, μOpTime minimizes the subsequent measurement phase. For our experiment, the static warmup phase consists of 50 warmup iterations, followed by 50 measurement iterations in the full execution configuration. This setup was used by Laaber et al. [38] as a baseline, as it matches the JMH defaults for the warmup phase. Although we use the same dataset as Laaber et al. [39], we do not apply their approach to minimizing warmup phases, called dynamic reconfiguration, since it would interfere with μOpTime. Dynamic reconfiguration can stop new forks from being executed, which are also part of what Fig. 4. Time savings of μOpTime with warmup phase: The x-axis shows every project from dataset 2. The left y -axis shows the execution time in hours of the bars, split into warmup and measurement phase. The right y-axis shows different fractions of microbenchmarks (MBs) with low change rates after using μOpTime, represented by marks in the figure (e.g., the fraction of MBs with a change rate smaller than 1%).\n\nμOpTime minimizes. Furthermore, since the warmup phase runs on each fork of the JVM, warmup time can still get shortened whenever μOpTime minimizes the number of forks. Nevertheless, both approaches minimize different parts of the benchmarking process and, therefore, could potentially be combined, which we consider subject of future work. Here, we neither use nor compare with dynamic reconfiguration, as it has a different objective than μOpTime.\n\nResults. Figure 4 summarizes the performance of μOpTime using RCIW3 with such a warmup phase. Counter-intuitively, time savings are considerably higher than without using a warmup phase, ranging from 12.14% to 63.58% of overall execution time, with median time savings of 42.77%. Accuracy is high, with all projects having more than 80% of microbenchmarks with a change rate smaller than 3% (median of 92.96%). This behavior is explained by the warmup behavior of the JVM. The JVM dynamically optimizes running code, leading to worse performance in the beginning, which then steadily becomes better, until it reaches a steady state [52]. When we did not consider warmup, even iterations, which had not reached the steady state yet, were part of the measurement phase, increasing the overall instability of the microbenchmark (i.e., increasing the chosen stability metric). As these iterations are now part of the discarded warmup iterations, the instability is much lower, since only steady state measurements are used for calculating the stability. This leads to μOpTime finding smaller execution configurations, even though the number of warmup iterations per fork remain fixed. Therefore, we conclude that μOpTime performs better when considering warmup phases.\n\nRQ3 Summary: μOpTime performs considerably better on the Java projects, when warmup behavior is factored in, leading to time savings ranging from 12.14% to 63.58% of the overall execution time, with high accuracy as all the studied Java projects have more than 80% microbenchmarks with a change rate smaller than 3%.",
+    "blockRange": [
+      121,
+      126
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting",
+    "blockRange": [
+      127,
+      127
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting"
+    ],
+    "text": "Performance Changes in CI/CD Pipelines?\n\nContext. Finally, we embed μOpTime in a realistic CI/CD pipeline to showcase its applicability inside a real-world software development cycle. This determines whether μOpTime is a viable approach toward faster execution of microbenchmarks in an automated setting.\n\nMethodology. We only use the Go and Java projects of datasets 1 and 3, as dataset 2 does not contain multiple software versions.\n\nTo detect a performance change from a version 𝑣1 to the next version 𝑣2, we first run all the microbenchmarks using the full RMIT configuration, which is (3, 3, 5, 5) for dataset 1 and (1, 3, 20, 1) for dataset 3, collect performance measurements, and calculate CIs for both versions (percentile interval, 𝛼 = 0.01). Then, we compare the microbenchmarks that exist in both versions. To detect performance changes, we use non-overlapping CIs for both versions to indicate a performance change from 𝑣1 to 𝑣2, as also done in previous research [19, 34]. We further define a relevant performance change as a performance change of at least 3%, to not consider changes due to measurement noise [18, 26].\n\nWe investigate to what extent the minimal configuration from μOpTime, minimum baseline, and random baseline (introduced in Section 4.2) detect the same performance changes as the full configuration. For all projects in datasets 1 and 3, we compare all available versions in sequence, i.e., we compare 𝑣1 to 𝑣2, 𝑣2 to 𝑣3, and so on. The available versions are listed in Table 1 in Section 4.1. For some projects, we were unable to compare microbenchmarks beyond a certain version, because the developers replaced all microbenchmarks, which gives us a smaller number of usable version pairs for some projects. Our ground truth are the relevant performance changes detected by the full configuration. For each microbenchmark, we note whether the minimal configuration reports a true/false positive/negative and calculate the false-positive rate (FPR) and false-negative rate (FNR). Since we always compare μOpTime and the two baselines to the full execution using the same underlying software versions and data, any code changes affect both the minimal and full execution.\n\nResults. Table 2 shows the results for dataset 1, and Table 3 shows the results for dataset 3. The minimized configurations from μOpTime perform exceptionally in detecting the relevant performance changes in most cases.\n\nFor the Go projects, the minimized configurations using μOpTime identify 55 out of 57 perfor- mance changes correctly and wrongly detect or miss performance changes for just 3 out of 12 version pairs. The FPR never exceeds 5%, while the FNR is at most 8.33%, with just 3 false positives and 2 false negatives in 348 microbenchmark comparisons. The baselines perform similarly well, with the minimum baseline having the same number of false positives and negatives, just at different microbenchmarks. The random baseline performs the best, with only 1 false positive and 1 false negative. Considering the time savings reported in Section 4.2, this is not too surprising, as the stability metric we use here, RMAD, has almost the same time savings as the minimum baseline, while the random baseline takes more time. The difference in quality inside a CI/CD pipeline is almost negligible as well, therefore we conclude that μOpTime works for Go projects, although our baselines perform similarly well.\n\nTable 2. Detected Performance Changes by the Full and Minimal Execution Configurations in Go Projects Using the Minimum Baseline, Random Baseline, and μOpTime",
+    "blockRange": [
+      128,
+      135
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0033",
+    "type": "table",
+    "breadcrumb": [
+      "4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting"
+    ],
+    "text": "<table>\n<tr><th>Project</th><th>#𝑣 Pairs</th><th>#MB</th><th>Method</th><th colspan=\"2\"><u>#Perf. Changes</u> Full Min</th><th>FPR</th><th>FNR</th></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>28</td><td>27</td><td>0% (0%)</td><td>0%–3.57% (0%)</td></tr>\n<tr><td>prometheus/common</td><td>4</td><td>31</td><td>Random</td><td>28</td><td>27</td><td>0% (0%)</td><td>0%–3.57% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>28</td><td>28</td><td>0% (0%)</td><td>0% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>26</td><td>25</td><td>0% (0%)</td><td>0%–8.33% (0%)</td></tr>\n<tr><td>pelletier/go-toml</td><td>4</td><td>35</td><td>Random</td><td>26</td><td>26</td><td>0% (0%)</td><td>0% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>26</td><td>26</td><td>0%–4.35% (2.17%)</td><td>0%–8.33% (4.17%)</td></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>3</td><td>4</td><td>0%–10% (0%)</td><td>0%–50% (0%)</td></tr>\n<tr><td>uber-go/zap</td><td>4</td><td>21</td><td>Random</td><td>3</td><td>4</td><td>0%–5% (0%)</td><td>0% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>3</td><td>4</td><td>0%–5% (0%)</td><td>0% (0%)</td></tr>\n</table>",
+    "blockRange": [
+      136,
+      136
+    ],
+    "page": 18,
+    "table": {
+      "rows": 10,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting"
+    ],
+    "text": "We sum up all detected performance changes by the full and minimal configuration over all studied version pairs. We outline the range of FPR and FNR across version pairs (=𝑣 pairs), as well as the median FPR and FNR in parentheses. A detailed overview of the specific versions we studied can be found in the online appendix in our replication package.\n\nTable 3. Detected Performance Changes by the Full and Minimal Execution Configurations in Java Projects Using the Minimum Baseline, Random Baseline, and μOpTime",
+    "blockRange": [
+      137,
+      138
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0035",
+    "type": "table",
+    "breadcrumb": [
+      "4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting"
+    ],
+    "text": "<table>\n<tr><th>Project</th><th>#𝑣 Pairs</th><th>#MB</th><th>Method</th><th colspan=\"2\"><u>#Perf. Changes</u> Full Min</th><th>FPR</th><th>FNR</th></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>11</td><td>48</td><td>0%–25% (5.56%)</td><td>0%–100% (0%)</td></tr>\n<tr><td>raphw/byte-buddy</td><td>30</td><td>18–20</td><td>Random</td><td>11</td><td>7</td><td>0%–10% (0%)</td><td>0%–100% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>11</td><td>28</td><td>0%–10% (0%)</td><td>0%–66.67% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>8</td><td>39</td><td>0%–15.63% (2.94%)</td><td>0%–100% (0%)</td></tr>\n<tr><td>jenetics/jenetics</td><td>11</td><td>34–39</td><td>Random</td><td>8</td><td>15</td><td>0%–9.38% (0%)</td><td>0%–100% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>8</td><td>11</td><td>0%–3.03% (0%)</td><td>0% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>20</td><td>48</td><td>4.44%–17.39% (9.30%)</td><td>0%–100% (75%)</td></tr>\n<tr><td>JetBrains/xodus</td><td>9</td><td>47</td><td>Random</td><td>20</td><td>31</td><td>0%–12.77% (4.44%)</td><td>0%–100% (50%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>20</td><td>28</td><td>0%–6.98% (2.13%)</td><td>0% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>Minimum</td><td>49</td><td>78</td><td>0%–16% (0%)</td><td>0%–100% (0%)</td></tr>\n<tr><td>openzipkin/zipkin</td><td>9</td><td>49–52</td><td>Random</td><td>49</td><td>47</td><td>0%–11.11% (0%)</td><td>0%–100% (0%)</td></tr>\n<tr><td></td><td></td><td></td><td>μOpTime</td><td>49</td><td>57</td><td>0%–6.38% (0%)</td><td>0%–100% (0%)</td></tr>\n</table>",
+    "blockRange": [
+      139,
+      139
+    ],
+    "page": 18,
+    "table": {
+      "rows": 13,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 RQ4: How Effective Are the Reduced Execution Configurations in Detecting"
+    ],
+    "text": "We sum up all detected performance changes by the full and minimal configuration over all studied version pairs. We outline the range of FPR and FNR across version pairs (=𝑣 pairs), as well as the median FPR and FNR in parentheses. A detailed overview of the specific versions we studied can be found in the online appendix in our replication package.\n\nFor the Java projects, the minimized configurations using μOpTime identify 82 out of 89 perfor- mance changes correctly and wrongly detect or miss performance changes for 25 out of 59 version pairs. The FPR never exceeds 10%, while the FNR can reach 100%. This is due to a low number of true positives (full configuration performance changes), where missing just one performance change already highly increases the FNR, such as for v2.5.0 and v2.6.0 of zipkin, where missing one performance change increases the FNR to 100%. Overall, there are 29 false positives and 7 false negatives in 1,844 microbenchmark comparisons. Here, the baselines both perform worse than using μOpTime. The minimum baseline reports 166 false positives and 45 false negatives over the same microbenchmarks and performance changes, while the random baseline fares slightly better with 53 false positives and 41 false negatives overall. This shows that for the Java projects, μOpTime achieve considerably better results than the baseline approaches.\n\nTherefore, we can conclude that μOpTime works well in CI/CD pipelines for both the Go and Java projects. This represents a first step toward making large microbenchmark suites viable for automated performance testing.\n\nRQ4 Summary: The microbenchmark suites with minimal execution configurations from μOpTime detect 55 (82) performance changes out of the 57 (89) detected by the full execution configuration in Go (Java) projects. The quantity of false positives (3 for Go, 29 for Java) and false negatives (2 for Go, 7 for Java) are low (overall microbenchmark comparisons are 348 for Go, 1,844 for Java), indicating that the minimal execution configurations do not miss or wrongly detect performance changes, compared to the full execution configuration.",
+    "blockRange": [
+      140,
+      143
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Discussion",
+    "blockRange": [
+      144,
+      144
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "5 Discussion"
+    ],
+    "text": "Optimizing microbenchmark suites using individual execution configurations reduces the total suite execution time drastically while still ensuring relevant measurements. Avoiding unnecessary mi- crobenchmark executions, microbenchmark suites can fit the requirements of modern cloud-based development cycles and can be embedded in regular CI/CD pipelines requiring a fast performance feedback. Applying our approach, however, also includes several important factors to keep in mind which we discuss in the following.\n\nManaging Detected Performance Changes. Committed code changes fix issues or implement new features into the software, but can also introduce major performance problems as a side effect. A good CI/CD pipeline should detect them and reject the corresponding change, or ask for confirmation from developers.\n\nIf there is a performance issue detected in a microbenchmark, it is important to understand how relevant it is to the application. While functionalities such as login, save, and load are probably highly relevant functionalities that are executed frequently and cannot tolerate significant performance regressions, there are certainly others such as a monthly data export or rare business transactions that tolerate greater margins. Thus, the performance change detection threshold must be adjusted to each microbenchmark individually or can be a generic one complying with the hardest requirements. Furthermore, some changes, such as the roll-out of more complex security functionalities, imply a slowdown. For example, using a more complex encryption algorithm is likely to slow down every interaction but is intended and should not be rejected by the pipeline. Thus, a confirmation mechanism can be used to ignore or overwrite detected performance drops if the change is either related to rarely used functionalities or was expected.\n\nEstimation of FPR and FNR. We estimate the FPR and FNR for μOpTime by assuming the full execution provides the ground truth. The full execution can, however, also measure false positives or false negatives compared to the actual “true” performance regressions. As we do not have perfect insight into the “true” performance regressions of real-world software, using the full execution as the comparison is the best approximation to the actual FPR and FNR, which we can provide. This is weighted in favor of the full execution, as μOpTime can only perform worse using this method of comparison. More sophisticated approaches, such as techniques used in FBDetect [55], could identify false positives, which are caused by outside influence, such as cloud performance variability, and estimate the FPR and FNR closer to the underlying truth.\n\nInfluence of Inherent Stability Differences between Go and Java. The results of how well μOp- Time reduces the execution configuration in Go and Java microbenchmarks show that the Go microbenchmarks we studied are generally more stable than the Java microbenchmarks. This might be due to a lot of different factors, such as Go being a language compiled into native binaries, while Java programs still need to run on the JVM, which introduces performance variability. This leads to μOpTime performing similarly to the baseline approaches for Go, while it outperforms them for Java, as the tradeoff between accuracy and time savings does not matter as much for Go. Because of such influences, our results are strictly limited to Go, Java, and the specific software projects we studied. Any other programming language and software project might have different factors introducing more (or less) inherent performance variability, making μOpTime more relevant (or less relevant) for that particular language or project.\n\nInfluence of Load Changes in the Cloud on Measurement Results. Load changes during an experiment can affect microbenchmarking results, and therefore the minimized execution configurations, which μOpTime produces, as well as how well these perform in practice. This does not just apply to short- term performance fluctuations, but also to mid- to long-term performance fluctuations, such as weekly patterns. This problem applies to dataset 1 in particular, as datasets 2 and 3 were collected in a controlled bare-metal environment. The previously mentioned FBDetect [55] can also identify false positives caused by load changes in the cloud and mitigate this problem.\n\nThe Optimization Must Be Repeated after Major Changes. The evaluated software, its microbench- marks, and its execution environment can gradually change over time. For example, new func- tionalities are covered by additional microbenchmarks, the workload of microbenchmarks may change due to new requirements, new hardware speeds up some functionalities, or an OS update slows down some. While a new benchmark needs to be optimized anyway, a change either in the workload definition, in the evaluated code sections, or the execution environment can affect the stability of microbenchmarks. Similarly, changing the repetition levels of the full execution configuration will likely lead to different results for some microbenchmarks, particularly if they were not optimized before. Thus, the optimization must be repeated, e.g., for every major version or whenever necessary, to adjust the individual execution configurations of each microbenchmark to the current code version. How often the optimization needs to be repeated depends on many factors unique to each software project. Therefore, we cannot give general guidelines on how often the optimization needs to be performed in practice. In practice, the full execution and optimization could be run offline, while the optimized execution is run online directly after a commit, to maximize time savings in CI/CD pipelines, and still repeat the optimization process. Our results from RQ4 indicate that using the minimal execution for several versions worked well for the studied projects. Ensure Proper RMIT Execution. With our optimization, stable microbenchmarks require fewer repetitions and will stop earlier, e.g., after the second suite run. Thus, fewer and fewer microbench- marks will be executed with each suite run. In an extreme case with many stable microbenchmarks and a single unstable one, this would end up in several suite runs with only a single microbenchmark left which somewhat invalidates the idea of RMIT and might affect the results. To overcome this issue, we recommend tooling which detects these cases and ensures a minimal number of different microbenchmarks in each repetition.\n\nFull Execution Configuration Uses Insufficient Measurement Iterations. In our experiments and also in the datasets used, each microbenchmark was repeated many times to ensure reliable results. For single specific microbenchmarks, however, this full execution configuration might not repeat the microbenchmark “often enough” to yield reliable results. This might be because it would require even more suite repetitions or iterations, making the suite execution time even longer and, therefore, infeasible to execute. We see this especially when applying μOpTime: Ideally, running the full execution configuration should repeat each microbenchmark more often than necessary to ensure relevant results. With our optimization, there should then be a reduction in each microbenchmark, which is not always the case. In the 10 Java projects of dataset 2 we examined, the execution configurations of 1,414 out of 3,969 microbenchmarks (35.63%) were not reduced, when RCIW3 was used as a stability metric, and warmup is considered. Thus, stability measure and configuration must be aligned, and in doubt, more repetitions must be added to the full execution configuration. Additionally, as the stability of a microbenchmark might change over time, a full execution configuration might become insufficient over time. This problem can only be caught, if the full execution is repeated. We evaluated, how well μOpTime performs in CI/CD pipeline in Section 4.5 compared to the full execution, but we do not consider the problem of the full execution becoming insufficient itself. When collecting dataset 1, we increased the parameter seconds per iteration from 1 second in previous work to 5 seconds for our data collection to mitigate this problem, as the experiments ran in a cloud environment.\n\nIntegration with Alternative Execution Time Reduction Approaches. As μOpTime is only concerned with optimizing the measurement phase of microbenchmarks, it is orthogonal to other approaches, which optimize warmup time [38], or reduce the microbenchmark suite by selecting a subset of microbenchmarks to run for a given experiment [19, 20]. As such, these approaches have potential to be combined for higher time savings. A combined setup of these methodologies needs to be critically evaluated in itself, however, since more complex interplay between these methods might affect result quality more than each individual method does.\n\nInfluence of Microbenchmark Coverage on μOpTime. In this article, we do not investigate influ- ences of microbenchmark coverage on μOpTime. Since we use open-source software and public datasets to evaluate μOpTime, and crucially only include microbenchmarks added by the original developers, we have no control over microbenchmark coverage. Since μOpTime optimizes indi- vidual microbenchmarks and does not take other information of the code into account, it should theoretically work with any number of microbenchmarks regardless of coverage. Should a project have only a very small number of microbenchmarks, and therefore low coverage, we run into the problem that proper RMIT execution cannot be guaranteed.",
+    "blockRange": [
+      145,
+      154
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0039",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Threats to Validity",
+    "blockRange": [
+      155,
+      155
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "6 Threats to Validity"
+    ],
+    "text": "Construct Validity. The main threats to construct validity relate to the metrics used to compute the stability and time savings as well as the effectiveness in detecting changes.\n\nWe use the change rate c (RQ1, RQ2, and RQ3) of the benchmark’s optimized and full configuration and use three thresholds (1%, 3%, and 5%) to decide whether a benchmark is accurate or not. Different metrics to assess the change and thresholds are likely to lead to different results and conclusions. However, we base both the change rate and thresholds on previous performance engineering research [18, 26].\n\nIn terms of time savings (RQ1, RQ2, and RQ3), we rely on the benchmark suite execution time difference between the suite with the full configurations and the one with the optimized configurations. Different measures of time savings, such as per-benchmark time savings, would probably lead to different results. However, as the suite time savings are based on the benchmark time savings, we consider this threat negligible.\n\nFor performance changes between two consecutive versions (RQ4), we use non-overlapping bootstrap (percentile) CIs, similar to previous research [7, 24, 38]. Different performance change detection techniques can lead to different results. In addition, we use FPR and FNR to show whether the optimized benchmark configurations are able to comprehensively detect real performance changes.\n\nInternal Validity. The threats to internal validity mostly relate to the performance measurements and execution platforms. For dataset 1, we employ (traditionally unreliable) cloud infrastructure, which can have a drastic impact on the measured performance, as load changes due to background tasks, parallel jobs, co-located tenants, or other reasons impact the cloud performance [42]. We follow best practice in performance measurements in the cloud [37, 45] to reduce this threat. Moreover, we use repeated iterations and apply the RMIT methodology [1] to randomize execution orders to lower the impact of periodically occurring confounding factors. In addition, we rely on two datasets (2 and 3) from previous research that use bare-metal machines as execution environment to reduce the cloud threat for the overall results.\n\nIn RQ4, we use the measured performance changes between two versions as the ground truth. These changes could be due to measurement inaccuracies or environment noise. To mitigate this threat, we follow a rigorous measurement methodology (as also discussed above) and only consider changes above a threshold of 3%. The chosen threshold is based on previous research [18, 26]. Different ways to identify changes, e.g., from the issue tracker, or thresholds would potentially change our results.\n\nExternal Validity. Generalizability of our results is mostly concerned with the studied projects and execution platforms.\n\nOur study investigates 14 open-source projects written in Go and Java. Consequently, we can- not claim that our results will hold for other projects and languages, or commercial software. As performance experiments are time-intensive, a more extensive experimental setup quickly becomes infeasible. We aim at representative projects of different application domains to improve generalizability.\n\nIn terms of execution platforms, we study benchmark results from both bare-metal and cloud environments to increase external validity. However, different environments might lead to different stability results and, consequently, different conclusions.",
+    "blockRange": [
+      156,
+      164
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0041",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Related Work",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "7 Related Work"
+    ],
+    "text": "μOpTime is related to a number of other approaches for reducing benchmark execution time. To the best of our knowledge, we are the first proposing individual execution configurations for each microbenchmark using a static, offline approach and exploring the whole parameter space of measurement iterations. Our approach can be used in CI/CD pipelines, potentially running on cloud infrastructure, to detect performance issues as they arise, which is constantly gaining in importance and relevance. While we use a solid median-based comparison mechanism to quantify performance differences, various others can be used equally well, depending on the application scenario.\n\nReducing Benchmark Execution Time. Benchmarks lasting several hours usually cannot be inte- grated into regular CI/CD pipelines as they prevent fast performance feedback and massively slow down the whole process. Thus, reducing the execution time without losing relevant insights is an important issue in research.\n\nFirst, several approaches rely on stopping live benchmarking experiments as soon as mea- surements are stable [4, 5, 23, 24, 38, 53]. Using statistical methods such as the Kullback-Leibler divergence or the Wilcoxon test, benchmarks are iterated until no difference to previous measure- ments can be detected. While this comes with the advantage that there is no need to specify an individual execution configuration for each microbenchmark at all, the optimization can only focus on one predefined dimension: shortening the benchmark duration, number of iterations, number of suite runs, or number of cloud instances. Using μOpTime, however, the offline analysis can evaluate all possible configuration combinations to determine the best one.\n\nOther approaches for shortening the duration focus on the targeted execution of specific mi- crobenchmarks [8, 13, 20, 30]. Here, a subset of microbenchmarks is selected by criteria such as practical relevance, code coverage, or past measurements. All these approaches can be applied separately and combined with μOpTime to further reduce the benchmark duration.\n\nA third approach is to apply TCP techniques to the benchmark area [34, 40, 44, 48]. Running critical and relevant microbenchmarks first that already detect any degradation in the first iterations makes the execution of further benchmarks unnecessary and delays the result. As μOpTime uses RMIT execution of microbenchmark suites and always explores the whole parameter space of measurements, a prioritization of individual microbenchmarks only makes sense when using the reduced execution configurations in regular CI/CD pipelines; however, finding ways to leverage prioritization and μOpTime together is desirable and subject to future research.\n\nFinally, static source code features can also be used to predict unstable microbenchmarks and adjust the execution configuration accordingly [33]. While this can be used to estimate a good individual execution configuration without actually executing the microbenchmarks, μOpTime determines the configuration by first executing the full configuration and identifying the best minimal configuration in a subsequent offline analysis.\n\nBenchmarking in CI/CD Pipelines. Besides our study, there are several others that integrate microbenchmarks into CI/CD pipelines to detect performance changes [10, 11, 19, 29, 36, 54]. Ap- plication benchmarks, i.e., stressing fully set-up systems such as a database system with an artificial load such as HTTP requests [6], are used more and more for detecting performance issues [16, 17, 21, 27]. Furthermore, there is tooling to support cloud-based benchmark experiments [22, 46, 50]. μOpTime is designed to be integrated into cloud-based CI/CD pipelines as well but focuses on microbenchmark suites only.\n\nDetecting Performance Changes. μOpTime reports changes when performance CIs of two succes- sive versions do not overlap. There are, however, several other possible techniques for detecting and quantifying performance changes based on thresholds [16, 19, 21], machine learning [51], or others [11, 36, 43, 55]. The performance change detection and quantification algorithms of μOpTime can be replaced by any other, as long as they report both the performance value and respective CIs.",
+    "blockRange": [
+      166,
+      173
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8 Conclusion",
+    "blockRange": [
+      174,
+      174
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "8 Conclusion"
+    ],
+    "text": "In this article, we introduced μOpTime as a static, offline approach to minimize the execution time of microbenchmark configurations with multiple levels of repetition, such as RMIT-based config- urations, by reducing the number of measurements. We showed that μOpTime can significantly reduce the execution time, reaching up to 95.83% (median of 76.8%, across stability metrics) on software projects written in Go, and up to 63.58% (median of 42.77%, using RCIW2) on software projects written in Java, when a separate warmup phase is considered. Finally, we showed that μOpTime performs well in CI/CD pipelines, detecting the majority of the performance issues in our study that a full configuration detects, with an occurrence of false positives of 3 (29) and false negatives of 2 (7) within 348 (1,844) microbenchmark comparisons for Go (Java) projects.",
+    "blockRange": [
+      175,
+      175
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0045",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      176,
+      176
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "[1] Ali Abedi and Tim Brecht. 2017. Conducting repeatable experiments in highly variable cloud computing environments. In Proceedings of the 8th ACM/SPEC on International Conference on Performance Engineering (ICPE ’17). ACM, New York, NY, 287–292. DOI: [https://doi.org/10.1145/3030207.3030229](https://doi.org/10.1145/3030207.3030229)\n\n[2] Ali Abedi, Andrew Heard, and Tim Brecht. 2015. Conducting repeatable experiments and fair comparisons using 802.11n MIMO networks. ACM SIGOPS Operating Systems Review 49, 1 (Jan. 2015), 41–50. DOI: [https://doi.org/10.](https://doi.org/10.1145/2723872.2723879)[1145/2723872.2723879](https://doi.org/10.1145/2723872.2723879)\n\n[3] Abdulkareem Alali, Huzefa Kagdi, and Jonathan I. Maletic. 2008. What’s a typical commit? A characterization of open source software repositories. In Proceedings of the 2008 16th IEEE International Conference on Program Comprehension, 182–191. DOI: [https://doi.org/10.1109/ICPC.2008.24](https://doi.org/10.1109/ICPC.2008.24)\n\n[4] Hammam M. AlGhamdi, Cor-Paul Bezemer, Weiyi Shang, Ahmed E. Hassan, and Parminder Flora. 2020. Towards reducing the time needed for load testing. Journal of Software: Evolution and Process 35, 3 (2020), e2276. DOI: [https://doi.org/10.1002/smr.2276](https://doi.org/10.1002/smr.2276)\n\n[5] Hammam M. AlGhamdi, Mark D. Syer, Weiyi Shang, and Ahmed E. Hassan. 2016. An automated approach for recommending when to stop performance tests. In Proceedings of the 2016 IEEE International Conference on Software Maintenance and Evolution (ICSME ’16), 279–289. DOI: [https://doi.org/10.1109/ICSME.2016.46](https://doi.org/10.1109/ICSME.2016.46)\n\n[6] David Bermbach, Erik Wittern, and Stefan Tai. 2017. Cloud Service Benchmarking: Measuring Quality of Cloud Services from a Client Perspective. Springer.\n\n[7] Lubomír Bulej, Tomáš Bureš, Vojtĕch Horký, Jaroslav Kotrč, Lukáš Marek, Tomáš Trojánek, and Petr Tůma. 2017. Unit testing performance with stochastic performance logic. Automated Software Engineering 24, 1 (1 Mar. 2017), 139–187. DOI: [https://doi.org/10.1007/s10515-015-0188-0](https://doi.org/10.1007/s10515-015-0188-0)\n\n[8] Jinfu Chen, Weiyi Shang, and Emad Shihab. 2022. PerfJIT: Test-level just-in-time prediction for performance regression introducing commits. IEEE Transactions on Software Engineering 48, 5 (2022), 1529–1544. DOI: [https://doi.org/10.1109/](https://doi.org/10.1109/TSE.2020.3023955) [TSE.2020.3023955](https://doi.org/10.1109/TSE.2020.3023955)\n\n[9] Norman Cliff. 1996. Ordinal Methods for Behavioral Data Analysis. Lawrence Erlbaum Associates, Inc.\n\n[10] David Daly. 2021. Creating a virtuous cycle in performance testing at MongoDB. In Proceedings of the ACM/SPEC International Conference on Performance Engineering (ICPE ’21). ACM, New York, NY, 33–41. DOI: [https://doi.org/10.](https://doi.org/10.1145/3427921.3450234)[1145/3427921.3450234](https://doi.org/10.1145/3427921.3450234)\n\n[11] David Daly, William Brown, Henrik Ingo, Jim O’Leary, and David Bradford. 2020. The use of change point detection to identify software performance regressions in a continuous integration system. In Proceedings of the ACM/SPEC International Conference on Performance Engineering (ICPE ’20). ACM, New York, NY, 67–75. DOI: [https://doi.org/10.](https://doi.org/10.1145/3358960.3375791)[1145/3358960.3375791](https://doi.org/10.1145/3358960.3375791)\n\n[12] Anthony C. Davison and David V. Hinkley. 1997. Bootstrap Methods and Their Applications. Cambridge University Press.\n\n[13] Augusto Born De Oliveira, Sebastian Fischmeister, Amer Diwan, Matthias Hauswirth, and Peter F. Sweeney. 2017. Perphecy: Performance regression test selection made simple but effective. In Proceedings of the 2017 IEEE International Conference on Software Testing, Verification and Validation (ICST ’17), 103–113. DOI: [https://doi.org/10.](https://doi.org/10.1109/ICST.2017.17)[1109/ICST.2017.17](https://doi.org/10.1109/ICST.2017.17)\n\n[14] Olive Jean Dunn. 1964. Multiple comparisons using rank sums. Technometrics 6, 3 (Aug. 1964), 241–252. DOI: [https:](https://doi.org/10.1080/00401706.1964.10490181) [//doi.org/10.1080/00401706.1964.10490181](https://doi.org/10.1080/00401706.1964.10490181)\n\n[15] Bradley Efron and Robert J. Tibshirani. 1993. An Introduction to the Bootstrap. Chapman and Hall.\n\n[16] King Chun Foo, Zhen Ming Jiang, Bram Adams, Ahmed E. Hassan, Ying Zou, and Parminder Flora. 2010. Mining performance regression testing repositories for automated performance analysis. In Proceedings of the 2010 10th International Conference on Quality Software, 32–41. DOI: [https://doi.org/10.1109/QSIC.2010.35](https://doi.org/10.1109/QSIC.2010.35)\n\n[17] King Chun Foo, Zhen Ming Jiang, Bram Adams, Ahmed E. Hassan, Ying Zou, and Parminder Flora. 2015. An industrial case study on the automated detection of performance regressions in heterogeneous environments. In Proceedings of the 2015 IEEE/ACM 37th IEEE International Conference on Software Engineering, 159–168. DOI: [https://doi.org/10.1109/ICSE.2015.144](https://doi.org/10.1109/ICSE.2015.144)\n\n[18] Andy Georges, Dries Buytaert, and Lieven Eeckhout. 2007. Statistically rigorous java performance evaluation. In Proceedings of the 22nd Annual ACM SIGPLAN Conference on Object-Oriented Programming Systems, Languages and Applications (OOPSLA ’07). ACM, New York, NY, 57–76. DOI: [https://doi.org/10.1145/1297027.1297033](https://doi.org/10.1145/1297027.1297033)\n\n[19] Martin Grambow, Denis Kovalev, Christoph Laaber, Philipp Leitner, and David Bermbach. 2022. Using microbenchmark suites to detect application performance changes. IEEE Transactions on Cloud Computing (2022), 1–18. DOI: [https:](https://doi.org/10.1109/TCC.2022.3217947) [//doi.org/10.1109/TCC.2022.3217947](https://doi.org/10.1109/TCC.2022.3217947)\n\n[20] Martin Grambow, Christoph Laaber, Philipp Leitner, and David Bermbach. 2021. Using application benchmark call graphs to quantify and improve the practical relevance of microbenchmark suites. PeerJ Computer Science 7:e548 (2021). DOI: [https://doi.org/10.7717/peerj-cs.548](https://doi.org/10.7717/peerj-cs.548)\n\n[21] Martin Grambow, Fabian Lehmann, and David Bermbach. 2019. Continuous benchmarking: Using system bench- marking in build pipelines. In Proceedings of the 2019 IEEE International Conference on Cloud Engineering (IC2E’19), 241–246. DOI: [https://doi.org/10.1109/IC2E.2019.00039](https://doi.org/10.1109/IC2E.2019.00039)\n\n[22] Jonathan Hasenburg, Martin Grambow, and David Bermbach. 2023. MockFog 2.0: Automated execution of fog application experiments in the cloud. IEEE Transactions on Cloud Computing 11, 1 (2023), 58–70. DOI: [https://doi.org/](https://doi.org/10.1109/TCC.2021.3074988)[10.1109/TCC.2021.3074988](https://doi.org/10.1109/TCC.2021.3074988)\n\n[23] Sen He, Tianyi Liu, Palden Lama, Jaewoo Lee, In Kee Kim, and Wei Wang. 2021. Performance testing for cloud computing with dependent data bootstrapping. In Proceedings of the 2021 36th IEEE/ACM International Conference on Automated Software Engineering (ASE’21), 666–678. DOI: [https://doi.org/10.1109/ASE51524.2021.9678687](https://doi.org/10.1109/ASE51524.2021.9678687)\n\n[24] Sen He, Glenna Manns, John Saunders, Wei Wang, Lori Pollock, and Mary Lou Soffa. 2019. A statistics-based performance testing methodology for cloud applications. In Proceedings of the 2019 27th ACM Joint Meeting on European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE ’19). ACM, New York, NY, 188–199. DOI: [https://doi.org/10.1145/3338906.3338912](https://doi.org/10.1145/3338906.3338912)\n\n[25] Tim C. Hesterberg. 2015. What teachers should know about the bootstrap: Resampling in the undergraduate statistics curriculum. The American Statistician 69, 4 (Oct. 2015), 371–386. DOI: [https://doi.org/10.1080/00031305.2015.1089789](https://doi.org/10.1080/00031305.2015.1089789)\n\n[26] Peng Huang, Xiao Ma, Dongcai Shen, and Yuanyuan Zhou. 2014. Performance regression testing target prioritization via performance risk analysis. In Proceedings of the 36th International Conference on Software Engineering (ICSE ’14). ACM, New York, NY, 60–71. DOI: [https://doi.org/10.1145/2568225.2568232](https://doi.org/10.1145/2568225.2568232)\n\n[27] Henrik Ingo and David Daly. 2020. Automated system performance testing at MongoDB. In Proceedings of the Workshop on Testing Database Systems (DBTest ’20). ACM, New York, NY. DOI: [https://doi.org/10.1145/3395032.3395323](https://doi.org/10.1145/3395032.3395323)\n\n[28] JapkeNils, GrambowMartin, LaaberChristoph, and BermbachDavid. 2025. Replication Package: μOpTime: Statically Reducing the Execution Time of Microbenchmark Suites Using Stability Metrics.\n\nDOI: 10.5281/zenodo.14725867\n\n[29] Omar Javed, Joshua Heneage Dawes, Marta Han, Giovanni Franzoni, Andreas Pfeiffer, Giles Reger, and Walter Binder. 2021. PerfCI: A toolchain for automated performance testing during continuous integration of Python projects. In Proceedings of the 35th IEEE/ACM International Conference on Automated Software Engineering (ASE ’20). ACM, New York, NY, 1344–1348. DOI: [https://doi.org/10.1145/3324884.3415288](https://doi.org/10.1145/3324884.3415288)\n\n[30] Omar Javed, Prashant Singh, Giles Reger, and Salman Toor. 2022. To test, or not to test: A proactive approach for deciding complete performance test initiation. arXiv:2205.14749. Retrieved from DOI: 10.48550/arXiv.2205.14749\n\n[31] Tomas Kalibera and Richard Jones. 2020. Quantifying performance changes with effect size confidence intervals. arXiv:2007.10899. Retrieved from DOI: 10.48550/arXiv.2007.10899\n\n[32] William H. Kruskal and W. Allen Wallis. 1952. Use of ranks in one-criterion variance analysis. Journal of the American Statistical Association 47, 260 (Dec. 1952), 583–621. DOI: [https://doi.org/10.1080/01621459.1952.10483441](https://doi.org/10.1080/01621459.1952.10483441)\n\n[33] Christoph Laaber, Mikael Basmaci, and Pasquale Salza. 2021. Predicting unstable software benchmarks using static source code features. Empirical Software Engineering 26, 6 (Nov. 2021), 114. DOI: [https://doi.org/10.1007/s10664-021-](https://doi.org/10.1007/s10664-021-09996-y)[09996-y](https://doi.org/10.1007/s10664-021-09996-y)\n\n[34] Christoph Laaber, Harald C. Gall, and Philipp Leitner. 2021. Applying test case prioritization to software microbench- marks. Empirical Software Engineering 26,6(2021),133. DOI: [https://doi.org/10.1007/s10664-021-10037-x](https://doi.org/10.1007/s10664-021-10037-x)\n\n[35] Christoph Laaber, Harald C. Gall, and Philipp Leitner. 2021. Replication package “Applying test case prioritization to software microbenchmarks”. DOI: [https://doi.org/10.5281/zenodo.5206117](https://doi.org/10.5281/zenodo.5206117)\n\n[36] Christoph Laaber and Philipp Leitner. 2018. An evaluation of open-source software microbenchmark suites for continuous performance assessment. In Proceedings of the 15th International Conference on Mining Software Repositories (MSR ’18). ACM, New York, NY, 119–130. DOI: [https://doi.org/10.1145/3196398.3196407](https://doi.org/10.1145/3196398.3196407)\n\n[37] Christoph Laaber, Joel Scheuner, and Philipp Leitner. 2019. Software microbenchmarking in the cloud. How bad is it really? Empirical Software Engineering 24, 4 (Aug. 2019), 2469–2508. DOI: [https://doi.org/10.1007/s10664-019-09681-1](https://doi.org/10.1007/s10664-019-09681-1) [38] Christoph Laaber, Stefan Würsten, Harald C. Gall, and Philipp Leitner. 2020. Dynamically reconfiguring software microbenchmarks: Reducing execution time without sacrificing result quality. In Proceedings of the 28th ACM Joint Meeting on European Software Engineering Conference and Symposium on the Foundations of Software Engineering (ESEC/FSE ’20). ACM, New York, NY, 989–1001. DOI: [https://doi.org/10.1145/3368089.3409683](https://doi.org/10.1145/3368089.3409683)\n\n[39] Christoph Laaber, Stefan Würsten, Harald C. Gall, and Philipp Leitner. 2020. Replication package “Dynamically reconfiguring software microbenchmarks: reducing execution time without sacrificing result quality”. DOI: [https:](https://doi.org/10.6084/m9.figshare.11944875.v1) [//doi.org/10.6084/m9.figshare.11944875.v1](https://doi.org/10.6084/m9.figshare.11944875.v1)\n\n[40] Christoph Laaber, Tao Yue, and Shaukat Ali. 2024. Evaluating search-based software microbenchmark prioritization. IEEE Transactions on Software Engineering 50, 7 (2024), 1687–1703. DOI: 10.1109/TSE.2024.3380836\n\n[41] Philipp Leitner and Cor-Paul Bezemer. 2017. An exploratory study of the state of practice of performance testing in java-based open source projects. In Proceedings of the 8th ACM/SPEC on International Conference on Performance Engineering (ICPE ’17). ACM, New York, NY, 373–384. DOI: [https://doi.org/10.1145/3030207.3030213](https://doi.org/10.1145/3030207.3030213)\n\n[42] Philipp Leitner and Jürgen Cito. 2016. Patterns in the chaos—A study of performance variation and predictability in Public IaaS Clouds. ACM Transactions on Internet Technology 16, 3 (Apr. 2016), 1–23. DOI: [https://doi.org/10.1145/](https://doi.org/10.1145/2885497)[2885497](https://doi.org/10.1145/2885497)\n\n[43] David S. Matteson and Nicholas A. James. 2014. A nonparametric approach for multiple change point analysis of multivariate data. Journal of the American Statistical Association 109, 505 (2014), 334–345. DOI: [https://doi.org/10.](https://doi.org/10.1080/01621459.2013.849605) [1080/01621459.2013.849605](https://doi.org/10.1080/01621459.2013.849605)\n\n[44] Shaikh Mostafa, Xiaoyin Wang, and Tao Xie. 2017. PerfRanker: Prioritization of performance regression tests for collection-intensive software. In Proceedings of the 26th ACM SIGSOFT International Symposium on Software Testing and Analysis (ISSTA ’17). ACM, New York, NY, 23–34. DOI: [https://doi.org/10.1145/3092703.3092725](https://doi.org/10.1145/3092703.3092725)\n\n[45] Alessandro Vittorio Papadopoulos, Laurens Versluis, André Bauer, Nikolas Herbst, Jóakim Von Kistowski, Ahmed Ali-eldin, Cristina Abad, José Nelson Amaral, Petr Tůma, et al. 2019. Methodological principles for reproducible performance evaluation in cloud computing. IEEE Transactions on Software Engineering (2019), 1–1. DOI: [https:](https://doi.org/10.1109/TSE.2019.2927908) [//doi.org/10.1109/TSE.2019.2927908](https://doi.org/10.1109/TSE.2019.2927908)\n\n[46] Tobias Pfandzelter and David Bermbach. 2022. Celestial: Virtual software system testbeds for the LEO edge. In Proceedings of the 23rd ACM/IFIP International Middleware Conference (Middleware ’22). ACM, New York, NY, 69–81. DOI: [https://doi.org/10.1145/3528535.3531517](https://doi.org/10.1145/3528535.3531517)\n\n[47] Jeanine Romano, Jeffrey D. Kromrey, Jesse Coraggio, Jeff Skowronek, and Linda Devine. 2006. Exploring methods for evaluating group differences on the NSSE and other surveys: Are the t-test and Cohen’s d indices the most appropriate choices? In Proceedings of the Annual Meeting of the Southern Association for Institutional Research, 1–51.\n\n[48] Gregg Rothermel, Roland H. Untch, Chengyun Chu, and Mary Jean Harrold. 1999. Test case prioritization: An empirical study. In Proceedings of the IEEE International Conference on Software Maintenance - 1999 (ICSM ’99). Software Maintenance for Business Change (Cat. No.99CB36360), 179–188. DOI: [https://doi.org/10.1109/ICSM.1999.792604](https://doi.org/10.1109/ICSM.1999.792604)\n\n[49] Juliet Popper Shaffer. 1995. Multiple hypothesis testing. Annual Review of Psychology 46, 1 (1995), 561–584.\n\n[50] Marcio Silva, Michael R. Hines, Diego Gallo, Qi Liu, Kyung Dong Ryu, and Dilma da Silva. 2013. CloudBench: Experiment automation for cloud environments. In Proceedings of the 2013 IEEE International Conference on Cloud Engineering (IC2E ’13), 302–311. DOI: [https://doi.org/10.1109/IC2E.2013.33](https://doi.org/10.1109/IC2E.2013.33)\n\n[51] Mert Toslali, Srinivasan Parthasarathy, Fabio Oliveira, Hai Huang, and Ayse K. Coskun. 2021. Iter8: Online experi- mentation in the cloud. In Proceedings of the ACM Symposium on Cloud Computing (SoCC ’21). ACM, New York, NY, 289–304. DOI: [https://doi.org/10.1145/3472883.3486984](https://doi.org/10.1145/3472883.3486984)\n\n[52] Luca Traini, Vittorio Cortellessa, Daniele Di Pompeo, and Michele Tucci. 2023. Towards effective assessment of steady state performance in Java software: Are we there yet? Empirical Software Engineering 28,1(2023),13. DOI: [https://doi.org/10.1007/s10664-022-10247-x](https://doi.org/10.1007/s10664-022-10247-x)\n\n[53] Luca Traini, Frederico Di Menna, and Vittorio Cortellessa. 2024. AI-driven Java performance testing: Balancing result quality with testing time. In Proceedings of the 39th IEEE/ACM International Conference on Automated Software Engineering (ASE ’24). ACM, 1–12. DOI: [https://doi.org/10.48550/arXiv.2408.05100](https://doi.org/10.48550/arXiv.2408.05100)\n\n[54] Jan Waller, Nils C. Ehmke, and Wilhelm Hasselbring. 2015. Including performance benchmarks into continuous integration to enable DevOps. ACM SIGSOFT Software Engineering Notes 40, 2 (Apr. 2015), 1–4. DOI: [https://doi.org/](https://doi.org/10.1145/2735399.2735416)[10.1145/2735399.2735416](https://doi.org/10.1145/2735399.2735416)\n\n[55] Dong Young Yoon, Yang Wang, Miao Yu, Elvis Huang, Juan Ignacio Jones, Abhinay Kukkadapu, Osman Kocas, Jonathan Wiepert, Kapil Goenka, Sherry Chen, et al. 2024. FBDetect: Catching tiny performance regressions at hyperscale through in-production monitoring. In Proceedings of the ACM SIGOPS 30th Symposium on Operating Systems Principles (SOSP ’24). ACM, New York, NY, 522–540. DOI: [https://doi.org/10.1145/3694715.3695977](https://doi.org/10.1145/3694715.3695977)\n\nReceived 22 December 2023; revised 15 January 2025; accepted 20 January 2025",
+    "blockRange": [
+      177,
+      232
+    ],
+    "page": 23
+  }
+]

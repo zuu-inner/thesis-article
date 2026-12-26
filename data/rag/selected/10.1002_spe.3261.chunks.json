@@ -1,0 +1,1795 @@
+[
+  {
+    "id": "c0001",
+    "type": "table",
+    "breadcrumb": [],
+    "text": "<table>\n<tr><th></th><th>Received: 8 December 2022</th><th>Revised: 10 July 2023</th><th>Accepted: 4 August 2023</th></tr>\n<tr><td colspan=\"4\">DOI: 10.1002/spe.3261</td></tr>\n<tr><td colspan=\"4\"><u>RESEARCHARTICLE</u></td></tr>\n</table>",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1,
+    "table": {
+      "rows": 3,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Transcoding unicode characters with AVX-512 instructions",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "### Robert Clausecker1 Daniel Lemire2",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "Robert Clausecker1 Daniel Lemire2"
+    ],
+    "text": "1Zuse Institute Berlin, Germany",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "Robert Clausecker1 Daniel Lemire2"
+    ],
+    "text": "<table>\n<tr><th>2</th><th></th><th>Abstract</th><th></th></tr>\n<tr><td colspan=\"4\">DOT-Lab Research Center, Université du</td></tr>\n<tr><td></td><td>Québec (TELUQ), Montréal, Canada</td><td></td><td>Intel includes in its recent processors a powerful set of instructions capable of</td></tr>\n<tr><td></td><td>Correspondence</td><td></td><td>processing 512-bit registers with a single instruction (AVX-512). Some of these</td></tr>\n<tr><td></td><td>Daniel Lemire, DOT-Lab Research Center,</td><td></td><td>instructions have no equivalent in earlier instruction sets. We leverage these</td></tr>\n<tr><td></td><td>Université du Québec (TELUQ),</td><td></td><td>instructions to efficiently transcode strings between the most common formats:</td></tr>\n<tr><td></td><td>Montreal, Quebec H2S 3L5, Canada.</td><td></td><td>UTF-8 and UTF-16. With our novel algorithms, we are often twice as fast as</td></tr>\n<tr><td></td><td>Email: daniel.lemire@teluq.ca</td><td></td><td>the previous best solutions. For example, we transcode Chinese text from UTF-8</td></tr>\n<tr><td></td><td>Funding information</td><td></td><td>to UTF-16 at more than 5 GiB s−1 using fewer than 2 CPU instructions per</td></tr>\n<tr><td></td><td>Natural Sciences and Engineering</td><td></td><td>character. To ensure reproducibility, we make our software freely available as</td></tr>\n<tr><td colspan=\"4\">Research Council of Canada, Grant/Award</td></tr>\n<tr><td></td><td>Number: RGPIN-2017-03910</td><td></td><td>an open-source library. Our library is part of the popular Node.js JavaScript runtime. KEYWORDS character encoding, text processing, unicode, vectorization</td></tr>\n<tr><td>1</td><td>INTRODUCTION</td><td></td><td></td></tr>\n</table>",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1,
+    "table": {
+      "rows": 13,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "Robert Clausecker1 Daniel Lemire2"
+    ],
+    "text": "Computers store strings of text as arrays of bytes. Unicode is a standard for representing text as a sequence of universal characters represented by code points. Code points are stored as short sequences of bytes according to a given unicode transformation format (UTF), the most popular being UTF-8 and UTF-16. Not all sequence of bytes are valid UTF-8 or UTF-16 strings.1 Validation is required to detect incorrectly encoded or corrupted text before it is processed.\n\nWe often need to transcode strings between the two formats. For example, a database might store data in UTF-16 and yet the programmer might need to produce UTF-8 strings for a web site. Thankfully, transcoding is relatively effi- cient. Conventional transcoders often achieve a throughput between 0.5 GiB s−1 to 1.5 GiB s−1 on commodity processors2 (cf. Section 8).\\* Yet this falls far below the sequential-read speed of a fast disk (e.g., 5 GiB s−1) or the throughput of a fast network connection.\n\nIBM mainframes based on z/Architecture provide special-purposes instructions named “CONVERT UTF-8 TO UTF-16” and “CONVERT UTF-16 TO UTF-8” for translation between the two encodings.3 By virtue of being implemented in hardware, these exceed 10 GiB s−1 processing speed for typical inputs. While commodity processors currently lack such dedicated instructions, they can benefit from single-instruction-multiple-data (SIMD) instructions. Unlike conventional instructions which operate on a single machine word (e.g., 64 bits), these SIMD instructions operate on larger registers (128 bits, 256 bits, … ) representing vectors of numbers. A single SIMD instruction may add eight pairs of 16-bit words at once. We can transcode gigabytes of text per second2 by a deliberate use of conventional SIMD instructions (e.g., ARM NEON, SSE, AVX2).\n\n\\* The speed is measured by taking the size of the input and dividing by the time elapsed.\n\nThis is an open access article under the terms of the Creative Commons Attribution License, which permits use, distribution and reproduction in any medium, provided the original work is properly cited.\n\n© 2023 The Authors. Software: Practice and Experience published by John Wiley & Sons Ltd.\n\n2430 [wileyonlinelibrary.com/journal/spe](http://wileyonlinelibrary.com/journal/SPE)\tSoftw: Pract Exper. 2023;53:2430–2462.\n\n\n![image](images/10.1002_spe.3261/image_001.png)\n\nIn recent years, Intel introduced new SIMD instruction sets operating over registers as wide as 512 bits. If Intel had merely doubled the width of the registers, there would be little need for further work on our part. However, our experience suggests that to fully benefit from AVX-512 instructions, we need to use adapted algo- rithms.4 Indeed, while AVX-512 instructions benefit from wider registers, Intel has also added many more instructions than what is typically found in SIMD instruction sets. There is also a slightly different model: AVX-512 instruc- tion may consume or generate masks in mask registers which have no equivalent in prior commodity instruction sets. In AVX-512, a mask is conceptually an array of 8, 16, 32, or 64 bits corresponding to vectors of 8, 16, 32, or 64 elements.\n\nWe present novel transcoding functions using AVX-512 instructions. On average, we are roughly twice as fast as the previous fastest functions2 on commodity processors.",
+    "blockRange": [
+      5,
+      14
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "### 2 UNICODE AND ITS ENCODINGS",
+    "blockRange": [
+      15,
+      15
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "2 UNICODE AND ITS ENCODINGS"
+    ],
+    "text": "Unicode is a standard based on the Universal Character Set (UCS). An extension to ASCII, UCS is a character set whose characters (called universal characters) have code points numbered from U+0† to U+10FFFF (decimal 1 114 111). These code points are organized into 17 planes of 65 536 characters each, with the first plane U+0000–U+FFFF being called the Basic Multilingual Plane (BMP). Code points in the range 0xd800–0xdfff are reserved for surrogates used in the UTF-16 encoding and do not represent universal characters.\n\nUnlike simpler character sets like ASCII, universal characters are seldomly stored directly as integers, as such a storage format is wasteful and incompatible to existing byte-oriented environments. Instead, several Unicode Transformation Formats (UTF) are employed to store and process universal characters, depending on the use case at hand.\n\nA UTF transforms each universal character into a sequence of integers, with the size of the integer being dependent on the format. Popular UTF include:\n\nUTF-32 representing each universal character as a 32-bit integer. Mainly used as an internal representation.\n\nUTF-16 representing each universal character as one or two 16-bit integers.5 All code-point values up to U+FFFF are stored as 2-byte integer values directly. Otherwise we use surrogate pairs: two consecutive 2-byte values, each storing 10 bits of the codepoint. Used by Java, Windows NT, databases, binary protocols, and others.\n\nUTF-8 representing each universal character as 1–4 bytes.6 An extension to ASCII, UTF-8 is by far the most popular text encoding on the World Wide Web.\n\nThough our software work covers many cases (from UTF-8 to UTF-16 or UTF-32, from UTF-16 to UTF-8 or UTF-32, and so forth), we study the two most difficult cases: from UTF-8 to UTF-16 and back.\n\nMultibyte words in computers representing numerical values can be stored in either little-endian format or big-endian format, depending on whether the first byte is the least significant or the most significant. UTF representing characters in units larger than bytes are subject to endianess. If the endianess is not known from the context,‡ it can be given by adding a LE or BE suffix to the name of the Unicode Transformation Format, giving, for example, UTF-16BE or UTF-32LE. We can reverse the order of the bytes—between big and little endian—at high speed: for example, using one instruction per 64 bytes. For simplicity, we present our results on UTF-8 and UTF-16LE.",
+    "blockRange": [
+      16,
+      23
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "### 2.1 UTF-16",
+    "blockRange": [
+      24,
+      24
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "2.1 UTF-16"
+    ],
+    "text": "When the UCS was initially defined, it was meant to be a 16-bit character set with UTF-16 being its natural encoding, representing each universal character in one 16-bit word. It was later realized that 65,536 code points are insufficient to represent the writing systems of the world’s many cultures, especially when having to account for over 50,000 Chinese, Japanese, and Korean ideographs. UCS was therefore extended past the BMP to code points up to U+10FFFF and UTF-16 retrofitted with a surrogate mechanism to permit representation of these newly added characters.\n\n†U+ followed by a hexadecimal number is notation for a universal character’s code point.\n\n‡Big endian is the prescribed default byte order,5 although it is less common.",
+    "blockRange": [
+      25,
+      27
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "## (A)",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A)"
+    ],
+    "text": "Case\n\nUTF-16\n\nUTF-8",
+    "blockRange": [
+      29,
+      31
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "## (B)",
+    "blockRange": [
+      32,
+      32
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "Codepoint\n\nUTF-16\n\nUTF-8\n\nFIGURE1 Correspondence between UTF-16 and UTF-8. Format-specific prescribed bits (tag bits) are underlined. (A) Bit-by-bit correspondence between UTF-16 and UTF-8 encodings in the four possible cases. The bits are named A to W starting at the least significant bits with 0vuts = WVUTS − 1; (B) Examples of matched code-point values in UTF-32, UTF-16LE and UTF-8. For U+10000 and U+10FFFF, UTF-16 requires a surrogate pair.\n\nUTF-16 is a versatile UTF as it permits (absent surrogates) easy processing of text in many popular languages, while not being as memory-hungry as UTF-32. It is widely used in databases and binary file formats and is the preferred internal text representation on Windows NT. Nevertheless, with the advent and growing popularity of universal characters outside of the BMP, UTF-16 has been steadily declining in use.\n\nDespite big-endian byte order being prescribed for UTF-16, the little-endian variant UTF-16LE is more commonly encountered under the influence of x86’s little-endian orientation. A common convention to deal with this ambiguity is to prefix UTF-16 encoded documents with the byte order mark (BOM) U+FEFF.§ Its byte-swapped counterpart U+FFFE is a reserved “uncharacter” and should not occur in Unicode text. If a UTF-16 encoded document begins with U+FFFE, it can thus be assumed to be in wrong byte order, permitting automatic byte-order detection in many situations. Our algorithms do not make use of this convention and strictly assume UTF-16LE throughout. A BOM is neither generated, nor checked for, nor stripped.\n\nAs illustrated in the “UTF-16” column of Figure 1, code points in the BMP are represented as themselves. Code points outside of this plane have 0x10000 subtracted from them (the surrogate plane shift), yielding a 20-bit number. This number is split into two 10-bit halves. The high half is tagged with 0xd800, yielding a high surrogate. Likewise, the low half is tagged with 0xdc00, yielding a low surrogate. The character is then encoded by giving its high surrogate, directly followed by its low surrogate. It is for this purpose that code points in the range 0xd800–0xdfff do not represent universal characters.\n\nDecoding UTF-16 is a matter of joining the bits of surrogate pairs, leaving Basic-Multilingual-Plane characters unchanged. Care must be taken to validate that each high surrogate is succeeded by a low surrogate and vice versa. With this sequencing requirement ensured, all UTF-16 sequences are valid and have a 1:1 mapping to code points.\n\n§U+FEFF only has this function as the first character of a document. In other positions, it should be treated as an ordinary universal character and\n\nmust not be stripped or altered.\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\nCLAUSECKER and LEMIRE\t2433\nTABLE1 Types of UTF-8 bytes with tag bits underlined.",
+    "blockRange": [
+      33,
+      43
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "| Type | Range | Pattern |\n| --- | --- | --- |\n| ASCII lead byte | 0x00–0x7f | 0XXX XXXX |\n| continuation byte | 0x80–0xbf | 10XX XXXX |\n| 2-byte lead byte | 0xc2–0xdf | 110X XXXX |\n| 3-byte lead byte | 0xe0–0xef | 1110 XXXX |\n| 4-byte lead byte | 0xf0–0xf4 | <u>1111 0XXX</u> |\n| 2.2 UTF-8 |  |  |\n| The most popular UTF is UTF-8, representing each universal character as a sequence of 1–4 bytes. Replacing the earlier |  |  |\n| UTF-1, the format was designed to be backwards-compatible to ASCII while also being safe for use in UNIX file names, |  |  |\n| and comes with many other desirable features. Under many circumstances, UTF-8 text can be processed as if it was |  |  |\n| a conventional ASCII-based 8-bit encoding like those of the ISO-8859 family. This includes common applications like |  |  |\n| concatenation, substring search, field-splitting (with ASCII characters or UTF-8 strings for separators), and collation, |  |  |\n| rendering it the most popular UTF. |  |  |\n| UTF-8 can be seen as an extension to ASCII, where each ASCII character ( | U+00–U+7F) is represented as itself with |  |\n| other characters being represented by sequences of bytes in the range | 0x80–0xf4 (cf. Table 1). Such sequences start |  |\n| with a lead byte (0xc2¶ –0xf4) indicating the length of the sequence in its | tag bits, followed by 1–3 continuation bytes |  |\n| (0x80–0xbf), making the encoding stateless, and self-synchronizing. |  |  |\n| The details are summarized in the “UTF-8” column of Figure 1: The bits of the code point are numbered |  | A–W |\n| starting at the least significant bit. For each of the four possible cases (the ASCII/1-byte case, the 2-byte case, the |  |  |\n| 3-byte case, and the 4-byte case,# ) the bits of the code point are copied into the lead and continuation bytes as |  |  |\n| indicated in the figure. Tag bits are applied (underlined in Figure 1) to distinguish ASCII, lead, and continuation |  |  |\n| bytes. |  |  |\n| For many universal characters, more than one encoding seems to be possible according to the figure. However, |  |  |\n| only the shortest possible encoding for each character is permitted to ensure uniqueness of the encoding. While 4-byte |  |  |\n| sequences could encode code points in excess of U+10FFFF | , such sequences are not legal either. The bytes | 0xc0, 0xc1, |\n| and 0xf5–0xff are thus not used by UTF-8. |  |  |\n| Decoding UTF-8 begins by looking at the tag bits to tell the start and length of each sequence. Then, the code |  |  |\n| point is assembled from the payload of these bytes. A critical part in decoding UTF-8 is validation, especially against |  |  |\n| overly long sequences and illegal code points (surrogates, code points greater than | 10FFFF). In the algorithm presented |  |\n| in Section 6 we demonstrate how decoding UTF-8 with comprehensive validation and then re-encoding it into UTF-16 |  |  |\n| can be implemented efficiently, leveraging AVX-512 instructions. |  |  |\n| 3 RELATED WORK |  |  |\n| There are relatively few academic publications on Unicode string processing using SIMD instructions. Cameron |  | 7 pro- |\n| posed a UTF-8 to UTF-16 transcoder using SIMD instruction using | bit streams. A bit stream is a transposition on the |  |\n| character inputs. For example, from 128 bytes of data, we produce eight 128-bit registers with the first register containing |  |  |\n| the most significant bits of each input byte, and the last register containing the least significant bit of each input byte. The |  |  |\n| transcoding from UTF-8 to UTF-16 is done in this bit stream form with a final phase where unused bytes are removed. |  |  |\n| Inoue et al.8 presented a limited UTF-8 to UTF-16 transcoder which lacked validation and could not handle 4-byte UTF-8 |  |  |\n| characters. They rely on a 105 k lookup table. |  |  |\n| Lemire and Muła2 presented a generic approach that does full UTF-8 to UTF-16 and UTF-16 to UTF-8 transcod- |  |  |\n| ing, with validation. Their UTF-8 to UTF-16 transcoding function is similar in principle to the strategy used by Inoue |  |  |",
+    "blockRange": [
+      44,
+      44
+    ],
+    "page": 4,
+    "table": {
+      "rows": 41,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "¶0xc0 and 0xc1 would introduce 2-byte sequences corresponding to ASCII characters, which are encoded as single bytes instead.\n\\# the 1- to 3-byte cases represent Basic-Multilingual-Plane characters, the 4-byte case corresponds to characters represented as surrogate pairs in UTF-16.\n\net al.8 in that they rely on the presence of instructions to quickly permute bytes within a register in an arbitrary man- ner, based on a lookup table. The accelerated UTF-8 to UTF-16 transcoding algorithm processes up to 12 input UTF-8 bytes at a time. Given the input bytes, it finds beginning of each character, forming a 12-bit word which is used as a key in a 1024-entry table. Each entry in the table contains the number of UTF-8 bytes to consume and an index into another table where we find shuffle masks. The tables use about 11 KB. The shuffle masks are applied to the 12 input bytes to form a vector register that can be transformed efficiently. This 12-byte routine works within 64-byte blocks. The 64-byte blocks are validated using a fast technique.1 Their UTF-16 to UTF-8 algorithm iteratively reads a block of input bytes in a SIMD register. Depending of the values of 16-bit words, the algorithm uses one of several paths; for example., if all 16-bit words are in the range U+0000–U+07FF, the 16-bit words are converted to 32-bit words to ulti- mately produce 1-byte, 2-byte, or 3-byte characters. A series of lookup tables allow the efficient permutations, using a total of 8.5 KB.\n\nGatilov9 produced one of the best and most complete software library for Unicode transcoding (utf8lut). It is similar in spirit to the work of Lemire and Muła,2 but utf8lut requires larger tables: 2 MB for the UTF-8 to UTF-16 transcoder and 16 KB for the UTF-16 to UTF-8 transcoder.\n\nUnlike this prior work, our proposals do not require lookup tables. This is possible through the use of novel compres- sion instructions introduced with AVX-512VBMI2 (see Section 4.3, Table 3), allowing us to move bytes to the right places within registers entirely in hardware, without in-memory tables.",
+    "blockRange": [
+      45,
+      48
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 4 NOTATIONAL CONVENTIONS",
+    "blockRange": [
+      49,
+      49
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4 NOTATIONAL CONVENTIONS"
+    ],
+    "text": "In the algorithms described below, all logical symbols refer to bitwise logic. Comparisons are performed between cor- responding elements of vectors, yielding a bit mask of those elements for which the comparison holds. All arithmetic operations, shifts, and comparisons are performed on unsigned numbers. The width of the number depends on the vector used.\n\nAs a general convention, scalars, vectors of bytes, and masks derived from them are indicated with lowercase letters. Vectors of 16- or 32-bit words are indicated with uppercase letters.\\|\\| The symbol n is number of bytes in a vector; for AVX-512 it is n = 64. This convention permits us to explain the algorithms in terms of AVX-512 instructions while giving generic formulæ potentially applicable to other future instruction sets.\n\nThe operator precedence follows C precedence rules with\n\na + b ≪ c = d ∧ e ∨ f ,\n\nbeing parsed as\n\n((((a + b) ≪ c) = d) ∧ e) ∨ f .\n\nTable 2 gives a list of symbols used in decreasing order of precedence.",
+    "blockRange": [
+      50,
+      56
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 4.1 Mask operations",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4.1 Mask operations"
+    ],
+    "text": "Masks are conceptually arrays of bits—containing between 8 and 64 bits—meant to be used in conjunction with vec- tors having the same number of elements. For example, byte masks (noted m1, m234, … ) may contain 64 bits if they correspond to vectors of 64 bytes. We also have word masks (e.g., M3 ) containing 16 bits when they corresponding to 512-bit vectors of 32-bit values. See Appendices A and B for detailed lists of our masks and other variables. We operate on masks as if they were unsigned integer values: m+3 = m4 ≪ 3 means that the whole mask m4 is shifted to the left by three places to give m+3 ; the 64 individual mask bits are always either 0 or 1. The logical operations or (∨), and (∧) and not (¬) are applied bitwise. We have that m = 0 sets all bits to zero whereas m = ¬0 sets all bits to one.\n\n\\|\\|The convention attempts to underline that byte vectors correspond to UTF-8 whereas word vectors correspond to UTF-16.",
+    "blockRange": [
+      58,
+      59
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4.1 Mask operations"
+    ],
+    "text": "**TABLE2 Summary of notation.**\n\n| Expression | Description |  |\n| --- | --- | --- |\n| ¬a |  | Bitwise complement of a |\n| ctz(a) |  | Number of trailing zeroes in a |\n| width(a) |  | Number of bits needed to represent a |\n| popcount(a) | Number of bits set in a |  |\n| pext(a, b) |  | The bits given in a extracted from b |\n| pdep(a, b) |  | b deposited into the bits given in a |\n| compress(m, v) |  | Vector v compressed by mask m |\n| a + b | Sum of a and b |  |\n| a ≪ b |  | a logically shifted to the left by b places |\n| a ≫ b |  | a logically shifted to the right by b places |\n| a = b |  | Mask indicating elements of a equal to those of b |\n| a ∧ b | Bitwise and of a and b |  |\n| a ∨ b | Bitwise or of a and b |  |\n| a ⊕ b |  | Bitwise exclusive-or of a and b |\n| a?b ∶ c | In practice, the processor has several instructions dedicated to AVX-512 mask registers (e.g., kshiftrd, kandq, | Ternary operator; equal to a ∧ b ∨ ¬a ∧ c |",
+    "blockRange": [
+      60,
+      60
+    ],
+    "page": 6,
+    "table": {
+      "rows": 16,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4.1 Mask operations"
+    ],
+    "text": "korb). Mask registers can be converted back and forth to general-purpose registers as needed—with the caveat that the\n\nconversion from mask registers to general-purpose registers may have a high latency (e.g., three cycles).",
+    "blockRange": [
+      61,
+      62
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 4.2 Vector operations",
+    "blockRange": [
+      63,
+      63
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4.2 Vector operations"
+    ],
+    "text": "When operating on vectors, equations have to be read as “SIMD formulæ” applying element-by-element. For example,\n\nwe write\n\nw = m ? a + b ∶ c,\n\nto mean “each element of w is set to the sum of the corresponding elements in a and b if the corresponding bit is set in m\n\nor to c otherwise.” With an explicit index i = 0 … n − 1, the previous expression could be written as\n\nw[i] = m ∧ 1 ≪ i ? a[i] + b[i] ∶ c[i] for i = 0, 1, … , n − 1.\n\nWe believe that the presentation as “SIMD formulæ” is easier to understand and prefer it where possible. Explicit indices\n\nare only used when permutations are involved. For example, we write\n\n[ ]\n\nw[i] = v p[i] ,\n\nto mean “w is v permuted by the index vector p.”\n\nConversions from one element size to another are not explicitly written out; watch the letter case of the variables used\n\nto see when this happens. All such conversions are zero-extensions or truncations.\n\nRemark 1. The conventional binary notation presents the least significant bits last. When working with masks\n\nand vectors, these least significant bits correspond to the first elements of the vectors. This discrepancy in\n\nthe order is a source of confusion, but it is difficult to avoid. Intel intrinsic functions reflect this confusion by\n\nproviding two sets of functions to create new vectors: \\_mm512_set\\_\\* and \\_mm512_rset\\_\\* depending on\n\nthe preferred order.10\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\n2436\tCLAUSECKER and LEMIRE\n4.3 Special functions\nWe use several special bit-manipulation functions corresponding to instructions available on contemporary x86\ncomputers:\nctz The count trailing zeroes is, how often a can be divided by 2 until leaving an odd number. It corresponds to the operation ctz (a) counts the number of trailing (least significant) zero bits in a, that bsf/tzcnt\ninstructions of the x86 instruction set. Our algorithms never invoke ctz (0).\nwidth The bit width operation width (a) counts the number of bits needed to represent a. It is\nwidth( a) = (a ≠ 0) ? ⌊log2 a⌋ + 1 ∶ 0. (1)\nThis operation is efficiently implemented on many architectures through the count leading zeroes operation\n(x86 instruction bsr/lzcnt ). Our algorithms never invoke width (0).\npopcount The population count operation popcount (a) computes the number of bits set in a. This can also be\nunderstood as the sum of the bits of a. It corresponds to the popcnt instruction of the x86 instruction set.\npext The parallel extract operation pext (a , b) takes a bit mask a indicating a possibly nonconsecutive bit field and\nextracts those bits from b , packing them into popcount (a) bits. This corresponds to the pext instruction on\nrecent x86 processors. The operation is perhaps best understood with\na diagram: a 1010111011000100\nb 1000101011110001\n. (2)\nbit field 1-0-101-11---0--\npext(a, b) 00000000<u>10101110</u>\npdep The parallel deposit operation pdep ( a, b) takes a bit mask a indicating a possibly nonconsecutive bit field\nand deposits the bits from b into this field. It performs the opposite operation to pext and corresponds to\nthe pdep instruction on recent x86 processors. We can likewise visualize its operation through a diagram:\na 1010111011000100\nb 10110100<u>10101110</u>\n.\t(3)\nbit field\t1-0-101-11---0--\npdep(a, b) 1000101011000000\ncompress\tThe compress vector operation compress performs the same operation as the parallel extract operation pext, but instead of extracting bits from a bit\t(m, v) is the only vector operation among our special functions. It\nfield, it extracts elements from a vector. This corresponds to the vpcompressb instruction on recent x86\nprocessors. For the visualization, we have given the mask m = 0xcd with the least significant bit on the left\nto make the operation easier to see. The least significant mask bit decides whether to keep the first vector element and so on until the most significant mask bit decides whether to keep the last vector\nelement:\tm 10110011\nv 123456789abcdef0\n.\t(4)\nkept elements\t12--5678----def0\ncompress\t(m, v) <u>125678def0000000</u>\nObserve how we reversed the bit order of the mask m to match the natural vector order: its usual binary\nrepresentation is 11001101 .",
+    "blockRange": [
+      64,
+      82
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0025",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "4.2 Vector operations"
+    ],
+    "text": "**TABLE3 Selected AVX-512 instructions.**\n\n| Instruction | Extension | Description |\n| --- | --- | --- |\n| vmovdqu8/16 | BW | Move byte/word/dword vector |\n| vpblendmw/d | BW/F | Blend words/dwords with mask |\n| vpbroadcastd/q | F | Broadcast dword/qword to vector |\n| vextracti32x8 | DQ | Extract 256-byte word from vector |\n| vpmovzxbw/wd | BW/F | Zero-extend byte to word or word to dword |\n| vpaddb/w/d | BW | Add bytes/words/dwords |\n| vpsubb/w/d | BW | Subtract bytes/words/dwords |\n| vpcmpub/w | BW | Compare unsigned bytes/words |\n| vpternlogd | F | Logic on three operands by given truth table |\n| vpandd | F | Bitwise and dwords |\n| vpandnd | F | Bitwise and-not dwords |\n| vpsllw/d | BW/F | Logically shift words/dwords left by immediate |\n| vpsrlw/d | BW/F | Logically shift words/dwords right by immediate |\n| valignd | F | Right-shift elements between operands |\n| vpmultishiftqb | VBMI | Shift bytes within qword, see Section 7.3 |\n| vpcompressb | VBMI2 | compress byte vector, see Section 4.3 |\n| vpermb | VBMI | Permute byte vector by byte index vector |\n| kmovd/q | BW | Move 32/64-bit mask |\n| kord/q | BW | Bitwise or 32/64-bit mask |\n| kandnd/q | BW | Bitwise and-not 32/64-bit mask |\n| knotd/q | BW | Bitwise complement 32/64-bit mask |\n| kshiftrd/q | BW | Logically shift 32/64-bit mask right by imm. |\n| ktestd/q | BW | Test bitwise and/and-not of masks for all-zero |\n| kortestd/q | BW | Test bitwise or of masks for all-zero/all-one |",
+    "blockRange": [
+      83,
+      83
+    ],
+    "page": 8,
+    "table": {
+      "rows": 25,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 5 AVX-512",
+    "blockRange": [
+      84,
+      84
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "5 AVX-512"
+    ],
+    "text": "Our algorithms are based on the AVX-512 family of instruction-set extensions to the Intel 64\\*\\* instruction-set archi- tecture.11 An extension to the AVX family of instruction-set extensions, AVX-512 provides a comprehensive set of\n\nSIMD instructions for operation on vectors of 16, 32, or 64 bytes organized into bytes or words of 16, 32, or 64 bits. A register file of 32 vector registers zmm0–zmm31 complemented by eight mask registers k0–k7 is provided.\n\nAVX-512 instructions are generally nondestructive, writing their output into a separate operand from their inputs.\n\nIn most AVX-512 instructions, one operand is permitted to be a memory operand with the remaining operands being register or immediate operands. This is usually the first input operand, but for some instructions it may also be the output operand.\n\nThe AVX-512 instruction set is split into a set of extensions. Each extension adds new instructions to the Intel 64 archi- tecture, enhancing the capabilities of AVX-512. Depending on the micro-architecture used, not all AVX-512 extensions\n\nmight be available. Table 3 gives a list of AVX-512 instructions used and the extension they hail from. In the following,\n\nwe list those AVX-512 extensions needed to execute the algorithms described in this paper:\n\nAVX-512F\tThe foundation extension implements the basic AVX-512 instruction set on 64-byte vectors. Every\n\nAVX-512 implementation must support AVX-512F.\n\n\\*\\* The 64 bit variant of the x86 (IA-32) instruction-set architecture, also known as AMD64, x86-64, EM64T, and IA-32e.\n\nAVX-512BW The byte/word extension extends the AVX-512F instructions to vectors of bytes and 16-bit words.\n\nAVX-512DQ The dword/qword extension provides additional instructions on 32- and 64-bit words.\n\nAVX-512VBMI The vector byte manipulation instructions extension adds instructions to permute and manipulate\n\nbytes.\n\nAVX-512VBMI2 The vector byte manipulation instructions 2 extension adds compress/expand support and\n\ndouble-width shifts for bytes and 16-bit words.\n\nThe first generation of Intel 64 processors supporting all required AVX-512 extensions are those code named Icelake, based on the microarchitecture code named Sunny Cove. By emulating vpcompressb through other instructions, it is likely possible to adapt the algorithms to processors as early as the generation code named Cannon Lake, albeit at significant reduction in performance.",
+    "blockRange": [
+      85,
+      101
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 5.1 Masking",
+    "blockRange": [
+      102,
+      102
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "5.1 Masking"
+    ],
+    "text": "The output of most vector instructions is subject to masking, a novel feature of AVX-512. A mask register k1–k7Mask register k0 cannot be used for masking, but remains available for logic on masks. is applied to the output operand, spec- ifying either merge masking or zero masking. With merge masking, only those vector elements indicated by bits set in the mask register are modified in the output operand. The other vector elements remain unchanged. With zero masking, vector elements for which the bits in the mask register are clear are zeroed out.\n\nFor example, the merge and zero masking instructions\n\nvpaddb zmm0{k1}, zmm2, zmm3 (merge masking), and\n\n,\n\nvpaddb zmm4{k5}{z}, zmm6, zmm7 (zero masking)\n\nperform a packed addition of bytes, giving\n\nzmm0 = k1?zmm2 + zmm3 ∶ zmm0 and\n\nzmm4 = k5?zmm6 + zmm7 ∶ 0.\n\nMasking on register operands is free for most instructions, though merge masking introduces an input dependency on the old value of the output operand.\n\nMasking on memory operands enables memory fault suppression for most instructions. This means that the CPU does not signal memory faults for masked-out vector elements, permitting masked out elements to extend into unmapped or nonwritable pages. This suppression affects both input and output memory operands.",
+    "blockRange": [
+      103,
+      112
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 5.2 Micro-architectural details",
+    "blockRange": [
+      113,
+      113
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "5.2 Micro-architectural details"
+    ],
+    "text": "To simplify the implementation of AVX-512 on micro-architectures designed to execute the older SSE and AVX families of instruction-set extensions, most SIMD instructions operate within lanes of 16 bytes. That is, in many ways, it is as if the 64-byte vector registers were made of four nearly independent 16-byte subregisters. Instructions that process data across lanes (such as vpermb or vpcompressb) exist, but can typically execute on less execution units and take longer to execute in comparison to instructions that do not. We thus want to avoid cross-lane operations if feasible.\n\nOn current Intel micro-architectures including Sunny Cove (Icelake), Cypress Cove (Rocket Lake), and Willow Cove (Tiger Lake), most AVX-512 instructions†† can execute on execution ports 0, 1, and 5. Instructions that do not cross lanes usually execute in a single cycle, instructions that do take three or more cycles. Some instructions are restricted in the ports they can execute on: shifts can only execute on ports 0/1, permutations and other cross-lane instructions, as well as comparisons into masks can only execute on port 5. Instructions operating on masks (i.e., those whose mnemonics start with k) are restricted to one of ports 0 or port 5, depending on the instruction.12,13\n\n††Assuming no memory operands.\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\nCLAUSECKER and LEMIRE\t2439\nIn addition to these restrictions, ports 0 and 1 support a vector length of only 32 bytes while port 5 supports the\nwhole 64 bytes. Instructions operating on a vector length of 64 bytes are executed either on port 5 or on ports 0/1 joined\ntogether, occupying both ports for one cycle simultaneously. Thus, there are effectively only two ports available to execute\ninstructions with a 64-byte vector length. While 32-byte vectors are processed at 3 vectors of 32 bytes (i.e., six lanes) per\ncycle, 64-byte vectors are processed at only two vectors of 64 bytes (or eight lanes) per cycle, leading to a theoretical\nspeedup by a factor of 4∕3 or 33 % of 64-byte vectors over 32-byte vectors for an otherwise identical algorithm. This stands\nin contrast to the factor 2 or 100 % speedup one would naïvely expect from doubling the vector length.\nIt is vital for the performance of AVX-512 code to keep track of which ports instructions execute on, rearranging\nor editing the code such that both port 0/1 and port 5 can execute instructions at the same time.14 Through the use of\nmicro-architectural simulation15 in the design of the algorithms, good port utilization has been ensured.\n6 TRANSCODING FROM UTF-8 TO UTF-16\nWe transcode UTF-8 to UTF-16 by gathering the bytes that make up each character from the last byte of each character\nto its first byte. This exploits the similarity in bit arrangement between the four cases (ASCII, 2-byte, 3-byte, and 4-byte)\nhighlighted in Figure 1A. The bytes of each UTF-8 sequence are isolated from the input string, liberated of their tag bits,\nshifted into position, and finally summed up into a code point.\nUsing the exact correspondence between 4-byte UTF-8 characters and characters represented as surrogate pairs in\nUTF-16, we treat 4-byte characters as an overlapping pair of a 3-byte sequences and a 2-byte sequence that is later fixed\nup into a high and a low surrogate. This saves us extra code for extracting the fourth-last byte of each sequence and avoids\nthe costly use of 32-bit words for intermediate results.\nTo illustrate this idea, consider the following example, translating the Unicode characters U+40 (@), U+A7 (§),\nU+2208 (∈), and U+1D4AA () from UTF-8 to UTF-16:\n@ § ∈ \n40 C2 A7 E2 88 88 F0 9D 92 AA",
+    "blockRange": [
+      114,
+      117
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0032",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "5.2 Micro-architectural details"
+    ],
+    "text": "|  | 40 |  |  |\n| --- | --- | --- | --- |\n|  | C2 A7 |  | . (5) |\n|  | E2 | 88 88 |  |\n|  |  | F0 | 9D 92 |\n|  |  |  | 92 AA |",
+    "blockRange": [
+      118,
+      118
+    ],
+    "page": 10,
+    "table": {
+      "rows": 5,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "5.2 Micro-architectural details"
+    ],
+    "text": "0040 00A7 2208 D835 DCAA\nThese four characters demonstrate the behavior of the algorithm on the four UTF-8 cases, representing ASCII, 2-byte,\n3-byte, and 4-byte, respectively. Observe especially how the code sequence F0 9D 92 AA for  is split into two overlap-\nping sequences F0 9D 92, and\t92 AA. The first of these two is translated into the high surrogate\tD835 with the second\none becoming the low surrogate\tDCAA.\nThe algorithm can be roughly described with the following\tplan of attack\t:\n1. Read a vector of 64 bytes.\n2. Classify each byte according to whether it is an ASCII byte, continuation byte, 2-byte lead byte, 3-byte lead byte, or\n4-byte lead byte.\n3. Construct a mask indicating the last byte of each UTF-8 sequence. For 4-byte characters, the third byte is indicated,\ntoo, treating them as a 3-byte sequence for the high surrogate and a 2-byte sequence for the low surrogate.\n4. Use the mask to gather the last, second last, and third last byte of each sequence.\n5. Strip tag bits, shift bits into place and or them into UTF-16 words.\n6. Postprocess surrogates by shifting their bits into place, and applying tag bits and surrogate plane shift.\n7. Write the resulting bytes to the output, incrementing the input and output pointers by the number of bytes consumed/-\ngenerated.\n8. Repeat until the end of input or an encoding error are encountered.\n\nApart from this general plan, there are also fast paths for the cases (a) ASCII characters only, (b) ASCII, and 2-byte sequences only, and (c) 1- to 3-byte sequences only.\n\nValidation is performed throughout the transcoding process, as explained in Section 6.4. In comparison to previous algorithms, it is simplified by advancing the input only by complete UTF-8 sequences; if the input is correct UTF-8, each\n\nvector of input thus begins with a complete sequence.",
+    "blockRange": [
+      119,
+      122
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 6.1 Classification and masks",
+    "blockRange": [
+      123,
+      123
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "After reading a vector of bytes from the input buffer, the characters in it are classified according to the range they\n\nfall into. Various masks are then built from this classification. In the following explanations, we follow the convention\n\nfrom Section 4 where names of the form m … refer to masks about the input vector win while names of the form M … refer\n\nto masks about the output vector.\n\nThese two kinds of masks are connected through the pext and pdep operations, relating the end bytes of the decoded\n\nUTF-8 sequences to the UTF-16 words they correspond to and vice versa.\n\nThe first set of masks is derived directly from win, classifying the input into ASCII",
+    "blockRange": [
+      124,
+      130
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0036",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "<table>\n<tr><th>m1 = (win &lt; 0x80),</th><th>(6)</th></tr>\n<tr><td colspan=\"2\">2/3/4-byte sequence lead bytes</td></tr>\n<tr><td>m234 = (0xc0 ≤ win),</td><td>(7)</td></tr>\n<tr><td colspan=\"2\">3/4-byte sequence lead bytes</td></tr>\n<tr><td>m34 = (0xe0 ≤ win),</td><td>(8)</td></tr>\n<tr><td colspan=\"2\">and 4-byte sequence lead bytes</td></tr>\n<tr><td>m4 = (0xf0 ≤ win).</td><td>(9)</td></tr>\n<tr><td colspan=\"2\">From these we then derive a mask</td></tr>\n<tr><td>m1234 = m1 ∨ m234,</td><td>(10)</td></tr>\n</table>",
+    "blockRange": [
+      131,
+      131
+    ],
+    "page": 11,
+    "table": {
+      "rows": 9,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "indicating the presence of any kind of lead byte. All other bytes (¬m1234 ) are continuation bytes.\n\nThen we construct the important mask mend identifying the last bytes of each sequence to be decoded. These are the\n\nlast bytes of each UTF-8 sequence as well as the third byte of each 4-byte sequence. Working backwards from these last\n\nbytes, we later use this mask to gather the last, second-last and third-last bytes of each sequence.\n\nThe key insight in constructing mend is that as each UTF-8 sequence is followed by another UTF-8 sequence, we can\n\nfind the positions of the last bytes as those preceding the lead bytes of the next sequence (m1234 ≫ 1). The third byte of\n\neach 4-byte sequence is added by first computing the fourth byte of each sequence",
+    "blockRange": [
+      132,
+      138
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0038",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "<table>\n<tr><th>m+3 = m4 ≪ 3,</th><th>(11)</th></tr>\n<tr><td colspan=\"2\">and then shifting the result to the right to obtain the last third bytes</td></tr>\n<tr><td>mend = (m+3 ∨ m1234) ≫ 1 ∨ m+3.</td><td>(12)</td></tr>\n</table>",
+    "blockRange": [
+      139,
+      139
+    ],
+    "page": 11,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "An unfortunate consequence of defining mend by going backwards from the lead bytes of the next characters is that\n\nwe only catch the last character of the vector when it is followed by an incomplete character whose lead byte we can shift\n\nto the right. For 4-byte sequences right at the end of the vector, this leads to us only detecting the third last byte in the character. Computing the bitwise or with m+3 at the end fixes this problem for the 4-byte case.\n\nFor the other cases, the only effect of this process is that if win does not end in a partial character, decodes to no more\n\nthan 32 words of UTF-16, and the last character is not a 4-byte sequence, we process one less character in the current iteration than possible. However, the minor performance impact of hitting this edge case is more than outweighed by not spending extra time computing the mask correctly.‡‡",
+    "blockRange": [
+      140,
+      144
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0040",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "|  | To visualize the various masks, consider the strings “x∇𝔓” and “𝜀 ≤ ±1” with a vector length of n = 8 bytes: |  |  |  |  |  |\n| --- | --- | --- | --- | --- | --- | --- |\n| x | ∇ | 𝔓 | 𝜀 | ≤ | ± | 1 |\n| win | 78 e2 88 87 f0 9d 94 93 |  |  | ce b5 e2 89 a4 c2 b1 31 |  |  |\n| m1 = win < 0x80 |  | 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 |  |  |  |  |\n| m234 = 0xc0 ≤ win |  | 0 1 0 0 1 0 0 0 1 0 1 0 0 1 0 0 |  |  |  |  |\n| m34 = 0xe0 ≤ win |  | 0 1 0 0 1 0 0 0 0 0 1 0 0 0 0 0 . |  |  |  |  |\n| m4 = 0xf0 ≤ win |  | 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 |  |  |  |  |\n| m1234 = m1 ∨ m234 |  | 1 1 0 0 1 0 0 0 1 0 1 0 0 1 0 1 |  |  |  |  |\n| m+3 = m4 ≪ 3 | mend = (m+3 ∨ m1234) ≫ 1 ∨ m+3 1 0 0 1 0 0 1 1 0 1 0 0 1 0 1 0 (13) | 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 |  |  |  |  |",
+    "blockRange": [
+      145,
+      145
+    ],
+    "page": 12,
+    "table": {
+      "rows": 9,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.1 Classification and masks"
+    ],
+    "text": "In this example, masks are arrays of eight bits corresponding to eight-byte sequences: in our actual implementation, we\n\nuse 64-bit masks. Note in particular how mend accounts for the last character in the left string (being a 4-byte character),\n\nbut not in the right string, where it is an ASCII character. Also note how the character 𝔓 has two end bits, being treated\n\nas a 3-byte sequence overlapping a 2-byte sequence.",
+    "blockRange": [
+      146,
+      149
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)"
+    ],
+    "text": "### 6.2 Assembling characters",
+    "blockRange": [
+      150,
+      150
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.2 Assembling characters"
+    ],
+    "text": "With these masks in hand, we can strip off the tag bits and assemble characters. The UTF-8 tag bits are stripped off by clearing the most significant two bit of each non-ASCII byte in win , giving\n\nwstripped = m1 ? win ∶ win ∧ 0x3f.\t(14)\n\nThe tag bits of 3/4-byte lead bytes are not completely removed by this step; this is sufficient for our purposes as these tag\n\nbits get shifted out later on.\n\nCharacters are assembled by selecting from wstripped the last (Wend), second-last (W−1 ) and third-last bytes (W−2 ) of each sequence, zero-extending them to 16 bits and joining their bits into a UTF-16 word. We do this by first preparing a per- mutation vector P that holds for each word in the output vector, the index of the last byte of the corresponding sequence.\n\nThis vector is prepared by compressing (vpcompressb) a byte vector holding an identity permutation (0, 1, … , 63) subject to mend. The compressed vector is then zero-extended (vpmovzxbw) to 16-bit words, keeping its first\n\nn∕2 elements:\n\nP = compress (mend, (0, 1, … , n − 1)) .\t(15)\n\nWe only generate one vector of UTF-16 words per iteration representing at most 32 characters. When the input contains\n\nASCII characters, it might be possible for mend to contain more than 32 set bits. Bits set in mend past the 32nd bit are\n\n‡‡If a perfect mask is desired, you can instead use\n\nm′end = (m1 ∨ m2 ≪ 1 ∨ m34 ≪ 2 ∨ m4 ≪ 3)∧¬(m4 ≪ 2 ∧ 1 ≪ (n − 1)) ,\n\nwhere m2 = m234 ∧ ¬m34 indicates 2-byte sequence lead bytes. The first byte of each sequence is shifted to the position of its last byte (and the third\n\nbyte of a 4-byte sequence). The mask is then post-processed by clearing the third byte of a 4-byte sequence starting in the third-last byte of win, as only\n\ncomplete sequences can be processed.\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\n2442\tCLAUSECKER and LEMIRE",
+    "blockRange": [
+      151,
+      166
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0044",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.2 Assembling characters"
+    ],
+    "text": "| discarded during the processing: | P | contains only n∕2 (or 32) elements. With |  | P in hand, we can load the last byte of each |  |\n| --- | --- | --- | --- | --- | --- |\n| sequence |  | Wend[i] = wstripped | [P[i]] |  | (16) |\n| with a single permutation instruction ( |  | vpermb).§§ |  |  |  |\n| By decrementing the entries of |  | P, we produce index vectors corresponding to the second-last and third-last bytes of |  |  |  |\n| each sequence. To avoid loading the third-last byte of a 1/2-byte sequence or the second-last byte of an ASCII sequence, |  |  |  |  |  |\n| we mask wstripped | with masks | m−1 = ¬m1 ≫ | 1 and, |  | (17) |\n|  |  | m−2 = m34 ∧ ¬ | 0 ≫ 2, |  | (18) |\n| to clear out bytes before ASCII characters resp. those that do not start a 3/4-byte sequence, accounting for possible wrap |  |  |  |  |  |\n| around.¶¶ We then obtain our vectors |  | ( | ) |  |  |\n|  |  | W−1[i] = m−1 ? wstripped | ∶ 0 [P[i] − 1] | , and | (19) |\n|  |  | ( | ) |  |  |\n|  |  | W−2[i] = m−2 ? wstripped | ∶ 0 [P[i] − | 2] , | (20) |\n| as desired. The last, second-last, and third-last bytes are shifted into place and ored such that the bits |  |  |  | A–W are contiguous, |  |\n| giving |  | Wsum = W−2 ≪ 12 ∨ | W−1 ≪ 6 ∨ W | end. | (21) |",
+    "blockRange": [
+      167,
+      167
+    ],
+    "page": 13,
+    "table": {
+      "rows": 14,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.2 Assembling characters"
+    ],
+    "text": "The value of Wsum depending on the case taken can be visualized as follows:",
+    "blockRange": [
+      168,
+      168
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0046",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.2 Assembling characters"
+    ],
+    "text": "|  | case | byte sequence |  | Wsum |  |\n| --- | --- | --- | --- | --- | --- |\n|  | ASCII |  | 0GFE DCBA | 0000 0000 0GFE DCBA |  |\n|  | 2 byte | 110L KJHG 10FE DCBA |  | 0000 0LKJ HGFE DCBA |  |\n|  |  |  |  | . | (22) |\n|  | 3 byte | 1110 RQPN 10ML KJHG 10FE DCBA |  | RQPN MLKJ HGFE DCBA |  |\n|  | hi surr 1111 0WVU 10TS RQPN 10ML KJHG |  |  | 0WVU TSRQ PNML KJHG |  |\n|  | lo surr | 10ML KJHG 10FE DCBA |  | 0000 MLKJ HGFE DCBA |  |\n| This representation is close to UTF-16LE format with only the surrogate cases diverging. To address this difference, we |  |  |  |  |  |\n| first identify the locations of surrogates in |  | Wout. Sequences in | win corresponding to low surrogates end at the fourth bytes |  |  |\n| of 4-byte sequences. By extracting the locations of these through |  |  | mend into the space of | Wout, we obtain the locations of |  |\n| low surrogates |  | Mlo = pext(m | end, m+3), |  | (23) |\n| in Wout. High surrogates |  | Mhi = Mlo | ≫ 1, |  | (24) |\n| always precede low surrogates. |  |  |  |  |  |",
+    "blockRange": [
+      169,
+      169
+    ],
+    "page": 13,
+    "table": {
+      "rows": 13,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(B)",
+      "6.2 Assembling characters"
+    ],
+    "text": "§§ as vpermb permutes each byte, we zero-mask its result with 0x5555555555555555 to only permute into the less significant byte of each 16-bit\nword, zero-extending for free. ¶¶P[i] − 1 and P[i] − 2 may yield negative numbers; we assume that in a permutation, such indices either wrap around to the end of the vector or\nproduce 0 as an output. If negative permutation indices yield zeroes, the term ¬0 ≫ 2, serving as wraparound protection, can be omitted from m−2.\n\nFIGURE2 C code using Intel intrinsic functions equivalent to Equation (25).\n\nSurrogates are fixed up by shifting high surrogates into position and applying surrogate plane shift and tag bits,##\n\ngiving",
+    "blockRange": [
+      170,
+      173
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0048",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "## ⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+    "blockRange": [
+      174,
+      174
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "⎪\n\nWout = ⎨ Wsum ∨ 0xdc00\tif Mlo\t(25)\n\n⎪\n\n⎩ Wsum\totherwise.\n\nThe operation of Equation (25) can be visualized as follows, where 0vuts = WVUTS − 1:\n\nCase\tWsum\tWout\n\nhigh surrogate 0WVU TSRQ PNML KJHG 1101 10vu tsRQ PNML\n\n.\t(26)\n\nlow surrogate 0000 MLKJ HGFE DCBA 1101 11KJ HGFE DCBA\n\nother RQPN MLKJ HGFE DCBA RQPN MLKJ HGFE DCBA\n\nFor illustration purposes, we provide C code implementing Equation (25) using Intel intrinsic functions\n\n(see Figure 2).\n\nThe vector Wout holds the UTF-16LE encoded characters we want to write out. There is a final issue: the 64 bytes of\n\nUTF-8 data in the input may correspond to anywhere from 21 to 64 words of output, of which the first up to 32 words are processed.\\|\\|\\|\\| If a surrogate pair happened to straddle the end of Wout, we would discard the corresponding low surrogate\n\nand produce an incorrect result. So once again, special care must be taken to omit the 32nd word of output if it is a high surrogate. We do so by computing a mask\n\nMout = ¬ (Mhi ∧ 1 ≪ (n∕2 − 1)) ,\t(27)\n\nof the elements of Wout excluding the last element if it happens to be a high surrogate. We introduce a variable b which\n\nis set to all ones (b = ¬0) except at the end of the input (cf. Section 6.3). By depositing the mask Mout into the last bytes of\n\neach sequence, we obtain a mask\n\nmprocessed = pdep(b ∧ mend, Mout),\t(28)\n\nholding the locations of the last byte of each sequence that has been processed into a word in Wout.\n\nWith this mask, we can compute the number of bytes of input processed",
+    "blockRange": [
+      175,
+      196
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0050",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "<table>\n<tr><th>nin = width(mprocessed),</th><th>(29)</th></tr>\n<tr><td colspan=\"2\">and the number of words of output produced</td></tr>\n<tr><td>nout = popcount(mprocessed).</td><td>(30)</td></tr>\n</table>",
+    "blockRange": [
+      197,
+      197
+    ],
+    "page": 14,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "\\## Adding 0xd7c0 = 0xd800 − 0x0020 applies the tag bits and the surrogate plane shift in one step.\n\n\\|\\|\\|\\|Input data corresponding to the remaining words (if any) is reprocessed in the next iteration.\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\n2444\tCLAUSECKER and LEMIRE\nThe first nout bytes of the output vector are then deposited into the output buffer, input and output buffers are advanced\nby nin and nout and we continue with the next iteration.\nTo visualize the generation of mprocessed, consider the example string “±1 = ” with a vector length of\nn = 8 bytes:\n± 1 = \nwin C2 B1 31 3D F0 9D 92 AA. (31)\nmend 0 1 1 1 0 0 1 1\nAs the character D835 DCAA straddles the end of the vector, it cannot be processed in the current iteration:\n± 1 = \nWout 00B1 0031 003D D835 (DCAA)\nMhi 0 0 0 1 . (32)\n1 ≪ (n∕2 − 1) 0001\nMout 1110\nDepositing the bits of Mout through mend , we then obtain\nmprocessed\t01110 0 0 0\nbytes processed C2 B1 31 3D -- -- -- -- , (33)\nword sproduced 00B1 0031 003D ----\nand advance buffers by nin = 4 bytes and nout = 3 words, respectively. The bytes corresponding to  will be processed\nagain in the next iteration.\n6.3 Processing the tail\nThe final bit of input with less than 64 characters remaining (tail) is handled through the variable b. This variable holds\na mask of those bytes in win we are permitted to process. Initially we set b = ¬0, permitting all bytes to be processed.\nWhen the end of the input with 𝓁 < n bytes remaining to be processed is reached, we set b to a mask of the first 𝓁\nbytes of win, giving\nb = (1 ≪ 𝓁\t) − 1.\t(34)\nThe tail of input is read zero-masked by b\t, padding it with NUL bytes. Then, a final iteration of the main loop is performed,\nprocessing only the bytes accounted for in\tb.\n6.4 Input validation\nThroughout the transcoding process, we check the input for encoding errors and abort transcoding if any such\nerror occurs. Aborting is done by determining the location of the encoding error and setting the remaining input\nlength 𝓁 to the number of bytes preceding the first error. We then clear all input bytes starting at the first erro-\nneous byte and jump to the tail-handling code from Section 6.3, effectively restarting the current iteration as “final” iteration. Having talked about how to continue after an error has occurred, we shall now direct our attention to the kinds of errors we have to check for. A UTF-8 encoded document must conform to the following rules:\n\n1. Bytes 0xf5–0xff must not occur.\n2. Lead and continuation bytes must match: each byte in 0xc0 to 0xdf must be followed by one continuation byte, each",
+    "blockRange": [
+      198,
+      202
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "2. Lead and continuation bytes must match: each byte in 0xc0 to 0xdf must be followed by one continuation byte, each"
+    ],
+    "text": "byte from 0xe0 to 0xef by two continuation bytes and each byte from 0xf0 to 0xf4 by three continuation bytes.",
+    "blockRange": [
+      203,
+      203
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "3. Continuation bytes may not otherwise occur.\n4. The decoded character must be larger than U+7F for 2-byte sequences, larger than U+7FF for 3-byte sequences, and",
+    "blockRange": [
+      204,
+      205
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "4. The decoded character must be larger than U+7F for 2-byte sequences, larger than U+7FF for 3-byte sequences, and"
+    ],
+    "text": "larger than U+FFFF for 4-byte sequences.",
+    "blockRange": [
+      206,
+      206
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "5. The character must be no greater than U+10FFFF.\n6. The character must not be in the range U+D800–U+DFFF.",
+    "blockRange": [
+      207,
+      208
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6. The character must not be in the range U+D800–U+DFFF."
+    ],
+    "text": "We check for these rules throughout the algorithm, mostly reusing masks we already have to compute for other steps\n\nof the code. Three checks are performed in total:",
+    "blockRange": [
+      209,
+      210
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.4.1 Overlong 2-byte sequences",
+    "blockRange": [
+      211,
+      211
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.4.1 Overlong 2-byte sequences"
+    ],
+    "text": "Right at the beginning, we check whether any of the bytes 0xc0 or 0xc1 occur. Presence of these bytes indicates a 2-byte sequence that encodes a code point below U+80, violating condition 4. The first invalid input byte is the first 0xc0 or\n\n0xc1 byte found:\n\nvalid if (m234 ∧ (win < 0xc2)) = 0.\t(35)",
+    "blockRange": [
+      212,
+      214
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.4.2 Mismatched continuation bytes",
+    "blockRange": [
+      215,
+      215
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.4.2 Mismatched continuation bytes"
+    ],
+    "text": "After computing the various classification masks, we check if conditions 2 and 3 hold. As each byte of UTF-8 is either a\n\nlead or continuation byte, we check this by computing where continuation bytes should be (mc) and comparing this with\n\nwhere lead bytes are not:\n\nvalid if mc = ¬m1234.\t(36)\n\nWe compute mc from the location of the second (m+1 ), third (m+2 ), and fourth byte (m+3 , see Equation 11) of each sequence:",
+    "blockRange": [
+      216,
+      220
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0061",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.4.2 Mismatched continuation bytes"
+    ],
+    "text": "| m+1 = m234 ≪ 1, | (37) |\n| --- | --- |\n| m+2 = m34 ≪ 2, | (38) |\n| mc = m+1 ∨ m+2 ∨ m+3. | (39) |",
+    "blockRange": [
+      221,
+      221
+    ],
+    "page": 16,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.4.2 Mismatched continuation bytes"
+    ],
+    "text": "Conveniently, this check also fails on the input if it starts with continuation bytes, violating the invariant established earlier. We do not catch a UTF-8 sequence straddling the end of the vector; such a sequence is checked properly in the\n\nnext iteration once additional bytes have been fed in.\n\nIf this check fails, we must distinguish two cases to determine the location of the first encoding error: If the first mismatch of mc and m1234 is due to a continuation byte present where there should not be one, the first invalid byte is\n\nthat byte, giving\n\n𝓁 = ctz(mc ⊕ ¬m1234).\t(40)\n\nOtherwise a continuation byte is missing where there should be one and the corresponding lead byte is the first invalid\n\nbyte. This byte can be found by masking m1234 to all bits preceding the mismatch\n\nmpre = (1 ≪ ctz(mc ⊕ ¬m1234)) − 1,\t(41) and then finding the last (most significant) bit in it, corresponding to the lead byte that is missing a continuation byte. This gives\n\n𝓁 = width(m1234 ∧ mpre) − 1.\t(42)",
+    "blockRange": [
+      222,
+      230
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0063",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.4.3 Encodings out of range",
+    "blockRange": [
+      231,
+      231
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.4.3 Encodings out of range"
+    ],
+    "text": "Finally, we check if the codepoints encoded by 3- and 4-byte sequences are in range (conditions 4 and 5) and that 3-byte sequences do not encode surrogates (condition 6). The algorithm treats input bytes in the range 0xf5–0xff as lead bytes of 4-byte sequences. Such sequences encode code points well in excess of U+110000, allowing us to verify condition 1 as a side effect with no extra code.\n\nWe augment our existing mask set with a mask\n\nm3 = m34 ∧ ¬m4,\t(43)\n\nindicating the location of 3-byte sequence start bytes in win . Shifting the mask to indicate the last byte of each 3-byte sequence, extracting through mend , and truncating to n∕2 bits, we obtain a mask\n\nM3 = pext(mend, m3 ≪ 2),\t(44)\n\nindicating which words in Wout correspond to 3-byte sequences. We then use M3 to check if any 3-byte sequences encode codepoints below U+800,\n\nM\\<U+800 = M3 ∧ (Wout < 0x800),\t(45)\n\nindicating violations of condition 4.\n\nThen we check for surrogates: words in M3 must not encode surrogates, words in Mhi must encode high surro- gates (condition 6).\\*\\*\\* A word in Mhi produces a high surrogate if and only if the code point it encodes is in range U+10000–U+10FFFF (conditions 1, 4, and 5). The masks\n\nM3s = M3 ∧ (0xd800 ≤ Wout < 0xe000)\n\n= M3 ∧ (Wout − 0xd800 < 0x0800),\t(46)\n\nand\n\nM4s = Mhi ∧ ¬(0xd800 ≤ Wout < 0xdc00)\n\n= Mhi ∧ (Wout − 0xd800 ≥ 0x0400),\t(47)\n\nindicate violations of these conditions.††† The check succeeds if no offending words are found:\n\nvalid if M\\<U+800 ∨ M3s ∨ M4s = 0.\t(48)\n\nIf an offending word is found, the first invalid byte is the start byte of the corresponding sequence. As the error can never occur in a low surrogate, we can find its location by projecting its location back onto the locations of the first and fourth bytes of every sequence:\n\n𝓁 = ctz (pdep(m+3 ∨ m1234, M\\<U+800 ∨ M3s ∨ M4s)) .\t(49)\n\n\\*\\*\\*By construction, words produced from 1- and 2-byte sequences never produce surrogates and Mlo always produces low surrogates; we do not need to validate these.\n\n†††As all comparisons are unsigned (vpcmpltuw), one comparison for each range check suffices.",
+    "blockRange": [
+      232,
+      251
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0065",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.5 Fast paths",
+    "blockRange": [
+      252,
+      252
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5 Fast paths"
+    ],
+    "text": "Three fast paths are provided, speeding up common cases. The first two are programmed such that they cannot be trig-\n\ngered in the “final” iterations for the tail or in case of an encoding error, allowing us to omit the handling of b in their\n\nlength computations for a further performance increase.",
+    "blockRange": [
+      253,
+      255
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0067",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.5.1 ASCII only",
+    "blockRange": [
+      256,
+      256
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5.1 ASCII only"
+    ],
+    "text": "If the first 32 bytes of input are all ASCII bytes, we process these by zero-extension (vpmovzxbw) of the first 32 bytes\n\nto 16-bit words. The number of processed bytes is always 32, the number of words written out always 32, shortening the dependency chain to the next iteration. No validation is needed in this case as ASCII bytes are always valid.\n\nOnly the first 32 bytes are considered before embarking on the fast path as the default path does not process more than\n\n32 characters in any case. Hence, while checking for all 64 bytes to be ASCII would allow for slightly faster processing in\n\nthe all-ASCII case, performance for documents with short runs of ASCII characters amidst other characters (e.g., HTML documents) suffers significantly, outweighing the benefits of the other case.",
+    "blockRange": [
+      257,
+      261
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0069",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.5.2 1/2 byte only",
+    "blockRange": [
+      262,
+      262
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5.2 1/2 byte only"
+    ],
+    "text": "In the absence of 3- and 4-byte sequences (m34 = 0), we employ a simplified variant of the algorithm. While follow-\n\ning the same operating principles as the main algorithm, we can take some shortcuts in the proven absence of 3- and\n\n4-byte sequences. First, the computation of some masks is greatly simplified, with most masks being entirely irrelevant\n\nfor this path:",
+    "blockRange": [
+      263,
+      266
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0071",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5.2 1/2 byte only"
+    ],
+    "text": "| m2 = m234, | (50) |\n| --- | --- |\n| mend = ¬m2, and | (51) |\n| Mout = pdep (mend, (1 ≪ n∕2) − 1) . | (52) |\n| We then employ a simplified scheme to compute Wout : Instead of masking out tag bits, we subtract 0xc2 from the lead byte of each 2-byte sequence to cancel out the tag bits of both lead and continuation byte, giving |  |\n| w−0xc2 = m1 ? 0 ∶ win − 0xc2. | (53) |",
+    "blockRange": [
+      267,
+      267
+    ],
+    "page": 18,
+    "table": {
+      "rows": 5,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0072",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5.2 1/2 byte only"
+    ],
+    "text": "Instead of first building a permutation vector P and then using it to permute the input bytes into place, we directly compress the bytes into position (vpcompressb) and then zero extend to 16-bit words (vpmovzxbw), giving\n\nWend = compress(mend, win), and\t(54)\n\nW−1 = compress(m1234, w−0xc2).\t(55)\n\nVectors Wend and W−1 must be merged by addition instead of bitwise or to correctly cancel out tag bits, giving\n\nWout = (W−1 ≪ 6) + Wend.\t(56)\n\nThe operation on 2-byte characters can be visualized as follows; 0xc2 is subtracted separately to illustrate the idea:\n\nWend\t0000 0000 10FE DCBA\n\n+ W−1 ≪ 6 0011 0LKJ HG00 0000\n\n.\t(57)\n\n<u>− 0xc2 ≪ 6 0011000010000000</u>\n\n= Wout\t0000 0LKJ HGFE DCBA\n\nWe want to increment the input pointer quickly—without a long chain of operations. We find it advantageous to always process half a vector (32 bytes or 33 bytes to include a final continuation byte) of input data per iteration like in the ASCII-only fast path. While this approach usually processes less data than first determining the maximum number of input bytes we can process, being able to load the next data quicker is more important. We avoid accessing the SIMD masks to determine whether we advance by 32 bytes or 33 bytes.\n\nThus we have\n\n{\n\nn∕2 + 1 if 0x80 ≤ win[n∕2] < 0xc0\n\nnin =\t(58) n∕2\totherwise,\n\nprocessing 32 bytes per iteration unless a 2-byte sequence straddles the middle of the vector,‡‡‡ in which case we process that extra byte, too.\n\nThe output buffer is advanced by the number of characters starting in the first 32 bytes, giving\n\nnout = popcount (m1234 ∧ (1 ≪ n∕2) − 1) .\t(59)\n\nAs for validation, the checks for “encodings out of range” are omitted. The check for “mismatched continuation bytes” is simplified to\n\nvalid if m2 ≪ 1 = ¬m1234,\t(60)\n\nas continuation bytes must always directly follow 2-byte sequence lead bytes. The combination of all these simplifications yields a code path of roughly half the latency of the standard code path.",
+    "blockRange": [
+      268,
+      289
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0073",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 6.5.3 1/2/3 byte only",
+    "blockRange": [
+      290,
+      290
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0074",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "6.5.3 1/2/3 byte only"
+    ],
+    "text": "In the absence of 4-byte sequences (m4 = 0), all characters are in the BMP. In this common case, we can slightly simplify the main routine. We have that m+3 = m4 ≪ 3 is zero. Consequently, we can simplify the definitions of mc and mend to\n\nm c = m+1 ∨ m+2, and\t(61)\n\nmend = m1234 ≫ 1.\t(62)\n\nThe computation of Wout and Mout is eliminated. As no surrogates are present, we can omit the surrogate postprocessing and do not need to account for surrogate pairs straddling the end of the vector. Instead, we directly get\n\nWout = Wsum, and\t(63)\n\nMout = ¬0.\t(64)\n\nFinally, the validation check for out-of-range encoding is slightly simpler: as surrogates cannot occur, we can drop the M4s term off Equation (48).",
+    "blockRange": [
+      291,
+      297
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 7 TRANSCODING FROM UTF-16 TO UTF-8",
+    "blockRange": [
+      298,
+      298
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7 TRANSCODING FROM UTF-16 TO UTF-8"
+    ],
+    "text": "As explained in Section 2.1, UTF-16 encodes characters in the BMP (U+0000–U+FFFF) in one 16-bit word and all others in two words as surrogate pairs. To encode a code point as a surrogate pair, 0x10000 is subtracted from the character code to obtain a 20-bit binary number. The most significant 10 bits are added to 0xD800 to form\n\n‡‡‡That is, unless the byte at position n∕2 is a continuation byte\n\na high surrogate, which is followed by the less significant 10 bits added to 0xDC00, producing the corresponding low surrogate.\n\nUTF-8 encodes Unicode characters in the range U+0000–U+007F in one byte, characters in the range U+0080–U+07FF in two bytes, characters in the range U+0800–U+FFFF in three bytes and the other characters in four bytes. Characters encoded in one UTF-16 word thus correspond to characters encoded in 1–3 bytes of UTF-8 and char- acters encoded in two UTF-16 words correspond to characters encoded in 4 bytes of UTF-8. This suggests the following plan of attack for transcoding UTF-16 to UTF-8:\n\n1. Read a vector of 16-bit words.\n2. Classify the input words into ASCII (0x0000–0x007F), 2-byte (0x0080–0x07FF), high surrogate (0xD800–0xDBFF), low surrogate (0xDC00–0xDFFF), and 3-byte (0x0800–0xFFFF).\n3. Zero extend each 16-bit word to a 32-bit word and join low and high surrogates.\n4. Shuffle the bits within each 32-bit word into the right positions and apply tag bits according to the type of character, producing UTF-8 sequences padded with null bytes.\n5. Compress this vector, squeezing out the padding bytes.\n6. Write the byte string to the output buffer and proceed to the next iteration.",
+    "blockRange": [
+      299,
+      308
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7 TRANSCODING FROM UTF-16 TO UTF-8",
+      "6. Write the byte string to the output buffer and proceed to the next iteration."
+    ],
+    "text": "Apart from this general plan, we also have fast code paths for the three cases of (a) ASCII characters only, (b) all in U+0000–U+07FF, (c) no surrogates, complementing the default code path, and (d) surrogates present. Which code path to take is decided based on the characters in the current 62-byte chunk of input. We expect that most text inputs would consistently rely on the same code paths. Thus branches corresponding to the various fast paths are easy to predict, and we expect that they may provide a significant performance boost.\n\nWe would now like to explain the steps in the plan of attack in detail. The steps are interlinked with information produced in each step being reused for the subsequent steps. Additionally, the classification masks are reused for input validation.\n\nFirst, 32 words (i.e., 64 bytes) of input are loaded from memory into Win. Of these words, 31 words are encoded in the iteration with the last word serving as a look ahead for surrogate processing (Section 7.2). The mask\n\nL = 1 ≪ n∕2 − 1,\t(65)\n\nindicates the position of the lookahead word in Win.",
+    "blockRange": [
+      309,
+      313
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0078",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 7.1 Classification and fast paths",
+    "blockRange": [
+      314,
+      314
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1 Classification and fast paths"
+    ],
+    "text": "We first need to find out what UTF-8 cases the characters in our input correspond to. Comparing the 16-bit words in the input vector with 0x0080 and 0x0800, we produce the masks\n\nM234 = (0x0080 ≤ Win) ∧ ¬L, and\t(66)\n\nM12 = (0x0800 > Win),\t(67)\n\ntelling us if non-ASCII (i.e., 2-, 3-, or 4-byte) characters and ASCII or 2-byte characters are present. ASCII characters in the lookahead are ignored to simplify some later bits of the algorithm. Based on this information, we can then embark on a code path suitable for this chunk of input.",
+    "blockRange": [
+      315,
+      318
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0080",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 7.1.1 ASCII only",
+    "blockRange": [
+      319,
+      319
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1.1 ASCII only"
+    ],
+    "text": "If all input words represent ASCII characters (M234 = 0), we handle the input in an ASCII-only fast path: the vector is truncated to bytes (vpmovwb) and deposited into the output buffer, advancing it by 31 bytes. Though we could advance by 32 bytes, we want the the algorithm to proceed with a constant stride through memory irrespective of the content.\n\n1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\n2450\tCLAUSECKER and LEMIRE\n7.1.2 Default path\nIf some 3- or 4-byte characters are present ( M12 ∨ L ≠ ¬ 0), we check for surrogates. We do this by masking the words\nwith 0xfc00 and then checking if the result is equal to 0xd800 (high surrogate, Mhi ) or 0xdc00 (low surrogate, Mlo),\ngiving\nMhi = (0xd800 ≤ Win < 0xdc00) ∧ ¬L\n= (Win ∧ 0xfc00 = 0xd800) ∧ ¬L. and (68)\nMlo = (0xdc00 ≤ Win < 0xe000)",
+    "blockRange": [
+      320,
+      321
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0082",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1.1 ASCII only"
+    ],
+    "text": "|  |  | = (Win ∧ 0xfc00 | = 0xdc00). | (69) |\n| --- | --- | --- | --- | --- |\n| If surrogates are found to be present ( |  | Mhi ∨ Mlo ≠ 0), we proceed to Section 7.2 to handle them. | §§§ Otherwise we skip |  |\n| that step, set | Wjoined = Win zero-extended from 16-bit to 32-bit ( |  | vpmovzxwd), and directly go to Section 7.3. |  |\n| 7.1.3 | 1/2 byte only |  |  |  |\n| In the third and final case, we know that the input is a mix of ASCII and 2-byte characters. We process this case by |  |  |  |  |\n| shuffling the bits of two-byte characters into position. |  | ¶¶¶ | The most significant two bits of each byte are cleared and tag |  |\n| bits are applied. Through this whole process, ASCII characters are left unchanged, giving us |  |  |  |  |\n|  | Wout = | M234 ? (Win ≪ 8 ∨ W | in ≫ 6) ∧ 0x3f3f ∨ 0x80c0 ∶ Win. | (70) |\n| We illustrate this equation in the 2-byte case: |  | Win | 00000LKJ HGFEDCBA |  |\n|  |  | Win ≪ 8 ∨ Win ≫ 6 | HGFEDCBA 000LKJHG. | (71) |\n|  |  | Wout | 10FEDCBA 110LKJHG |  |\n| The words of | Wout before the lookahead are then bytewise compared with |  | 0x0800### producing a mask |  |\n|  |  | mkeep = Wout ≥byte | (L ? 0xffff ∶ 0x0800), | (72) |\n| holding binary 01 for ASCII characters, 11 for 2-byte characters, and 00 for the lookahead. With this mask, we finally |  |  |  |  |\n| compress | Wout into a UTF-8 stream | wout = compress | (mkeep, Wout), | (73) |\n| and write it to the output. |  |  |  |  |\n| The output buffer pointer is advanced by the number of bytes of output produced, which is one byte for each word of |  |  |  |  |\n| input (sans lookahead) and another byte for each 2-byte character. |  | nout = popcount | (M234) + n∕2 − 1. | (74) |\n| 7.2 | Surrogates |  |  |  |\n| When surrogates are present in the input, the bits of low surrogate have to be merged into those of the corresponding |  |  |  |  |\n| high surrogate, yielding the code point of the character to be encoded. |  |  |  |  |\n| §§§Low surrogates in the lookahead are registered to permit detection of sequencing errors. |  |  |  |  |\n| ¶¶¶As we are on a little-endian architecture, the lead byte is the less-significant of the two. |  |  |  |  |\n| \\### A constant we have already loaded into a register; any other constant with high-byte in range |  |  | 0x01–0x7f and low byte 0 works. |  |",
+    "blockRange": [
+      322,
+      322
+    ],
+    "page": 21,
+    "table": {
+      "rows": 24,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1.1 ASCII only"
+    ],
+    "text": "1097024x, 2023, 12, Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/spe.3261 by Nat Prov Indonesia, Wiley Online Library on [07/11/2026]. See the Terms and Conditions (https://onlinelibrary.wiley.com/terms-and-conditions) on Wiley Online Library for rules of use; OA articles are governed by the applicable Creative Commons License\nCLAUSECKER and LEMIRE\t2451\nFirst, Win is zero extended to 32 bits per element. corresponding low surrogate, is produced by rotating \\|\\|\\|\\|\\|\\| A vector Wlo, holding for each high surrogate in Win to the right by one element. W in its\nThen, the surrogates are joined by subtracting the tag bits ( 0xd800 for the high surrogate, 0xdc00 for the low surro-\ngate), undoing the surrogate plane shift for the high surrogate, shifting the bits of the high surrogate into place and then\nadding the two together. By pulling out the constants representing the tag bits and the plane shift, these additions and\nsubtractions can be combined into one using 32-bit unsigned arithmetic. This gives us\nWjoined = Mhi ? ((Win − 0xd800 + 0x0040) ≪ 10) + (Wlo − 0xdc00) ∶ Win\n= Mhi ? ((Win ≪ 10) − 0x35f000) + (Wlo − 0xdc00) ∶ Win\n= Mhi ? (\tWin ≪ 10) + Wlo + 0xfca02400 ∶ Win.\t(75)\nWith the surrogate pairs decoded, we can then proceed to Section 7.3 to encode into UTF-8. The vector elements\ncorresponding to low surrogates are ignored for the rest of the algorithm.\n7.3 Encoding into UTF-8\nWhen we reach this step, we have transformed\tWin into a vector Wjoined of 32-bit integers, holding the code points of the\ncharacters in the input.\\*\\*\\*\\* We would now like to encode these code points into UTF-8, producing 1–4 bytes of output per\ncode point. Consider Figure 1A: for the 2-, 3-, and 4-byte case, the bits position. This suggests using the same encoding procedure for the 2-, 3-, and 4-byte case with merely different tag bits applied at the end. ASCII characters are handled with a shift into position.\tA–W making up the code point always appear in the same\nThe encoding procedure is based on the vpmultishiftqb instruction introduced with the VBMI instruction set\nextension. Given a vector of 64-bit words and for each such word a vector of eight bytes, the instruction uses the byte vectors as indices to pick eight 8-bit chunks of data (eight consecutive bits) from the corresponding source words. By choosing these indices such that they do not cross a 32-bit boundary, we can effectively use the instruction to select four 8-bit chunks out of each 32-bit word.\nApplying the index vector (18, 12, 6, 0) to each 32-bit word†††† of Wjoined , we obtain Wshifted with each bit shifted into\nthe right position with some bits left over:\nWjoined 0000 0000 000w vuts RQPN MLKJ HGFE DCBA\nindex 18 00 000w vu\nindex 12 vuts RQPN\n. (76)\nindex 6 PN MLKJ HG\nindex 0 HGFE DCBA\nWshifted HGFE DCBA PNML KJHG vuts RQPN 0000 0wvu\nTo fix up the left-over bits, we mask with 0x3f3f3f3f, reusing the mask from the 2-byte fast path. Then, appropriate\ntag bits Wtag are applied:\nCase Wshifted masked with 0x3f3f3f3f Tagbits\n2 − byte 00FE DCBA 000L KJHG 0000 0000 0000 0000 0x80c00000\n(77)\n3 − byte 00FE DCBA 00ML KJHG 0000 RQPN 0000 0000 0x8080e000\n4 − byte 00FE DCBA 00ML KJHG 00ts RQPN 0000 0wvu 0x808080f0\n\\|\\|\\|\\|\\|\\|From here on, each vector holds 2 n bytes of data. These can be implemented as pairs of n-byte vectors.\n\\*\\*\\*\\*In the presence of surrogates, some of these elements are ignored.\n††††That is, the index vector (18, 12, 6, 0, 50, 44, 38, 32) applied to each 64-bit word\n\nFinally, the ASCII case is handled by just shifting the ASCII words into position and merging these shifted characters\n\ninto the output of the other cases, giving us\n\nWout = M234 ? Wshifted ∧ 0x3f3f3f3f ∨ Wtag ∶ Win ≪ 24.\t(78)\n\nWe end up with UTF-8 encoded characters in Wout. Each character occupies a 32-bit word and is padded with 0x00\n\nbytes to 4 bytes. Input words corresponding to low surrogates have been passed through, being decoded into junk content.\n\nWe get rid of the padding and the low surrogate junk by preparing a mask of bytes we want to keep and compressing out\n\nthe unwanted bytes using the vpcompressb instruction.\n\nIn the mask, we want to keep the most significant byte of each 32-bit word and all nonzero bytes—except for processed\n\nlow surrogates. These seemingly complex requirements can be negotiated in two steps by first building a comparison\n\nmask and then taking all bytes that are not lower than the mask. For low surrogate bytes and the lookahead, the mask\n\nis 0xff which cannot occur in wout.‡‡‡‡ For the most significant byte of all other words, it is 0x00 which admits every\n\nbyte. For other bytes, it is 0x01, admitting only nonzero bytes. Thus we have\n\nWkeep = Mlo ∨ L ? 0xffffffff ∶ 0x00010101, building\t(79)\n\nmkeep = (Wout ≥byte Wkeep).\t(80)\n\nWith this mask, we compress Wout into",
+    "blockRange": [
+      323,
+      338
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0084",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1.1 ASCII only"
+    ],
+    "text": "<table>\n<tr><th>wout = compress(mkeep, Wout),</th><th>(81)</th></tr>\n<tr><td colspan=\"2\">write it to the output buffer and advance the output by</td></tr>\n<tr><td>nout = popcount(mkeep),</td><td>(82)</td></tr>\n</table>",
+    "blockRange": [
+      339,
+      339
+    ],
+    "page": 23,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.1.1 ASCII only"
+    ],
+    "text": "bytes. Due to the little-endian orientation of the x64 architecture, the bytes of each UTF-8 sequence end up in the right\n\norder: within each 32-bit word, they are written from the least significant byte to the most significant byte.",
+    "blockRange": [
+      340,
+      341
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0086",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 7.4 Validation",
+    "blockRange": [
+      342,
+      342
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.4 Validation"
+    ],
+    "text": "In contrast to the UTF-8 to UTF-16 procedure, validation of UTF-16 input is less involved. We merely have to check for\n\nthe correct sequencing of surrogates: every high surrogate must be followed by a low surrogate and vice versa. As this validation only pertains surrogates, it is skipped in their absence, that is, in all fast paths; input strings without surrogates\n\nare always valid.\n\nTo aid in this process, we only process 31 words of input in each iteration, permitting a “look ahead” into the first\n\nword of the next iteration. We also keep track of a surrogate carry c indicating if the first word in Win was preceded by\n\na high surrogate. This carry allows us to decide if a low surrogate in W[0] is to be ignored (c = 1) or is a sequencing\n\nerror (c = 0).§§§§\n\nCorrect sequencing is checked for by concatenating Mhi with c and shifting it to the position of the corresponding low surrogates Mlo. The input is valid if each high surrogate corresponds to a low surrogate:\n\nvalid if (Mhi ≪ 1 ∨ c) = Mlo.\t(83)\n\nThe carry for the next iteration is computed as the presence of a high surrogate in the vector element right before the lookahead, giving\n\ncout = Mhi ≫ (n∕2 − 2) ∧ 1.\t(84)\n\n‡‡‡‡The byte value 0xff is not possible in valid UTF-8 (cf. Table 1). It could be generated through invalid sequencing of surrogates, but we catch such\n\nan error when validating the content.\n\n§§§§When W [0] is not a low surrogate, c is guaranteed to be clear.\n\nIn the absence of surrogates, that is, in the fast paths, the carry is cleared (cout = 0).\n\nIf validation fails, we find the location of the first mismatched surrogate to transcode the words preceding the encoding\n\nerror and then terminate. This is done by setting the number of remaining input words 𝓁 to the number of words preceding\n\nthe encoding error and then jumping to the tail handling code Section 7.5.\n\nComputing the location requires more work than Equation (83); for a high surrogate not followed by a low surrogate,\n\nthat equation indicates the missing low surrogate as the first erroneous word when it should really be the unmatched\n\nhigh surrogate. So we proceed more carefully and first compute the sets of high surrogates not followed by low surrogates",
+    "blockRange": [
+      343,
+      363
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0088",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.4 Validation"
+    ],
+    "text": "<table>\n<tr><th>Mhi−lo = Mhi ∧ ¬(Mlo ≫ 1),</th><th>(85)</th></tr>\n<tr><td colspan=\"2\">and the set of low surrogates not preceded by high surrogates</td></tr>\n<tr><td>Mlo−hi = Mlo ∧ ¬(Mhi ≪ 1 ∨ c).</td><td>(86)</td></tr>\n<tr><td colspan=\"2\">The number of valid bytes is then the longest prefix not found in either of these masks:</td></tr>\n<tr><td>𝓁 = ctz(Mlo−hi ∨ Mhi−lo).</td><td>(87)</td></tr>\n</table>",
+    "blockRange": [
+      364,
+      364
+    ],
+    "page": 24,
+    "table": {
+      "rows": 5,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 7.5 Decoding failure and tail handling",
+    "blockRange": [
+      365,
+      365
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "7.5 Decoding failure and tail handling"
+    ],
+    "text": "At the end of the input, there might be some UTF-16 words left to process, but not enough to load a whole 64-byte vector.\n\nWe deal with this remaining input in a manner similar to the UTF-8 to UTF-16 case, compare Section 6.3.\n\nWhen 𝓁 < n∕2 words of input remain to be processed, we compute a mask\n\nB = (1 ≪ 𝓁) − 1,\t(88)\n\nof input words left to be processed. We then load the remaining input zero-masked with B,¶¶¶¶ giving us the input tail\n\npadded with U+0000. This remaining input is then processed in a final iteration of the main loop. As each null byte translates into a single byte of output, this leads to an output that is precisely n∕2 − 1 − 𝓁 bytes longer than the true output\n\nlength. We compensate for this by adjusting the output length reported to the caller accordingly.\n\nIn contrast to the other direction, this approach may write past the end of the output buffer if it is just long enough to\n\nhold the decoded string. We avoid this problem by performing masked stores instead of potentially storing null bytes past\n\nthe end of the output.",
+    "blockRange": [
+      366,
+      375
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0091",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 8 EXPERIMENTS",
+    "blockRange": [
+      376,
+      376
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0092",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8 EXPERIMENTS"
+    ],
+    "text": "Our initial implementation of the algorithms was written in Intel 64 assembly for systems following the System V ABI.16 Hand-tuned assembly can slightly surpass optimizing compilers due to better instruction scheduling and register allo-\n\ncation. For the measurements and comparison with competitive libraries, we have translated the code to C++ using intrinsic functions10 to access AVX-512 instructions and integrated it into our simdutf library#### as the AVX-512 kernel.\n\nThis library is freely available. Despite a slight loss of performance in comparison to the assembly implementation, we\n\nbelieve that this approach facilitates better portability and integration into existing software.\n\nOur library is organized in different kernels that are automatically selected at runtime based on the features of the CPU,\n\na process sometimes called runtime dispatching. During benchmarking, we can manually select the different kernels. As\n\nthe names suggest, the AVX2 kernel relies on AVX2 instructions (32-byte vector length) while the AVX-512 kernel using\n\nour new functions relies on AVX-512 instructions with a 64-byte vector length. Our new functions are part of the AVX-512\n\nkernel, and the AVX2 kernel represents results presented by Lemire and Muła.2\n\n¶¶¶¶ Or in case of an encoding error, mask the already loaded vector.\n\n\\#### [https://github.com/simdutf/simdutf](https://github.com/simdutf/simdutf)\n\nFor benchmarking, we use Ubuntu 22.04 on a non-virtual (metal) server from Amazon Web Services (c6i.metal). These servers have 32-core Intel Xeon 8375C (Ice Lake) processors with 41 MB of L3 memory, with 48 KB of L1 data cache memory and 1.25 MB of L2 cache memory per core. The base clock frequency is 2.9 GHz, with a maximal frequency of 3.5 GHz. They have 256 GiB of main memory (DDR4, 3200 MHz). The benchmarks are single-threaded and we exclude disk and network accesses from our tests. The software is written in C++ and compiled with the Clang 14 C++ compiler from the LLVM project using the default cmake setting for a release build: -O3 -DNDEBUG.\n\nWe could use several threads. For example, we could split the input into segments, and compute the expected transcoded size of the segments, before transcoding each segment in its own thread. However, merely joining a thread under Linux can require tens of microseconds of waiting from the main thread. With the high speed of our functions, this penalty is equivalent to the time required to process hundreds of kilobytes of data. We could use faster synchronization techniques (e.g., spin locks and thread pools), but at the expense of complexity and power efficiency. We expect that mul- ticore parallelism is only warranted for large inputs, in the megabytes or gigabytes range. Future work might consider such cases.",
+    "blockRange": [
+      377,
+      389
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0093",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 8.1 Setup",
+    "blockRange": [
+      390,
+      390
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0094",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.1 Setup"
+    ],
+    "text": "We benchmark the transcoding of data files between UTF-8 and UTF-16 in memory. We repeat the task 10,000 times, mea- suring the time of each conversion: the C++ library reports a precision of 1 ns for the std::chrono::steady_clock measures on our test system.17 The distribution of timings has a long tail akin to a log-normal distribution: most values are close to the minimum. We verify automatically that the difference between the minimum and the average timing is small (less than 1%).\n\nAVX-512 capable Intel processors prior to the Ice Lake and Rocket Lake families would systematically reduce their frequency when using 512-bit instructions, a process that Intel referred to as licensing. Such 512-bit licensing is no longer present in the more recent processors.18 However, the processor frequency may fluctuate based on power consumption and heat production as is generally the case with Intel processors. We expect 512-bit instructions to use more power, and thus to run at a slightly lower frequency. Irrespective of power usage, Intel processors execute 512-bit instructions at a reduced speed initially (e.g., 4× slower)—for a few microseconds. We assume that our functions with 512-bit instructions are part of a binary executable compiled with optimizations for 512-bit capable processors so that this temporary effect is uncommon, maybe occurring only once.\n\nWe are interested in the steady-state performance of our functions: we therefore always benchmark our functions twice: once to intuitively warm the processor so that 512-bit instructions always execute at full speed and so that the processor has had a chance to decode the instructions. Furthermore, we may sometimes benchmark a function relying on 512-bit instructions, followed by a conventional function: to ensure that the latter is not penalized by the power usage of the first function, we pause for a millisecond when switching the benchmarked function.\n\nWe report performance results in characters per second. A given string has the same number of characters irre- spective of the format (UTF-8, UTF-16). We also report speeds in gigabytes per second by taking the size of the input and dividing by the time elapsed. We focus on little-endian UTF-16, but our software supports big-endian UTF-16, at little cost.\n\nWe compare our work with the following competitors:\n\n• We use the u8u16 library7 (last released in 2007).\n\n• We use the utf8lut library9 (last modified April 19, 2020). We require full validation of input (cmValidate).\n\n• We use the C++ component from International Components for Unicode (ICU).19\n\n• We use the transcoding functions of the LLVM project, they were originally produced by the Unicode Consortium.\n\n• We use the iconv library, which is part of the C library (GNU C Library 2.35).",
+    "blockRange": [
+      391,
+      400
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.1 Setup",
+      "• We use the iconv library, which is part of the C library (GNU C Library 2.35)."
+    ],
+    "text": "We use automatically generated (lipsum) text in Arabic, Chinese, Hebrew, Hindi, Japanese, Korean, Latin, and Rus- sian, as well as a list of emojis (henceforth Emoji).\\|\\|\\|\\|\\|\\|\\|\\| When formatted as UTF-16, they range in size between 11 and\n\n\\|\\|\\|\\|\\|\\|\\|\\|[https://github.com/rusticstuff/simdutf8](https://github.com/rusticstuff/simdutf8)\n\nTABLE4 Validating transcoding speeds (gigacharacters per second) over the lipsum datasets, last row is the harmonic mean of the column.\n\n(A) UTF-8 to UTF-16",
+    "blockRange": [
+      401,
+      404
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0096",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.1 Setup",
+      "• We use the iconv library, which is part of the C library (GNU C Library 2.35)."
+    ],
+    "text": "|  | llvm | iconv | ICU | u8u16 | utf8lut | AVX2 | AVX-512 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Arabic | 0.17 | 0.39 | 0.80 | 0.87 | 0.92 | 1.3 | 4.3 |\n| Chinese | 0.22 | 0.26 | 0.50 | 0.45 | 0.63 | 1.2 | 1.8 |\n| Emoji | 0.18 | 0.19 | 0.22 | 0.31 | 0.18 | 0.40 | 1.0 |\n| Hebrew | 0.17 | 0.39 | 0.80 | 0.87 | 0.92 | 1.3 | 4.3 |\n| Hindi | 0.16 | 0.21 | 0.43 | 0.49 | 0.72 | 0.84 | 1.7 |\n| Japanese | 0.21 | 0.26 | 0.51 | 0.46 | 0.64 | 1.2 | 1.7 |\n| Korean | 0.13 | 0.30 | 0.62 | 0.54 | 0.72 | 0.89 | 1.8 |\n| Latin | 0.35 | 0.56 | 1.5 | 13. | 1.0 | 22. | 20. |\n| Russian | 0.17 | 0.29 | 0.46 | 0.86 | 0.92 | 1.3 | 4.2 |\n| Harm. mean | 0.18 | 0.29 | 0.50 | 0.60 | 0.57 | 1.0 | 2.3 |",
+    "blockRange": [
+      405,
+      405
+    ],
+    "page": 26,
+    "table": {
+      "rows": 11,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0097",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.1 Setup",
+      "• We use the iconv library, which is part of the C library (GNU C Library 2.35)."
+    ],
+    "text": "| (B) UTF-16 to UTF-8 |  |  |  |  |  |  |\n| --- | --- | --- | --- | --- | --- | --- |\n|  | llvm | iconv | ICU | utf8lut | AVX2 | AVX-512 |\n| Arabic | 0.38 | 0.30 | 0.67 | 2.4 | 4.8 | 11. |\n| Chinese | 0.38 | 0.28 | 0.36 | 2.4 | 2.6 | 3.9 |\n| Emoji | 0.29 | 0.20 | 0.27 | 0.37 | 0.38 | 1.6 |\n| Hebrew | 0.48 | 0.32 | 0.68 | 2.3 | 4.8 | 11. |\n| Hindi | 0.31 | 0.21 | 0.21 | 2.4 | 2.6 | 3.8 |\n| Japanese | 0.38 | 0.26 | 0.37 | 2.3 | 2.7 | 3.8 |\n| Korean | 0.43 | 0.30 | 0.37 | 2.3 | 2.7 | 3.8 |\n| Latin | 0.58 | 0.56 | 0.91 | 2.3 | 18. | 20. |\n| Russian | 0.28 | 0.23 | 0.23 | 2.4 | 4.8 | 11. |\n| Harm. mean | 0.37 | 0.27 | 0.36 | 1.5 | 1.9 | 4.5 |",
+    "blockRange": [
+      406,
+      406
+    ],
+    "page": 26,
+    "table": {
+      "rows": 12,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0098",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.1 Setup",
+      "• We use the iconv library, which is part of the C library (GNU C Library 2.35)."
+    ],
+    "text": "Note: The last column (AVX-512) presents the results from our new algorithms.\n\n170 KB. The Chinese, Hindi, Japanese, and Korean files have a high fraction of 3-byte UTF-8 characters. The Arabic, Hebrew and Russian files have a high fraction of 2-byte UTF-8 characters. Except for the Emoji file, none of the file contain 4-byte UTF-8 characters. We make our files freely available.\\*\\*\\*\\*\\*",
+    "blockRange": [
+      407,
+      408
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0099",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi"
+    ],
+    "text": "### 8.2 Results",
+    "blockRange": [
+      409,
+      409
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0100",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "⎧ (Wsum ≫ 4) + 0xd7c0 if Mhi",
+      "8.2 Results"
+    ],
+    "text": "We present speed results in gigacharacters per second regarding the validating UTF-8 to UTF-16 transcoding func- tions on the lipsum files in Table 4. The AVX2 and AVX-512 columns correspond to our own code, in the simdutf library (version 2.0.9, git tag v2.0.9). As the AVX2 kernels are implemented with a 32-byte vector length compared to the 64-byte vector length of the AVX-512 kernels, we expect a 33% higher throughput just from using longer vectors (see Section 5.2).\n\nOn the Latin file, the new AVX-512 kernel fails to improve on the earlier AVX2 kernel: the Latin dataset is made almost entirely of ASCII inputs which the AVX-512 kernel processes 32 bytes at a time, just like the AVX2 kernel.\n\n\\*\\*\\*\\*\\* [https://github.com/lemire/unicode_lipsum](https://github.com/lemire/unicode_lipsum)\n\n(A)\t(B)\n\nFIGURE3 Transcoding speeds in gigabytes of input data per second for various test files. We compare against the ICU library. The\n\nsimdutf library provides both AVX2 and AVX-512 functions. (A) UTF-8 to UTF-16 transcoding; (B) UTF-16 to UTF-8 transcoding.\n\nTABLE5 Validating transcoding speeds in gigabytes of input per second over the lipsum datasets, last row is the harmonic mean of the column.",
+    "blockRange": [
+      410,
+      416
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0101",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "## (A) UTF-8 to UTF-16",
+    "blockRange": [
+      417,
+      417
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0102",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "<table>\n<tr><th></th><th>llvm</th><th>iconv</th><th>ICU</th><th>u8u16</th><th></th><th>utf8lut</th><th></th><th>AVX2</th><th>AVX-512</th></tr>\n<tr><td>Arabic</td><td>0.31</td><td>0.70</td><td>1.4</td><td>1.5</td><td>1.6</td><td></td><td>2.3</td><td></td><td>7.6</td></tr>\n<tr><td>Chinese</td><td>0.66</td><td>0.77</td><td>1.5</td><td>1.3</td><td>1.9</td><td></td><td>3.7</td><td></td><td>5.4</td></tr>\n<tr><td>Emoji</td><td>0.72</td><td>0.78</td><td>0.87</td><td>1.2</td><td>0.70</td><td></td><td>1.6</td><td></td><td>4.2</td></tr>\n<tr><td>Hebrew</td><td>0.31</td><td>0.70</td><td>1.4</td><td>1.6</td><td>1.6</td><td></td><td>2.3</td><td></td><td>7.7</td></tr>\n<tr><td>Hindi</td><td>0.43</td><td>0.56</td><td>1.2</td><td>1.3</td><td>1.9</td><td></td><td>2.3</td><td></td><td>4.6</td></tr>\n<tr><td>Japanese</td><td>0.60</td><td>0.74</td><td>1.5</td><td>1.3</td><td>1.9</td><td></td><td>3.5</td><td></td><td>5.0</td></tr>\n<tr><td>Korean</td><td>0.32</td><td>0.73</td><td>1.5</td><td>1.3</td><td>1.8</td><td></td><td>2.2</td><td></td><td>4.5</td></tr>\n<tr><td>Latin</td><td>0.35</td><td>0.56</td><td>1.5</td><td>13.</td><td>1.0</td><td></td><td>22.</td><td></td><td>20.</td></tr>\n<tr><td>Russian</td><td>0.31</td><td>0.52</td><td>0.83</td><td>1.6</td><td>1.7</td><td></td><td>2.4</td><td></td><td>7.7</td></tr>\n<tr><td>Harm. mean</td><td>0.40</td><td>0.66</td><td>1.2</td><td>1.5</td><td>1.4</td><td></td><td>2.6</td><td></td><td>6.0</td></tr>\n<tr><td colspan=\"10\">(B) UTF-16 to UTF-8</td></tr>\n<tr><td></td><td>llvm</td><td>iconv</td><td>ICU</td><td>utf8lut</td><td></td><td>AVX2</td><td></td><td>AVX-512</td><td></td></tr>\n<tr><td>Arabic</td><td>0.76</td><td>0.61</td><td>1.3</td><td>4.7</td><td></td><td>9.6</td><td></td><td>21.</td><td></td></tr>\n<tr><td>Chinese</td><td>0.76</td><td>0.57</td><td>0.73</td><td>4.7</td><td></td><td>5.3</td><td></td><td>7.7</td><td></td></tr>\n<tr><td>Emoji</td><td>1.2</td><td>0.82</td><td>1.1</td><td>1.5</td><td></td><td>1.5</td><td></td><td>6.5</td><td></td></tr>\n<tr><td>Hebrew</td><td>0.96</td><td>0.63</td><td>1.3</td><td>4.7</td><td></td><td>9.6</td><td></td><td>21.</td><td></td></tr>\n<tr><td>Hindi</td><td>0.63</td><td>0.42</td><td>0.41</td><td>4.7</td><td></td><td>5.3</td><td></td><td>7.7</td><td></td></tr>\n<tr><td>Japanese</td><td>0.77</td><td>0.52</td><td>0.74</td><td>4.7</td><td></td><td>5.3</td><td></td><td>7.6</td><td></td></tr>\n<tr><td>Korean</td><td>0.86</td><td>0.60</td><td>0.73</td><td>4.7</td><td></td><td>5.4</td><td></td><td>7.6</td><td></td></tr>\n<tr><td>Latin</td><td>1.2</td><td>1.1</td><td>1.8</td><td>4.7</td><td></td><td>37.</td><td></td><td>40.</td><td></td></tr>\n<tr><td>Russian</td><td>0.56</td><td>0.45</td><td>0.46</td><td>4.7</td><td></td><td>9.6</td><td></td><td>21.</td><td></td></tr>\n<tr><td>Harm. mean</td><td>0.80</td><td>0.59</td><td>0.77</td><td>3.8</td><td></td><td>5.1</td><td></td><td>11.</td><td></td></tr>\n</table>",
+    "blockRange": [
+      418,
+      418
+    ],
+    "page": 27,
+    "table": {
+      "rows": 23,
+      "cols": 10
+    }
+  },
+  {
+    "id": "c0103",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "Note: The last column (AVX-512) presents the results from our new algorithms.",
+    "blockRange": [
+      419,
+      419
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0104",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">TABLE6 CPU instructions retired per character when transcoding with validation. (A) UTF-8 to UTF-16</th><th></th><th></th><th></th><th></th><th></th><th></th></tr>\n<tr><td></td><td>llvm</td><td>iconv</td><td>ICU</td><td>u8u16</td><td>utf8lut</td><td>AVX2</td><td>AVX-512</td></tr>\n<tr><td>Arabic</td><td>65.</td><td>52.</td><td>27.</td><td>15.</td><td>5.3</td><td>7.4</td><td>2.3</td></tr>\n<tr><td>Chinese</td><td>82.</td><td>78.</td><td>38.</td><td>31.</td><td>8.4</td><td>11.</td><td>3.2</td></tr>\n<tr><td>Emoji</td><td>100</td><td>100</td><td>93.</td><td>45.</td><td>95.</td><td>29.</td><td>5.4</td></tr>\n<tr><td>Hebrew</td><td>65.</td><td>51.</td><td>27.</td><td>15.</td><td>5.3</td><td>7.4</td><td>2.3</td></tr>\n<tr><td>Hindi</td><td>80.</td><td>71.</td><td>34.</td><td>28.</td><td>7.3</td><td>12.</td><td>3.0</td></tr>\n<tr><td>Japanese</td><td>81.</td><td>76.</td><td>37.</td><td>30.</td><td>8.2</td><td>11.</td><td>3.2</td></tr>\n<tr><td>Korean</td><td>75.</td><td>66.</td><td>31.</td><td>25.</td><td>6.9</td><td>12.</td><td>2.7</td></tr>\n<tr><td>Latin</td><td>56.</td><td>35.</td><td>11.</td><td>0.65</td><td>5.3</td><td>0.35</td><td>0.24</td></tr>\n<tr><td>Russian</td><td>66.</td><td>52.</td><td>27.</td><td>16.</td><td>5.3</td><td>7.2</td><td>2.3</td></tr>\n</table>",
+    "blockRange": [
+      420,
+      420
+    ],
+    "page": 28,
+    "table": {
+      "rows": 11,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0105",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">(B) UTF-16 to UTF-8</th><th></th><th></th><th></th><th></th><th></th></tr>\n<tr><td></td><td>llvm</td><td>iconv</td><td>ICU</td><td>utf8lut</td><td>AVX2</td><td>AVX-512</td></tr>\n<tr><td>Arabic</td><td>37.</td><td>53.</td><td>27.</td><td>6.3</td><td>2.6</td><td>1.1</td></tr>\n<tr><td>Chinese</td><td>48.</td><td>67.</td><td>41.</td><td>6.3</td><td>4.5</td><td>2.2</td></tr>\n<tr><td>Emoji</td><td>62.</td><td>90.</td><td>67.</td><td>51.</td><td>48.</td><td>5.4</td></tr>\n<tr><td>Hebrew</td><td>37.</td><td>53.</td><td>27.</td><td>6.3</td><td>2.6</td><td>1.1</td></tr>\n<tr><td>Hindi</td><td>45.</td><td>62.</td><td>38.</td><td>6.3</td><td>4.5</td><td>2.2</td></tr>\n<tr><td>Japanese</td><td>47.</td><td>65.</td><td>40.</td><td>6.3</td><td>4.5</td><td>2.2</td></tr>\n<tr><td>Korean</td><td>43.</td><td>58.</td><td>35.</td><td>6.3</td><td>4.5</td><td>2.2</td></tr>\n<tr><td>Latin</td><td>31.</td><td>34.</td><td>19.</td><td>6.3</td><td>0.69</td><td>0.55</td></tr>\n<tr><td>Russian</td><td>37.</td><td>53.</td><td>27.</td><td>6.3</td><td>2.6</td><td>1.1</td></tr>\n</table>",
+    "blockRange": [
+      421,
+      421
+    ],
+    "page": 28,
+    "table": {
+      "rows": 11,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "Note: The last column (AVX-512) presents the results from our new algorithms.\n\nOn the Emoji file, the new AVX-512 kernel achieves one gigacharacter per second when transcoding from UTF-8, which is more than twice as fast as any competitor. When transcoding from UTF-16, the new kernel transcode the Emoji file at 1.6 gigacharacters per second, which is more than four times as fast as any competitor. Whether transcoding from UTF-8 or UTF-16, the new kernel does well when transcoding inputs dominated by 2-byte UTF-8 sequences (Arabic, Hebrew, and Russian): it is twice as fast as any competitor. For inputs dominated by 3-byte UTF-8 sequences (Chinese, Hindi, Japanese, and Korean), the gain compared to the earlier AVX2 kernel is of the order of 50%.\n\nFigure 3 and Table 5 present the speed results in gigabytes of inputs per second. Whereas the speeds of the AVX-512 function in gigacharacters per second vary by multiples (from 4.3 with Arabic to 1.0 with Emoji), the gaps are much less significant in gigabytes per second (from 7.6 with Arabic to 4.2 with Emoji).\n\nTable 6 presents the number of instructions retired per character, measured using the hardware performance coun- ters provided by Intel.††††† In the worst case (for the Emoji files), the new AVX-512 kernel still requires fewer than 6 instructions per character to transcode in either direction. Except for the Latin files, the new AVX-512 kernel requires far fewer than half the number of instructions than the AVX2 kernel when transcoding from UTF-8. For example, we reduce the number of instructions by a factor of three for the Arabic file. Table 7 provides the number of instructions per cycle. We find that the AVX-512 kernel is associated with a lower number of instructioxs retired per cycle—especially so when transcoding from UTF-8. Correspondingly, we expect a lower number of 64-byte instructions being retired per cycle compared to 32-byte instructions due to the micro-architectures of the Intel CPUs (Section 5.2).\n\n†††††Under Linux, the performance counters are made available by the operating system. A C program can query them using the functions defined in\n\nthe linux/perf_event.h header.",
+    "blockRange": [
+      422,
+      427
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0107",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "<table>\n<tr><th>TABLE7 (A) UTF-8 to UTF-16</th><th colspan=\"4\">CPU instructions retired per cycle when transcoding with validation.</th><th></th><th></th><th></th></tr>\n<tr><td></td><td>llvm</td><td>iconv</td><td>ICU</td><td>u8u16</td><td>utf8lut</td><td>AVX2</td><td>AVX-512</td></tr>\n<tr><td>Arabic</td><td>3.3</td><td>5.8</td><td>6.1</td><td>3.8</td><td>1.4</td><td>2.7</td><td>2.9</td></tr>\n<tr><td>Chinese</td><td>5.2</td><td>5.7</td><td>5.3</td><td>4.0</td><td>1.5</td><td>3.9</td><td>1.7</td></tr>\n<tr><td>Emoji</td><td>5.1</td><td>5.8</td><td>5.8</td><td>3.9</td><td>4.8</td><td>3.3</td><td>1.6</td></tr>\n<tr><td>Hebrew</td><td>3.2</td><td>5.8</td><td>6.1</td><td>3.8</td><td>1.4</td><td>2.7</td><td>2.9</td></tr>\n<tr><td>Hindi</td><td>3.7</td><td>4.3</td><td>4.2</td><td>3.9</td><td>1.5</td><td>2.9</td><td>1.5</td></tr>\n<tr><td>Japanese</td><td>4.8</td><td>5.5</td><td>5.4</td><td>3.9</td><td>1.5</td><td>3.9</td><td>1.6</td></tr>\n<tr><td>Korean</td><td>2.8</td><td>5.6</td><td>5.4</td><td>3.9</td><td>1.4</td><td>3.1</td><td>1.5</td></tr>\n<tr><td>Latin</td><td>5.6</td><td>5.6</td><td>4.6</td><td>2.4</td><td>1.6</td><td>2.2</td><td>1.4</td></tr>\n<tr><td>Russian</td><td>3.2</td><td>4.3</td><td>3.6</td><td>3.9</td><td>1.4</td><td>2.7</td><td>2.9</td></tr>\n<tr><td>Harm. mean</td><td>3.9</td><td>5.3</td><td>5.0</td><td>3.6</td><td>1.6</td><td>3.0</td><td>1.8</td></tr>\n</table>",
+    "blockRange": [
+      428,
+      428
+    ],
+    "page": 29,
+    "table": {
+      "rows": 12,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0108",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "| (B) UTF-16 to UTF-8 |  |  |  |  |  |  |\n| --- | --- | --- | --- | --- | --- | --- |\n|  | llvm | iconv | ICU | utf8lut | AVX2 | AVX-512 |\n| Arabic | 4.0 | 4.6 | 5.2 | 4.2 | 3.5 | 3.3 |\n| Chinese | 5.2 | 5.4 | 4.8 | 4.2 | 3.4 | 2.5 |\n| Emoji | 5.2 | 5.3 | 5.2 | 5.3 | 5.1 | 2.6 |\n| Hebrew | 5.1 | 4.8 | 5.2 | 4.2 | 3.5 | 3.3 |\n| Hindi | 4.1 | 3.7 | 2.6 | 4.2 | 3.4 | 2.5 |\n| Japanese | 5.2 | 4.9 | 4.7 | 4.2 | 3.4 | 2.5 |\n| Korean | 5.3 | 5.0 | 4.5 | 4.2 | 3.4 | 2.5 |\n| Latin | 5.2 | 5.5 | 5.0 | 4.2 | 3.6 | 3.2 |\n| Russian | 3.0 | 3.4 | 2.1 | 4.2 | 3.5 | 3.3 |\n| Harm. mean | 4.5 | 4.6 | 3.9 | 4.3 | 3.6 | 2.8 |",
+    "blockRange": [
+      429,
+      429
+    ],
+    "page": 29,
+    "table": {
+      "rows": 12,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0109",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "Note: The last column (AVX-512) presents the results from our new algorithms.\n\nThe utf8lut library, when transcoding from UTF-8, requires fewer instructions than our AVX-2 kernel, but it is associated with few instructions per cycle. Hence, the utf8lut library is generally slower than our AVX-2 kernel despite relying on the same instruction set. The utf8lut library relies on a 2 MB table for UTF-8 to UTF-16 transcoding as opposed to a small table (11 KB) for our AVX-2 kernel, and no table at all for our AVX-512 kernel. A large table may cause the CPU to wait for loads to complete and increases overall cache pressure.\n\nIn Figure 4, we present the measured transcoding speed for various small prefixes of the Arabic files. We find that as long as the input has hundreds of characters, we can reach and exceed a billion characters decoded per second.\n\nHistorically, some processors could only read and write data when the memory address was a multiple of the data size. Older Intel processors could read and write at any address, but with a severe penalty for unaligned memory addresses. On recent processors (e.g., Intel’s Sandy Bridge micro-architecture launched in 2011), there is reportedly no measurable performance penalty for reading or writing misaligned memory operands.14 However, there might be indirect penalties (e.g., accessing more cache lines). In the hope of achieving better performance, we could require that our memory buffers start at an address divisible by 512 bits. However, we expect that the performance of the transcoding functions is generally unaffected by memory alignment on our test system. Thus our benchmarking code does not align the memory in any particular manner, relying instead on the default behavior of the memory FIGURE4 Validating transcoding speed in billions of characters per second for prefixes of various lengths of the Arabic files using our techniques.\n\nallocator. To test the effect of the memory alignment of the input, we transcoded the same data, but shifted by 0–512 bytes inside a buffer. Using one of our UTF-8 file (Arabic), we measured a difference of 2% between the fastest and slow- est alignment when using our fast (AVX-512) transcoder. We get a similar result if we transcode from a fixed input to offsetted locations inside a destination buffer. Our results suggest that memory alignment is likely not a significant factor.",
+    "blockRange": [
+      430,
+      434
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0110",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16"
+    ],
+    "text": "### 9 CONCLUSION",
+    "blockRange": [
+      435,
+      435
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0111",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "(A) UTF-8 to UTF-16",
+      "9 CONCLUSION"
+    ],
+    "text": "It is not a priori obvious that character transcoding is amenable to SIMD processing. Earlier work achieved high speeds but it required kilobytes of lookup tables.2 Our work indicates that the AVX-512 instruction-set extensions enables high speed for tasks such as character transcoding—without lookup tables and using few instructions. It sug- gests that some features of the AVX-512 instruction-set extensions might serve as a reference for future instruction-set extensions. In particular, we find masked SIMD instructions (move, load, store, compress) with byte-level granularity useful.\n\nBoth Intel and AMD support AVX-512 instructions. They also both offer specialized compilers, tuned for their processors. Future work could compare the performance of our routines on more varied Intel and AMD processors (e.g., Intel Rocket Lake and Sapphire Rapids, AMD Zen 4), using specialized compilers (e.g., from Intel and AMD) and hand-tuned assembly. We could extend our benchmarks to cover a wider range of string.\n\nAUTHOR CONTRIBUTIONS\n\nRobert Clausecker: Conceptualization, methodology, software, validation, investigation, writing - original draft. Daniel Lemire: Conceptualization, methodology, validation, investigation, writing - review & editing, visualization, supervision.",
+    "blockRange": [
+      436,
+      439
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0112",
+    "type": "heading",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions"
+    ],
+    "text": "## ACKNOWLEDGMENTS",
+    "blockRange": [
+      440,
+      440
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0113",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "We thank W. Muła who produced an early UTF-8 to UTF-16 transcoder using AVX-512 instructions. The version presented in this manuscript follows a different design but Muła’s work provided a crucial motivation. We thank N. Boyer for his technical work on our software library, benchmarks, and tests.\n\nDATA AVAILABILITY STATEMENT\n\nData sharing is not applicable to this article as no new data were created or analyzed in this study.\n\nREFERENCES\n\n1. Keiser J, Lemire D. Validating UTF-8 in less than one instruction per byte. Softw Pract Exp. 2021;51:950-964. doi:10.1002/spe.2920\n2. Lemire D, Muła W. Transcoding billions of Unicode characters per second with SIMD instructions. Softw Pract Exp. 2022;52:555-575. doi:10.1002/spe.3036\n3. International Business Machines Corporation. z/Architecture Principles of Operation. 14th ed. International Business Machines Corpora- tion; 2022. document SA22-7832-13.\n4. Muła W, Lemire D. Base64 encoding and decoding at almost the speed of a memory copy. Softw Pract Exp. 2020;50:89-97. doi:10.1002/spe.3036\n5. Hoffman P, Yergeau F. UTF-16, an encoding of ISO 10646. 2000; Internet Engineering Task Force, Request for Comments: 3629. https://[tools.ietf.org/html/rfc2781. Accessed July 2021.](https://tools.ietf.org/html/rfc2781)\n6. Yergeau F. UTF-8, a transformation format of ISO 10646. Internet Engineering Task Force. 2003; Request for Comments: 3629. https://[tools.ietf.org/html/rfc3629. Accessed July 2021.](https://tools.ietf.org/html/rfc3629)\n7. Cameron RD. A case study in SIMD text processing with parallel bit streams: UTF-8 to UTF-16 transcoding. Paper presented at: Proceedings of the 13th ACM SIGPLAN Symposium on Principles and Practice of Parallel Programming. ACM. 2008:91-98. doi:10.1145/1345206.1345222\n8. Inoue H, Komatsu H, Nakatani T. Accelerating UTF-8 decoding using SIMD instructions (in Japanese). Inform Process Soc Jpn Trans Program. 2008;1:1-8.\n9. Gatilov S. utf8lut: vectorized UTF-8 converter. 2012. https://bit.ly/3qI7BVQ Accessed October 2022.\n10. [Intel. Intrinsics guide. 2023. https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html. Accessed June 2023.](https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html)\n11. Intel. 64 and IA-32 Architectures Software Developer’s Manual. Vol 2. Intel Corporation; 2022, order number 325383-077US.\n12. Fog A. Instruction tables: lists of instruction latencies, throughputs and micro-operation breakdowns for Intel, AMD and VIA CPUs. Optimization Manuals, vol. 4. 2022. https://agner.org/optimize\n13. Abel A, Reineke J. Characterizing latency, throughput, and port usage of instructions on Intel microarchitectures. Asplos Asplos ’19. ACM; 2019:673-686. doi:10.1145/3297858.3304062. uops.info\n14. Fog A. The microarchitecture of Intel, AMD and VIA CPUs: an optimization guide for assembly programmers and compiler makers. Optimization Manuals, vol. 3. 2022. https://agner.org/optimize\n15. Abel A, Reineke J. uiCA: accurate throughput prediction of basic blocks on recent Intel microarchitectures. In: Rauchwerger L, Cameron K, Nikolopoulos DS, Pnevmatikatos D, eds. ICS’22: 2022 International Conference on Supercomputing, Virtual Event, USA, June 27-30, 2022 ICS’22. ACM; 2022:1-12. doi:10.1145/3524059.3532396\n16. Matz M, Hubicka J, Jaeger A, Mitchell M. System V application binary Interface AMD64 architecture processor supplement. Draft Version. 2012;0.99.6.\n17. Najafi A, Tai A, Wei M. Systems research is running out of time. Proceedings of the Workshop on Hot Topics in Operating Systems HotOS’21. Association for Computing Machinery; 2021:65-71. doi:10.1145/3458336.3465293\n18. [Downs T. Ice Lake AVX-512 Downclocking. 2020. https://travisdowns.github.io/blog/2020/08/19/icl-avx512-freq.html. Accessed July](https://travisdowns.github.io/blog/2020/08/19/icl-avx512-freq.html) 2022.\n19. International Components for Unicode (ICU). 2010. http://site.icu-project.org. Accessed July 2021.",
+    "blockRange": [
+      441,
+      463
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0114",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "ACKNOWLEDGMENTS",
+      "19. International Components for Unicode (ICU). 2010. http://site.icu-project.org. Accessed July 2021."
+    ],
+    "text": "How to cite this article: Clausecker R, Lemire D. Transcoding unicode characters with AVX-512 instructions. Softw Pract Exper. 2023;53(12):2430-2462. doi: 10.1002/spe.3261\n\nAPPENDIX A. UTF-8 TO UTF-16: SUMMARY OF VARIABLES",
+    "blockRange": [
+      464,
+      465
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0115",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "ACKNOWLEDGMENTS",
+      "19. International Components for Unicode (ICU). 2010. http://site.icu-project.org. Accessed July 2021."
+    ],
+    "text": "| Symbol | Type | Description |  | Equation |\n| --- | --- | --- | --- | --- |\n| win | Byte vector | Input vector m1 Byte mask 1-byte sequence lead bytes in win (6) m234 Byte mask 2/3/4-byte sequence lead bytes in win (7) m2 Byte mask 2-byte sequence lead bytes in win — m34 Byte mask 3/4-byte sequence lead bytes in win (8) m3 Byte mask 3-byte sequence lead bytes in win (43) m4 Byte mask 4-byte sequence lead bytes in win (9) m1234 Byte mask Lead bytes in win (10) |  | — |\n| m+1 | Byte mask | Second byte of each sequence in win |  | (37) |\n| m+2 | Byte mask | Third byte of each sequence in win |  | (38) |\n| m+3 | Byte mask | Fourth byte of each sequence in win mend Byte mask Last byte of each sequence in win (12) M3 Word mask 3-byte characters in Wout (44) Mhi Word mask High surrogates in Wout (24) Mlo Word mask Low surrogates in Wout (23) wstripped Byte vector win with tag bits stripped off (14) |  | (11) |\n| P | Word vector | Indices of last-in-sequence bytes in win |  | (15) |\n| m−1 | Byte mask |  | Mask to admit only second-last bytes of win | (17) |\n| m−2 | Byte mask | Wend Word vector Last byte of each sequence in win (16) | Mask to admit only third-last bytes of win | (18) |\n| W−1 | Word vector |  | Second-last byte of each sequence in win | (19) |\n| W−2 | Word vector | Third-last byte of each sequence in win |  | (20) |\n| Wsum | Word vector | Wend, W−1 , and W−2 bits assembled Wout Word vector Wend with surrogates fixed up (25) Mout Word mask Valid words in Wout (27) mprocessed Byte mask Last byte of each sequence in Mout (28) |  | (21) |\n| nin | Integer | Number of win bytes processed |  | (29) |\n| nout | Integer | Number of words written out |  | (30) |\n| 𝓁 | Integer | Number of input bytes left to process |  | — |\n| b | Byte mask | Input bytes left to process mc Byte mask Where continuation bytes should be in win (39) mpre Byte mask win bytes preceding first mismatch (41) |  | (34) |\n| M\\<U+800 | Word mask | Overlong 3-byte characters in Wout |  | (45) |\n| M3s | Word mask | 3-byte characters encoding surr. in Wout |  | (46) |\n| M4s | Word mask | Surrogates not encoding surr. in Wout |  | (47) |",
+    "blockRange": [
+      466,
+      466
+    ],
+    "page": 32,
+    "table": {
+      "rows": 18,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0116",
+    "type": "text",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "ACKNOWLEDGMENTS",
+      "19. International Components for Unicode (ICU). 2010. http://site.icu-project.org. Accessed July 2021."
+    ],
+    "text": "Note: Variables pertaining to the fast paths are not listed.",
+    "blockRange": [
+      467,
+      467
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0117",
+    "type": "table",
+    "breadcrumb": [
+      "Transcoding unicode characters with AVX-512 instructions",
+      "ACKNOWLEDGMENTS",
+      "19. International Components for Unicode (ICU). 2010. http://site.icu-project.org. Accessed July 2021."
+    ],
+    "text": "<table>\n<tr><th>2462</th><th></th><th></th><th>CLAUSECKER and LEMIRE</th></tr>\n<tr><td colspan=\"4\">APPENDIX B. UTF-16 TO UTF-8: SUMMARY OF VARIABLES</td></tr>\n<tr><td>Symbol</td><td>Type</td><td>Description</td><td>Equation</td></tr>\n<tr><td>Win</td><td>Word vector</td><td>Input vector</td><td>—</td></tr>\n<tr><td>L</td><td>Word mask</td><td>Position of lookahead word</td><td>(65)</td></tr>\n<tr><td>M234</td><td>Word mask</td><td>Words that are 2–4-byte characters</td><td>(66)</td></tr>\n<tr><td>M12</td><td>Word mask</td><td>Words that are 1- and 2-byte characters</td><td>(67)</td></tr>\n<tr><td>Mhi</td><td>Word mask</td><td>Words that are high surrogates</td><td>(68)</td></tr>\n<tr><td>Mlo</td><td>Word mask</td><td>Words that are low surrogates Wlo dword vector Win shifted to the right by one element — Wjoined dword vector Win with high and low surrogates joined (75)</td><td>(69)</td></tr>\n<tr><td>Wshifted</td><td>dword vector</td><td>Wjoined bits shifted with vpmultishiftqb Wtag dword vector UTF-8 tag bits for Wout (77) Wout dword vector Win transcoded to UTF-8 with padding (78)</td><td>(76)</td></tr>\n<tr><td>Wkeep</td><td>dword vector</td><td>Magic constant for which bytes to keep</td><td>(79)</td></tr>\n<tr><td>mkeep</td><td>Byte mask</td><td>Mask of Wout bytes we want to keep</td><td>(80)</td></tr>\n<tr><td>wout</td><td>Byte vector</td><td>Output string without padding nout Integer Length of wout (82)</td><td>(81)</td></tr>\n<tr><td>c</td><td>Integer</td><td>Surrogate carry (in)</td><td>—</td></tr>\n<tr><td>cout</td><td>Integer</td><td>Surrogate carry out Mhi−lo Word mask High surrogates not followed by low surr. (85) Mlo−hi Word mask Low surrogates not preceded by high surr. (86)</td><td>(84)</td></tr>\n<tr><td>𝓁</td><td>Integer</td><td>Number of input words left to process</td><td>(87)</td></tr>\n<tr><td>B</td><td>Word mask</td><td>Input words left to process</td><td>(88)</td></tr>\n</table>",
+    "blockRange": [
+      468,
+      468
+    ],
+    "page": 33,
+    "table": {
+      "rows": 17,
+      "cols": 4
+    }
+  }
+]
