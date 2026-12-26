@@ -1,0 +1,992 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Predicate Pushdown for Data Science Pipelines",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Predicate Pushdown for Data Science Pipelines"
+    ],
+    "text": "CONG YAN, Microsoft Research, USA\n\nYIN LIN∗, University of Michigan, USA\n\nYEYE HE, Microsoft Research, USA\n\nPredicate pushdown is a widely adopted query optimization. Existing systems and prior work mostly use pattern-matching rules to decide when a predicate can be pushed through certain operators like join or groupby. However, challenges arise in optimizing for data science pipelines due to the widely used non-relational operators and user-defined functions (UDF) that existing rules would fail to cover. In this paper, we present MAGICPUSH, which decides predicate pushdown using a search-verification approach. MAGICPUSH searches for candidate predicates on pipeline input, which is often not the same as the predicate to be pushed down, and verifies that the pushdown does not change pipeline output with full correctness guarantees. Our evaluation on TPC-H queries and 200 real-world pipelines sampled from GitHub Notebooks shows that MAGICPUSH substantially outperforms a strong baseline that uses a union of rules from prior work – it is able to discover new pushdown opportunities and better optimize 42 real-world pipelines with up to 99% reduction in running time, while discovering all pushdown opportunities found by the existing baseline on remaining cases.\n\nCCS Concepts: • Theory of computation → Program verification; • Information systems → Query languages for non-relational engines; Query optimization.\n\nAdditional Key Words and Phrases: query optimization, verification, user-defined functions",
+    "blockRange": [
+      1,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference Format:",
+    "blockRange": [
+      7,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference Format:"
+    ],
+    "text": "Cong Yan, Yin Lin, and Yeye He. 2023. Predicate Pushdown for Data Science Pipelines. Proc. ACM Manag. Data 1, 2, Article 136 (June 2023), 28 pages. https://doi.org/10.1145/3589281",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 INTRODUCTION",
+    "blockRange": [
+      9,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 INTRODUCTION"
+    ],
+    "text": "Pipelines such as data science pipelines and ETL pipelines are more and more prevalent nowadays due to emerging applications of machine learning and data-driven business intelligence. These pipelines are processing a growing amount of data, and efficiency becomes crucial while challenging. It is tempting to apply well-studied optimizations in relational data processing to data science pipelines, yet challenges arise due to two major differences. First, data science pipelines often contain non-relational operators, including spread-sheet operators like pivot and unpivot, and schema- changing operators like drop-column and change-column-type. Second, user-defined functions (UDF) are widely used, particularly in systems where pipelines are developed in languages like Python or R with rich syntax and abundant libraries. Simply applying SQL query optimizations to data science pipelines would not be optimal as these non-relational operators and UDFs will be skipped while very often they can be optimized together with relational operators.\n\n∗Work done at Microsoft Research.\n\nAuthors’ addresses: Cong Yan, cong.yan@microsoft.com, Microsoft Research, Redmond, USA; Yin Lin, irenelin@umich.edu, University of Michigan, Ann Arbor, USA; Yeye He, yeyehe@microsoft.com, Microsoft Research, Redmond, USA.\n\nPermission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee\n\nprovided that copies are not made or distributed for profit or commercial advantage and that copies bear this notice and the\n\nfull citation on the first page. Copyrights for components of this work owned by others than the author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or republish, to post on servers or to redistribute to lists, requires prior specific permission and/or a fee. Request permissions from permissions@acm.org.\n\n© 2023 Copyright held by the owner/author(s). Publication rights licensed to ACM.\n\n2836-6573/2023/6-ART136 \\$15.00\n\n[https://doi.org/10.1145/3589281](https://doi.org/10.1145/3589281)\n\nProc. ACM Manag. Data, Vol. 1, No. 2, Article 136. Publication date: June 2023.\n\n136\n\nIn this paper, we focus on one well-known optimization, predicate pushdown, and explore how to achieve it in data science pipelines with non-relational operators and UDFs. Predicate pushdown moves predicates to where the data lives in order to filter out data earlier rather than later. It can optimize a query by filtering data before it is transferred over the network, skipping reading entire files or chunks of files, or filtering data before loading into memory. Furthermore, query processing can also be potentially accelerated with less data to be processed. Prior research and existing databases widely apply this optimization, achieving query speedup as much as 65× [32].\n\nWhen a predicate can be pushed down is often decided by pattern-matching rules in relational databases. For instance, predicates involving columns from one table can be pushed through inner join, and predicates on grouping columns can be pushed down through group-by, etc. However, these rules are pattern-matching operators with predicates, far from sufficient for data science pipelines due to non-relational operators and UDFs: very often a predicate can be pushed through an operator/UDF, but such optimization opportunity is missed as existing rules do not cover this particular pattern. Furthermore, an explosion of new rules would be required to handle the variety of non-relational operators and the rich syntax of predicates/UDFs in data science pipelines, making the rule-based approach hard to scale and manage.\n\nIn this work, we propose using a search-and-verification method instead of designing more pattern-matching rules. The main idea is to enumerate predicates on the input table and then use symbolic execution [60] to verify whether a pushdown is correct. Symbolic execution runs queries on tables whose cell values are symbols instead of concrete values, then verifies the equivalence of query results before and after predicate pushdown. It can handle arbitrary predicates, operators, and UDFs as it essentially runs two programs and compares their output. This technique has been widely used in prior work, like showing the inequivalence of SQL queries with counter examples [27], checking the correctness of new non-relational query plans [66] or optimized Spark queries [56 ], etc.\n\nHowever, the major limitation of this approach is that the verification is bounded: symbolic tables only replace concrete field values with symbols, so the number of rows in the table is often fixed. Verifying correctness on a symbolic table of 2 rows alone only guarantees the correctness on any table with 2 rows but insufficient for table of other sizes, and it would be impossible to verify on all sizes up to infinity. Prior work overcomes this by either limiting the scope of query verified to only SPJ (selection, projection and join) queries which bounded verification can be proved to be sufficient for full verification [65, 75], or proposing specific verification mechanism to optimize one type of operator like FGH-rules that optimizes recursive datalog queries [64] or SparkLite that optimizes aggregation operator [37]). However, the scope of queries is either a subset of or different from the data science operators, and their techniques cannot be applied for predicate pushdown optimization.\n\nWe propose a more general method to tackle this limitation for predicate pushdown on a set of operators. Specifically, we introduce pre-conditions for small model property (SMP) [54], which are sufficient to extend a bounded verification to a full verification on table of all sizes. They essentially enables an inductive proof in which as long as the correctness holds on a table of ≤ 𝑁 rows, it holds on a table of 𝑁 + 1 rows. The pre-conditions satisfy SMP itself, as a result, we only need to verify the precondition and the pushdown correctness on the base case, e.g., symbolic table with ≤ 2 rows, and naturally obtain a full correctness guarantee on a table of arbitrary rows.\n\nWith this novel verification mechanism, we propose MAGICPUSH, a search-verification predicate pushdown optimizer: given an operator with embedded UDF and a predicate on its output, MAGIC- PUSH enumerates candidate predicates on the operator’s input (which may not necessarily be the same as the predicate on the output), and verifies the correctness of each candidate. The goal of MAGICPUSH is to find predicates on the input table in order to load as little data into the pipeline as possible without changing the pipeline output. To achieve this goal, MAGICPUSH includes a search algorithm to quickly find a selective and correct candidate. It also includes several other techniques to better optimize more pipelines, like 1) searching for additional predicate on the pipeline input when no predicate can be pushed down, 2) handling black-box library functions in UDF, 3) handling NULL values, etc.\n\nIn sum, this work makes the following contributions.\n\n• We propose a verification-based method to decide the correctness of predicate pushdown that is able to achieve great coverage of operators, UDFs, and predicates (predicate can contain UDF as well). In particular, we propose pre-conditions for the small-model property that enable efficient correctness checking on bounded-size symbolic tables while providing a full correctness guarantee.\n\n• We explore handling rich library functions by treating them as black-box and leveraging uninterpretable functions in SMT solver while still ensuring pushdown correctness.\n\n• We design a search algorithm to search for the predicate candidates on the input table. It works together with the verification to find the most selective pushed-down predicate, which is often not exactly the same as the predicate to be pushed down.\n\n• We improve the symbolic execution of operators to incorporate the computation of NULL values widely used in data pipelines.\n\n• We extend the process to also return additional predicates on the pipeline input when no predicate can be pushed down. These additional predicates, although doing extra work, reduce the amount of data loaded to the pipeline and often improve performance too.\n\n• We evaluate MAGICPUSH on relational queries (TPC-H) and sampled real-world data science pipelines from GitHub Notebooks. Our results show that MAGICPUSH has high coverage on operators (92.9%) and UDFs (99.7%). Compared to a rule-based baseline that uses a union of rules from prior work, MAGICPUSH is able to discover all pushdown opportunities that are discovered by the baseline in both workloads, and generates more selectively predicates in 42 out of 200 pipelines, reducing the running time by up to 99%.",
+    "blockRange": [
+      10,
+      33
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "1 INTRODUCTION",
+      "• We evaluate MAGICPUSH on relational queries (TPC-H) and sampled real-world data science pipelines from GitHub Notebooks. Our results show that MAGICPUSH has high coverage on operators (92.9%) and UDFs (99.7%). Compared to a rule-based baseline that uses a union of rules from prior work, MAGICPUSH is able to discover all pushdown opportunities that are discovered by the baseline in both workloads, and generates more selectively predicates in 42 out of 200 pipelines, reducing the running time by up to 99%."
+    ],
+    "text": "The paper is structured as follows. We first motivate the challenge with examples in Section 2, followed by introducing the syntax of operators and UDFs that MAGICPUSH supports in Section 3. We present the major technique, how MAGICPUSH pushes predicate through a single operator in Section 4 and how it pushes through a pipeline in Section 5. Then we discuss MAGICPUSH’s limitation in Section 6, and finally show the evaluation in Section 7.",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 MOTIVATION",
+    "blockRange": [
+      35,
+      35
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 Limitation of rule-based approach",
+    "blockRange": [
+      36,
+      36
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Limitation of rule-based approach"
+    ],
+    "text": "We use examples abridged from real-world data pipelines to show the challenges of deciding predicate pushdown for non-relational operators and UDFs and why existing rule-based methods would not suffice. We formally define the predicate pushdown problem as follow: given an operator 𝑂𝑝 and a predicate 𝐹 on its output, we want to search for predicate 𝐺 on its input such that 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) holds on any table 𝑇 . We start with individual operators and will discuss predicate pushdown in data science pipelines in Section 5.\n\nCase study 1. Figure 1(1) shows a group-by operator implemented with Pandas API [7] with a max aggregation on the daily revenue. The result of group-by goes through a filter 𝐹 selecting rows with max_revenue>1000. This predicate can be pushed down given the rule described in [44] which says that pushdown is correct under max aggregation when predicates on the aggregation\n\ncolumn is in the form of col_aggr>const or col_aggr≥const.\n\nFig. 1. Pushdown with group-by on UD-aggregations.\n\nFigure 1(2) shows the exact same group-by with a different syntax, where the max aggregation is defined as a UDF. This UDF works like a reduce function that takes an accumulative value 𝑣\n\n(initially 0, omitted for simple illustration) and a row, applying accumulatively to each row in the group. The above rule to pushdown through max aggregation should extend to analyze the UDF syntax to understand that it is doing a max aggregation.\n\nFigure 1(3) shows a variation of this group-by operator, where it counts the max weekend revenue. Although the exact predicate can be pushed down, a more selective predicate 𝐺, weekday in [6,7] & revenue>1000, is also correct. A new rule is needed to generate this more selective predicate that checks if condition in UDF.\n\nHowever, not all if-conditions can be directly added to 𝐺. Figure 1(4) shows an aggregation taking price\\*quantity as revenue when the revenue field is NULL. This branch condition, revenue!=NULL & revenue>1000, cannot be directly pushed down as in (3). Instead, a correct 𝐺 should be (revenue==NULL\n\n& price\\*quantity>1000) \\| (revenue!=NULL & revenue>1000), which requires careful rewrite to combine\n\n𝐹 and the predicate extracted from the if-condition.\n\nFrom this case study, we can see that even though the pushdown for max aggregation has been proposed before, it is far from enough for various max-like user-defined aggregations.\n\nCase study 2. Figure 2 shows an unpivot computation, expanding each row of multiple years’ revenue (column Y2005 and Y2006) to a set of rows, each containing one year and its corresponding revenue. Pushdown rules discussed in earlier work [31] pushes a predicate on the store column down to the unpivot input, as illustrated in Figure 2(1). However, predicate on other columns, like the revenue column in Figure 2(2) (revenue>2000) have not been discussed before. Such predicate can be added to reduce the amount of data processed by pivot (keeping 𝐹 instead of simply pushing 𝐹\n\ndown), where 𝐺 looks very different from 𝐹 .\n\nPushdown rules for pivot and unpivot have been studied by prior work, yet not comprehen- sive enough to cover widely-exist opportunities. Besides, other non-relational operators like get_dummies [9] and explode [8] have not been studied and no rule is proposed.\n\nCase study 3. Figure 3 shows a UDF embedded in Pandas apply API [5]. This UDF adds a new column relative_rev to table df computing the relative revenue compared to the same store’s revenue Fig. 2. Predicate pushdown with unpivot operator.\n\n\n![image](images/10.1145_3589281.chunks/image_001.png)\n\nof year 2006, which is obtained from another table df_old. To do so, for each row in table df, it divides the current row’s revenue (i.e., row.quantity\\*row.price) by the first revenue of the same store of year 2006 selected from df_old.\n\nFig. 3. Pushdown with a UDF involving two tables.\n\nAssuming a predicate 𝐹 , year>=2008 & relative_rev!=0, on the UDF’s output. By looking at the UDF, we know that only rows from df_old of year 2006 are used to compute the relative revenue, so a predicate extracted from the UDF, year==2006 can be added to df_old. Meanwhile, 𝐹 can only be pushed to table df, with part of 𝐹 year>=2008 directly pushed down; the other part, relative_rev!=0 involving the newly computed column to remove “dirty” data of 0 relative revenue, can filter earlier on df, removing rows with 0 quantity or price that computes 0 revenue. No existing rule is able to handle pushdown for such UDF+predicate and designing new rules is apparently complicated to cover many UDF patterns.",
+    "blockRange": [
+      37,
+      55
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 Limitation of bounded verification",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Limitation of bounded verification"
+    ],
+    "text": "We use examples to show the limitation of bounded verification and why it may lead to incorrect pushdown. Briefly, bounded verification computes 𝐹 (𝑂𝑝 (𝑇 )) and 𝑂𝑝 (𝐺(𝑇 )) on a table 𝑇 whose cell values are symbols, obtains expressions containing symbols as output, and uses SMT solver [20] to check the equivalence of these two expressions under all possible values of symbols. It is bounded as the number of rows in 𝑇 is fixed. Although we may verify on multiple 𝑇 s with different sizes, it is only reasonable to try 𝑇 s with a few rows under time budget, and a wrong choice of the bound would make the verification unsound, as we will show below.\n\n\n![image](images/10.1145_3589281.chunks/image_002.png)\n\n\n![image](images/10.1145_3589281.chunks/image_003.png)\n\nRow-to-row transform operator. We start with a simple operator that transforms a row into another row. Because each row is processed individually, verifying on a single-row 𝑇 is enough to guarantee the correctness of any table.\n\nGroupby-sum operator. For this operator, if we still verify on a single-row 𝑇 , even when the verification passes on a certain 𝐺, i.e., 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) holds on all single-row tables, 𝐺 can still be incorrect. Consider 𝑂𝑝, 𝐺, and 𝐹 as shown in Listing 1, where the equivalence holds on all single-row tables because the sum of a group is the simply the revenue of that row. However, this pushdown is apparently incorrect. In fact, it requires verifying on 𝑇 with at least two symbolic rows to ensure correctness.\n\nListing 1. Pushdown through Groupby-sum, need ≥2 rows\n\ndf = df . filter ( revenue > 1000) # G\n\ndf = df . groupby ( month ). agg ({ revenue : sum}) # Op\n\ndf = df . filter ( max_revenue > 1000) # F\n\nTop3 operator. Unfortunately, 2 rows may not be enough for other operators. Consider a Top3 operator with corresponding 𝐺 and 𝐹 shown in Listing 2. This 𝐺 would make 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) hold on any table of 2 rows as Top3 has no effect (hence a non-op) on such table. However, this is an incorrect pushdown: assuming a table with 4 rows valued (0)(1)(2)(3), 𝐹 (𝑂𝑝 (𝑇 )) returns an empty table while 𝑂𝑝 (𝐺 (𝑇 )) returns (3). In fact, it requires at least 4 symbolic rows to check whether 𝐺 is correct.\n\nListing 2. Pushdown through Top3, need ≥4 rows\n\ndf = df . filter (v > 2) # G\n\ndf = df . sort_by (v , ' asc '). top (3) # Op\n\ndf = df . filter (v > 2) # F\n\nAs we can see, no single universal bound exists for all operators, and this bound can depend on the operator and the predicate. Therefore overcoming this limitation and avoiding case-by-case analysis is crucial to building an automatic pushdown optimizer.",
+    "blockRange": [
+      57,
+      71
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 OPERATOR AND UDF SYNTAX",
+    "blockRange": [
+      72,
+      72
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "3 OPERATOR AND UDF SYNTAX"
+    ],
+    "text": "Data science pipeline. A data science pipeline consists of processing steps transforming raw data into forms ready to answer business questions or train ML models. We focus on pipelines in which each step is presented as an operator like join or groupby, and operators are connected by dataflow. Such pipelines are quite common in data preparation tools like Trifacta [18], PowerQuery [12], Tableu [16 ] and data prep libraries like Pandas [7]. A relational query in its logical query plan is also a pipeline composed of operators.\n\nOperator. We mainly focus on Pandas operators that update an existing table or transform table(s) into another table. Pandas has about 145 such operators1, which are still constantly evolving (as the Pandas APIs are under active development), hence deciding pushdown for each individual operator would become very hard to maintainable. A careful analysis of the APIs reveals that many share similar functionality and how predicate can be pushed through, so we group them into 14 core operators, as listed in Table 1, which simplifies our reasoning and avoids duplicating implementations for pushdown verification.\n\nThese 14 operators include three categories. The first are commonly-seen operators like Filter, InnerJoin, GroupBy, etc. They often have specific semantics on how to handle the table and only embed UDFs for flexible local computations on rows, for instance, user-defined predicate in Filter or aggregation in GroupBy. The second category may embde UDFs that define how tables are processed.\n\n1We do not consider operators that do not return a dataframe, like “info” that prints out dataframe statistics.\n\nPredicate Pushdown for Data Science Pipelines\n\nTable 1. Core Operators implemented by MAGICPUSH.\n\n136:7",
+    "blockRange": [
+      73,
+      79
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0015",
+    "type": "table",
+    "breadcrumb": [
+      "3 OPERATOR AND UDF SYNTAX"
+    ],
+    "text": "<table>\n<tr><th colspan=\"5\">Operator syntax embedded UDF input/output type Description SMP pre-condition</th></tr>\n<tr><td>Filter InnerJoin RowTransform DropColumn Reorder GroupBy Pivot CumAggr UnPivot RowExpand TopK LeftOuterJoin</td><td>predicate join-predicate row-transform NA compare aggregation aggregation aggregation NA explode row compare join-predicate</td><td>row→bool row1,row2 →bool row1 →row2 NA row1,row2 →bool row1,row2 →row1 row1,row2 →row1 row1,row2 →row1 NA row1 → [row2]𝑘 row,row→bool row1,row2 →bool</td><td>selection in SQL innerjoin in SQL user-defined row/scalar value transform projection in SQL all ops with no effect under bag semantics group-by and aggregation via UDF pivot[10] operator accumulative aggregate prior rows unpivot operator[10] convert one row into up to k rows via UDF get the first K rows after sorted left/right outer join in SQL</td><td>ROW-TO-ROW ROW-TO-ROW ROW-TO-ROW ROW-TO-ROW ROW-TO-ROW AGGREGATE AGGREGATE AGGREGATE ROW-EXPAND ROW-EXPAND TOPK LEFTOUTERJ</td></tr>\n<tr><td>GroupedMap RowIterPipeline</td><td>(df)*-transform (row+(df)*)-transform</td><td>(table𝑖 )*→table row1,(table𝑖 )*→row2</td><td>transform grouped sub-tables to sub-table iterate rows in a table to output a new row</td><td>SUBPIPELINE ROW-ITER-PIPELINE</td></tr>\n<tr><td colspan=\"5\">Other NA NA other operators without correct pushdown NA</td></tr>\n</table>",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 7,
+    "table": {
+      "rows": 4,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "3 OPERATOR AND UDF SYNTAX"
+    ],
+    "text": "We call such UDF “subpipeline”, which resembles a subquery in SQL. This category includes two operators, GroupedMap and RowIterPipeline: GroupedMap embeds UDF specifying how each grouped sub-table is transformed, and RowIterPipeline embeds UDF specifying how each row in the left table computes with the right table into a new row (e.g., an UDF shown in Figure 3 contains a subpipeline composed of operators Filter, RowTransform and Groupby as described in Figure 8). The third category noted as “Other” in Table 1 represents operators where predicates cannot be pushed through, like transpose, and we will discuss them in Section 6.\n\nUDF embedded in operator. Many Pandas APIs accept function as a parameter, like apply, transform, query, etc. MAGICPUSH supports such UDFs embedded in an operator with specific input- output type as listed in Table 1, e.g., InnerJoin with custom join predicate which takes in two rows with different schemas and returns a boolean.\n\nop\t:= Filter(table, UDF)\n\nInnerJoin(table, table, UDF)\n\nRowTransform(table, UDF)\n\nDropColumn(table, UDF)\n\nReorder(table, UDF)\n\nGroupBy(table, [column]+, UDF)\n\nPivot(table, ([column]+), UDF)\n\nCumAggr(table, UDF)\n\nUnpivot(table, [column]+, UDF)\n\nRowExpand(table, UDF)\n\nTopK(table, UDF)\n\nLeftOuterJoin(table, table, UDF)\n\nGroupedMap(table, [column]+, UDF)\n\nRowIterPipeline(table, table, UDF)\n\nUDF\t:= (’lambda’ [r-param]+ : [stmt]+ return_stmt) \\| (’lambda’ [t-param]+ : [op]+)\n\nr-param := scalar \\| row \\| [row]𝑘\n\nscalar := int \\| string \\| float \\| bool \\| ...\n\nrow\t:= [scalar]𝑘\n\nt-param := table \\| row\n\ntable\t:= [row]𝑛\n\nstmt\t:= assignment \\| if_stmt \\| for_stmt \\| while_stmt \\| import_stmt \\|\n\nwith_stmt \\| del_stmt \\| ’pass’ \\| ’break’ \\| ’continue’\n\nreturn_stmt := ’return’ r-param\n\nop\t:= Filter(table,UDF) \\| InnerJoin(table,table,UDF) \\| ...\n\nThe syntax of operators and UDF is listed as above. The first category of operator embeds UDF accepting parameters with a constant size like scalar value, row or row set with a constant size (i.e., r-param) and returning a constant-size r-param. MAGICPUSH supports UDF in Python syntax, consisting of core Python statement types [15] like assignment, if and for statement (i.e., stmt), only excluding statements that might have side effects like assertion or raise that throws error. To achieve this, MAGICPUSH includes a Python analyzer to analyze input and output types of UDF, as well as a Python interpreter that can compile and execute Python code symbolically during verification.\n\nThe second operator category, GroupedMap and RowIterPipeline, embed UDF that may receive tables (i.e., t-param) as parameter. The body of such UDF is a subpipeline composed of other operators (i.e., op), which has the same syntax as in a normal pipeline.\n\nComparing with SQL UDFs. UDFs in data science pipelines slightly differ from SQL UDFs in two ways. First, data pipeline UDFs widely use Python libraries compared to a much smaller set of functions in SQL UDFs, hence supporting uninterpreted libraries is crucial for MAGICPUSH. Second, data pipeline UDFs are mostly embedded in APIs due to the rich and flexible API design while SQL UDFs sometimes contain cursor loops that actually perform an operator’s work. For example, an aggregation that conditionally concatenates a string column into one string may be implemented with a cursor loop because some DMBS may not support such aggregation function, while Pandas’ groupby API can embed any aggregation written in Python. So we focus on supporting embedded UDFs but not cursor loops. We believe prior work like Aggify[39], QBS[26] and Casper[22] can be leveraged to rewrite loop into operator and MAGICPUSH can optimize for SQL UDFs as well.",
+    "blockRange": [
+      81,
+      109
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 PUSHDOWN FOR SINGLE OPERATOR",
+    "blockRange": [
+      110,
+      110
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "4 PUSHDOWN FOR SINGLE OPERATOR"
+    ],
+    "text": "We first introduce how MAGICPUSH pushes a predicate through one operator, i.e., given 𝐹 and 𝑂𝑝, find the most selective predicate 𝐺 such that 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )). We also consider predicate 𝐺 that additionally adds to the input without removing 𝐹 when 𝐹 cannot be pushed down (i.e., 𝐹 (𝑂𝑝 (𝑇 )) = 𝐹 (𝑂𝑝 (𝐺(𝑇 )))), which may still improve performance by making 𝑂𝑝 process less data. For illustration purposes, we call the former case equivalent pushdown and the latter superset pushdown.\n\nFigure 4 shows the workflow. The predicate search module returns one candidate 𝐺 each time following selectivity order (more selective first). Each candidate 𝐺 then goes through equivalence verification to check whether 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )). Upon passing, MAGICPUSH returns this 𝐺 and stops. Otherwise, it moves on to superset verification and returns 𝐺 if passes. When both fail, MAGICPUSH generates the next candidate. Because MAGICPUSH verifies more selective candidate prior to less selective one, it always returns the most selective 𝐺 that is correct, either equivalent or superset. MAGICPUSH tries a limited number of candidates and returns a true filter (that filters out no rows) if no correct filter is found.\n\nFig. 4. How MAGICPUSH searches for 𝐺 given 𝑂𝑝 and 𝐹 .\n\nWhen verifying a candidate, shown in Figure 5, MAGICPUSH creates a symbolic table based on the input table schema. It runs symbolic execution on this symbolic table to check whether 𝐹 , 𝑂𝑝, and 𝐺 satisfy the pre-condition for the small-model property. If not, MAGICPUSH would not be able Fig. 5. How MAGICPUSH verifies one candidate 𝐺.\n\n\n![image](images/10.1145_3589281.chunks/image_004.png)\n\nto guarantee 𝐺’s correctness and simply decides that 𝐺 fails. Then MAGICPUSH continues to check the verification target 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) on the symbolic table and returns fail or pass. The process for superset verification is similar, only to replace the pre-condition and the verification target.",
+    "blockRange": [
+      111,
+      116
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 Bounded verification with SMT solver",
+    "blockRange": [
+      117,
+      117
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Bounded verification with SMT solver"
+    ],
+    "text": "In this section we introduce how to verify 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) using symbolic execution. MAGICPUSH computes this equation on a symbolic table of fixed size, producing a logic formula to be solved using the SMT solver. This technique has been used in prior work [27, 56, 62 , 66] and we adapt it for data science operators. Specifically, we introduce two extra symbols, a NULL indicator associated with each cell value and a row-exist indicator associated with each row, and modify the symbolic execution to incorporate the computing of these two symbols.\n\nFig. 6. Demonstration of symbolic execution with NULL indicator and row-exist indicator.\n\nSymbolic table representation. We use symbols to represent values in a table rather than concrete values. To handle NULL values, we add a NULL-indicator, i.e., a symbol attached to each value to represent whether the value is not null, hence each cell is represented by a pair of symbols. An example shown in Figure 6(1), where symbols like v1,v2 represent column values and b1,b2 are NULL-indicators (b1 is true when v1 is not null, etc). We add another symbol associated with each row, row-exist, an indicator where true value means that the row exists. This indicator is true in the initial symbolic table and will be computed after applying filter 𝐹 or 𝐺.\n\nRunning filters. As filters are running on a symbolic table instead of a concrete table, whether a row survives a filter is computed from symbols of that row. As we introduce additional row-exist symbol, running filter simply resets this symbol, as an example shown in Figure 6(5): after running filter 𝐺, revenue>1000, the row-exist symbol is updated to an expression like v2>1000 where v2 is the symbol representing the first row’s revenue.\n\n\n![image](images/10.1145_3589281.chunks/image_005.png)\n\n\n![image](images/10.1145_3589281.chunks/image_006.png)\n\nSymbolic operator execution. We build a Python interpreter with symbolic execution that allows running arbitrary UDF in Python syntax and implement each operator in Python. Different from standard symbolic program execution [60], MAGICPUSH computes NULL-indicator associated with each value. Specifically, at each computational byte-code like binary add, MAGICPUSH returns a pair of values: an if-else expression choosing from four potential results depending on the values of two inputs are NULL or not, and an expression as the result’s NULL-indicator. For instance, the yellow-shaded area in Figure 6(3) shows the computation of a binary max: MAGICPUSH returns a pair of expressions, the max of values v2,v4 when both are not null and true as NULL-indicator, or v2 when only v2 is not null and true as NULL-indicator, etc.\n\nThe row-exist symbol may affect NULL-indicator because rows in the symbolic table may not be present, so the actual NULL-indicator is the conjunction of both its original NULL-indicator and corresponding row-exist value. For instance, in Figure 6(6), when computing the max, the actual NULL-indicator used for revenue v2 becomes b2 && v2>1000, and similarly for v4.\n\nChecking 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )). The equivalence checking examines pair of values in every cell in the output symbolic table after running 𝐹 (𝑂𝑝 (𝑇 )) and 𝑂𝑝 (𝐺 (𝑇 )) to see whether they are equivalent using the constraint solver. Due to the presence of NULL-indicator, the two cells are equal only when their NULL-indicators are equal, and their values are equal when the NULL-indicator is true (i.e., their values only matter when not null). Presented formally, two cells, represented by (𝑣, 𝑏) and (𝑣′, 𝑏′) are equal when 𝑏 == 𝑏′ ∧ (𝑏 → 𝑣 == 𝑣′).",
+    "blockRange": [
+      118,
+      126
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 Extending to full verification",
+    "blockRange": [
+      127,
+      127
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Extending to full verification"
+    ],
+    "text": "The verification using SMT solver is bounded, and in this section, we introduce how to extend it to a full verification using pre-condition. Briefly, we find pre-condition for small model property (SMP) [46, 47]: as long as 𝑂𝑝, 𝐹 and 𝐺 satisfy the pre-condition, verification of 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) on a small, finite-size table yields a full verification. Furthermore, the pre-condition is an expression to be computed from 𝐹 , 𝑂𝑝, and 𝐺, and itself also satisfies SMP. With such a pre-condition, we are able to obtain a full verification by merely checking the pre-condition, then 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) on the small, finite-size symbolic table.\n\nThe magic behind such a pre-condition is that it enables inductive proofs of 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )). When the pre-condition is satisfied, and the equivalence holds on all tables 𝑇 where \\|𝑇 \\| ≤ 𝑁 , we can prove that it holds on all tables 𝑇 ′ where \\|𝑇′ \\| = 𝑁 + 1. With such proof, we only need to show the equivalence on the base case, i.e., a table with a small number of rows, and the inductive proof guarantees the correctness of all tables.\n\nThese pre-condition varies across operators; we summarize core operators into 6 categories with their pre-conditions and base-case table size listed in Table 2. Due to the limited space, we only sketch the proof for three categories, including the inductive proof for 𝐹 (𝑂𝑝 (𝑇 )) = 𝑂𝑝 (𝐺 (𝑇 )) and a proof showing that the pre-condition itself satisfies SMP. The complete proof is implemented in Coq [1] (an interactive proof assistant) and released at [13]. Superset verification (𝐹 (𝑂𝑝 (𝑇 )) = 𝐹 (𝑂𝑝 (𝐺 (𝑇 )))) is similar only with different pre-conditions, which are listed in Table 2.",
+    "blockRange": [
+      128,
+      130
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2.1 Row-to-row transformation. Pre-condition: None",
+    "blockRange": [
+      131,
+      131
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.1 Row-to-row transformation. Pre-condition: None"
+    ],
+    "text": "Row-to-row transformation requires no pre-condition because it processes each row individually. This is the simplest case and has been discussed in prior work [46, 47]. We use it to provide a context to help understand the proofs of other operators. We break 𝑇 ′ into table 𝑇1 of 𝑁 rows and another table with only one row 𝑟𝑁 +1 (i.e., 𝑇 ′ = 𝑇1 + {𝑟𝑁 +1 } where + is table union), hence:\n\n𝐹 (𝑂𝑝 (𝑇′ ) ) = 𝐹 (𝑂𝑝 (𝑇1 ) + 𝑂𝑝 ( {𝑟𝑁 +1 } ) )\trow processed individually\n\n= 𝐹 (𝑂𝑝 (𝑇1 ) ) + 𝐹 (𝑂𝑝 ( {𝑟𝑁 +1 } )\tfilter processed individually\n\n(1)\n\n= 𝑂𝑝 (𝐺 (𝑇1) ) + 𝑂𝑝 (𝐺 ( {𝑟𝑁 +1 } ) ) inductive assumption\n\n= 𝑂𝑝 (𝐺 (𝑇1 + {𝑟𝑁 +1 } ) ) = 𝑂𝑝(𝐺 (𝑇 ′ ) ) filter processed individually\n\nTherefore we have shown that the equivalence 𝐹 (𝑂𝑝 (𝑇 ′)) = 𝑂𝑝 (𝐺 (𝑇 ′)) holds on any table 𝑇 ′ of size 𝑁 + 1.",
+    "blockRange": [
+      132,
+      138
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2.2 Aggregate. Pre-condition:",
+    "blockRange": [
+      139,
+      139
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:"
+    ],
+    "text": "(1) Aggregation func 𝐴𝑔𝑔𝑟 is associative and commutative.\n\n(2) ∀𝑇 , \\|𝑇 \\| = 𝑘, 𝑘 ≥ 2, ∃𝑇𝑥 , \\|𝑇𝑥 \\| = \\|𝑇 \\| − 1, 𝑠.𝑡 .𝐴𝑔𝑔𝑟 (𝑇 ) = 𝐴𝑔𝑔𝑟 (𝑇𝑥 ).\n\n(3) ∀𝑈 , 𝑉 , 𝑈 ≠ ∅ ∧ 𝑉 ≠ ∅ ∧ 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 )) = ∅ ⇔ 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 )) = ∅ ∧ 𝐹 (𝐴𝑔𝑔𝑟 (𝑉 )) = ∅.\n\n(4) ∀𝑈 , 𝑉 , 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 )) ≠ ∅ ∧ 𝐺 (𝑉 ) = ∅ ⇒ 𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) = 𝐴𝑔𝑔𝑟 (𝑈 ).",
+    "blockRange": [
+      140,
+      143
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:",
+      "(4) ∀𝑈 , 𝑉 , 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 )) ≠ ∅ ∧ 𝐺 (𝑉 ) = ∅ ⇒ 𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) = 𝐴𝑔𝑔𝑟 (𝑈 )."
+    ],
+    "text": "where 𝑇 ,𝑇𝑥 , 𝑈 , 𝑉 are tables and 𝐴𝑔𝑔𝑟 is an aggregation on table.\n\nThis category involves aggregating a set of rows into a single row. We explain these four conditions intuitively. First, the 𝐴𝑔𝑔𝑟 function is associative and commutative, meaning the order of rows has no effect on the aggregation result. Second, the for every table with ≥ 2 rows, there always exists a smaller table (whose content may be completely different) that computes the same aggregation result. Third, when a table’s aggregation result does not pass 𝐹 , any of its non-empty subset’s aggregation does not pass 𝐹 either; and reversely, when two table’s aggregation both fail 𝐹 , their union’s aggregation will not pass 𝐹 . Fourth, if a table’s aggregation passes 𝐹, its subset that fails on 𝐺 has no effect on the aggregation result.\n\nWe first show the inductive proof with goal 𝐹 (𝐴𝑔𝑔𝑟 (𝑇 ′)) = 𝐴𝑔𝑔𝑟 (𝐺 (𝑇 ′)). We discuss three cases:",
+    "blockRange": [
+      144,
+      146
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:"
+    ],
+    "text": "1) 𝐴𝑔𝑔𝑟 (𝑇 ′) passes filter 𝐹 ; 2) we split rows in 𝑇 ′ into 𝑈 and 𝑉 by whether they passes 𝐺, and none passes 𝐺; 3) some rows in 𝑇 ′ passes 𝐺. The proof is as follow.",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:",
+      "1) 𝐴𝑔𝑔𝑟 (𝑇 ′) passes filter 𝐹 ; 2) we split rows in 𝑇 ′ into 𝑈 and 𝑉 by whether they passes 𝐺, and none passes 𝐺; 3) some rows in 𝑇 ′ passes 𝐺. The proof is as follow."
+    ],
+    "text": "if 𝐴𝑔𝑔𝑟 (𝑇 ′ ) does not pass 𝐹\n\n𝐹 (𝐴𝑔𝑔𝑟 (𝑇 ′ ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑇 + {𝑟 } ) ) split 𝑇 ′: 𝑇 ′ = 𝑇 + {𝑟 } 1 𝑁 +1 1 𝑁 +1 = 𝐹 (𝐴𝑔𝑔𝑟 (𝑇1 ) ) + 𝐹 (𝐴𝑔𝑔𝑟 ( {𝑟𝑁 +1 } ) ) pre-condition(3), each is ∅ = 𝐴𝑔𝑔𝑟 (𝐺 (𝑇1 ) ) + 𝐴𝑔𝑔𝑟 (𝐺 ( {𝑟𝑁 +1 } ) ) inductive assumption ′ = 𝐴𝑔𝑔𝑟 (𝐺 (𝑇1 + {𝑟𝑁 +1 } ) ) = 𝐴𝑔𝑔𝑟 (𝐺 (𝑇 ) ) aggregate ∅s distributive\n\nif 𝐴𝑔𝑔𝑟 (𝑇′ ) passes 𝐹 and 𝑉 ≠ ∅\n\n′\t(2)\n\n𝐹 (𝐴𝑔𝑔𝑟 (𝑇 ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 ) ) pre-condition(4) = 𝐴𝑔𝑔𝑟 (𝐺 (𝑈 ) ) inductive assumption ′ = 𝐴𝑔𝑔𝑟 (𝐺 (𝑈 + 𝑉 ) ) = 𝐴𝑔𝑔𝑟 (𝐺 (𝑇 ) ) 𝐺 (𝑉 ) = ∅\n\nif 𝐴𝑔𝑔𝑟 (𝑇′ ) passes 𝐹 and 𝑉 == ∅\n\n𝐹 (𝐴𝑔𝑔𝑟 (𝑇′ ) ) = 𝐴𝑔𝑔𝑟 (𝑇′ )\tcase condition\n\n= 𝐴𝑔𝑔𝑟 (𝐺 (𝑇′ ) )\tcase condition\n\nFurthermore, these pre-conditions should hold on any-size tables. Next, we prove that they satisfy SMP themselves. We similarly show an inductive proof, where for each pre-condition, assume it holds on all tables of size ≤ 𝑁 and proves it holds on 𝑇 ′ of size 𝑁 + 1.\n\nWe skip pre-condition(1) as associativity and commutativity satisfy SMP trivially. The proof for pre-condition(2)(3)(4) is shown in Equation(3)(4)(5), respectively. We present the main idea behind the proof and skip corner cases (e.g., when \\|𝑈 \\| ≤ 2) due to limited space. We provide the complete proof in [13].\n\n136:12\tCong Yan, Yin Lin, and Yeye He\n𝐴𝑔𝑔𝑟 (𝑇 ′ ) = 𝐴𝑔𝑔𝑟 (𝑇1 ) ◦ 𝐴𝑔𝑔𝑟 ( {𝑟𝑁 +1 } ) split 𝑇 ′: 𝑇′ = 𝑇1 + {𝑟𝑁 +1 }\n= 𝐴𝑔𝑔𝑟 (𝑇1𝑥 ) ◦ 𝐴𝑔𝑔𝑟 ( {𝑟𝑁 +1 } ) \\|𝑇1𝑥 \\| = \\|𝑇1 \\| − 1, inductive assumption (3)\n= 𝐴𝑔𝑔𝑟 (𝑇1𝑥 + {𝑟𝑁 +1 } )\tset 𝑇𝑥′ = 𝑇1𝑥 + {𝑟𝑁 +1 }, \\|𝑇𝑥′ \\| = \\|𝑇′ \\| − 1\ndirection ⇒, assume 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) = ∅\n⇒∃𝑈𝑥 , \\|𝑈𝑥 \\| = \\|𝑈 \\| − 1 ∧ 𝐴𝑔𝑔𝑟 (𝑈 ) = 𝐴𝑔𝑔𝑟 (𝑈𝑥 )\tpre-condition(2)\n⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈𝑥 + 𝑉 ) ) = ∅ ⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈𝑥 ) ) = ∅ ∧ 𝐹 (𝐴𝑔𝑔𝑟 (𝑉 ) ) = ∅ assumption inductive assumption\n⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈 ) ) = ∅ ∧ 𝐹 (𝐴𝑔𝑔𝑟 (𝑉 ) ) = ∅ definition of 𝑈𝑥 (4)\ndirection ⇐, assume 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑉 ) ) = ∅\n⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈 ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑈𝑥 ) ) = ∅ ⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈𝑥 + 𝑉 ) ) = ∅ ⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) = ∅\tassumption inductive assumption definition of 𝑈𝑥\nassume 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) ≠ ∅ ∧ 𝐺 (𝑉 ) = ∅\n⇒∃𝑈𝑥 , \\|𝑈𝑥 \\| = \\|𝑈 \\| − 1 ∧ 𝐴𝑔𝑔𝑟 (𝑈 ) = 𝐴𝑔𝑔𝑟 (𝑈𝑥 ) pre-condition(2)\n⇒𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) = 𝐹 (𝐴𝑔𝑔𝑟 (𝑈𝑥 + 𝑉 ) ) ≠ ∅ assumption, definition of 𝑈𝑥 (5)\n⇒𝐴𝑔𝑔𝑟 (𝑈𝑥 ) = 𝐴𝑔𝑔𝑟 (𝑈𝑥 + 𝑉 ) induction assumption\n⇒𝐴𝑔𝑔𝑟 (𝑈 ) = 𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) definition of 𝑈𝑥\n4.2.3 RowIterPipeline. Pre-condition:\n(1) ∀ row 𝑟𝑙 which is the input to the UDF, each operator in the subpipeline in UDF satisfies SMP\nwhen treating 𝑟𝑙 as a constant value.\n(2) ∀ row 𝑟𝑙 , table 𝑇𝑟𝑖 which are the UDF’s input, 𝐺𝑙 ({𝑟𝑙 }) = ∅ ⇒ 𝐹 (𝑂𝑝 ({𝑟𝑙 },𝑇𝑟1, ...)) = ∅.\n(3) ∀ row 𝑟𝑙 , table 𝑇𝑟 𝑖 which are the UDF’s input, 𝐺𝑙 ({𝑟𝑙 }) = {𝑟𝑙 } ⇒ 𝐹 (𝑂𝑝 ({𝑟𝑙 },𝑇𝑟1 , ...)) =\n𝑂𝑝 ({𝑟𝑙 }, 𝐺1 (𝑇𝑟1 ), ...).\nThis category represents a type of UDF that takes each row of one table (we call it the left table) and some other tables (the right tables) as input and outputs a new row. We assume the computation inside the UDF can be represented as a subpipeline, with an example shown in Figure 3. Intuitively, the first pre-condition says that when treating the row from the left table as a constant, the UDF becomes a subpipeline that takes only the right tables as input, and each operator in the subpipeline satisfies SMP. The second pre-condition says that, if a row in the left table 𝐺𝑙 , the output of case when right table on the subpipeline is correct.\t𝑟𝑙 with any right table does not pass 𝑟𝑙 passes 𝐺𝑙 , then treating 𝑟𝑙 as a constant value, the pushdown of the predicate on the\t𝐹 . The third pre-condition deals with the\t𝑟𝑙 does not pass its filter\nWe first show the inductive proof with goal 𝐹 (𝑂𝑝 (𝑇 ′,𝑇′ , ...)) = 𝑂𝑝 (𝐺 (𝑇 ′), 𝐺 (𝑇 ′ ), ...). Because\n𝑙 𝑟1 𝑙 𝑙 1 𝑟1\neach row in the left table is processed individually, following the reasoning of row-to-row trans-\nformation, as long as we show proof for the table of size 1 for the left table, the proof holds for\n𝑇𝑙 of any size. We mainly focus on the proof of the right table (assuming only 1 table for simple\nillustration), and discuss two cases when the single-row 𝑟𝑙 in the left table passes/fails filter 𝐺 𝑙 .\nif 𝑟𝑙 passes 𝐺𝑙\n𝐹 (𝑂𝑝 ( {𝑟𝑙 },𝑇𝑟′ ) ) = 𝑂𝑝 ( {𝑟𝑙 }, 𝐺𝑟 (𝑇′𝑟 ) ) pre-condition(3)\n= 𝑂𝑝 (𝐺𝑙 ( {𝑟𝑙 } ), 𝐺𝑟 (𝑇′𝑟 ) ) assumption 𝑟𝑙 passes 𝐺𝑙\n(6)\nif 𝑟𝑙 does not pass 𝐺𝑙\n𝐹 (𝑂𝑝 ( {𝑟𝑙 },𝑇𝑟′ ) ) = ∅ pre-condition(2)\n= 𝑂𝑝 (𝐺𝑙 ( {𝑟𝑙 } ), 𝐺𝑟 (𝑇′𝑟 ) ) 𝑂𝑝 returns ∅ as no row input provided\nNext, we show that these pre-conditions satisfy SMP themselves. The first pre-condition is trivial as it is checking SMP itself. For (2)(3), as each operator in a subpipeline satisfies SMP, the pushdown Proc. ACM Manag. Data, Vol. 1, No. 2, Article 136. Publication date: June 2023.\n\nTable 2. Pre-conditions for each category (including equivalence and superset), base-case table size, and whether they allow black-box functions. “Category” corresponds to operators as shown in Table 1.",
+    "blockRange": [
+      148,
+      159
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0030",
+    "type": "table",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:",
+      "1) 𝐴𝑔𝑔𝑟 (𝑇 ′) passes filter 𝐹 ; 2) we split rows in 𝑇 ′ into 𝑈 and 𝑉 by whether they passes 𝐺, and none passes 𝐺; 3) some rows in 𝑇 ′ passes 𝐺. The proof is as follow."
+    ],
+    "text": "| Category | Embedded UDF | Allow black-box function in UDF? | Equivalence pre-condition | Superset pre-condition | Base-case table size 𝑛 |\n| --- | --- | --- | --- | --- | --- |\n| ROW-TO-ROW | row transform | Yes | None | None | 1 |\n| AGGREGATE | aggregation function | Yes if predicate includes only group-by cols | As listed in Section 4.2.2 | Equiv pre-condition (1)(2)(4)<br>(3)∀𝑈 , 𝑉 ,<br>𝐹 (𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) ) = ∅∧<br>𝐺 (𝑉 ) = ∅<br>⇒ 𝐹 (𝐴𝑔𝑔𝑟 (𝑈 ) ) = ∅. | 2,<br>\\# columns of output table for pivot |\n| ROW-EXPAND | convert one row into K rows | Yes | None | None | 1 |\n| TOPK | compare function | equivalence:No superset:Yes | ∀𝑇 , \\|𝐹 (𝑡𝑜𝑝𝐾 (𝑇 ) ) \\| < 𝐾 ⇒<br>(∀𝑟, 𝑟 ≤ 𝑚𝑖𝑛𝑈 𝐷𝐹 (𝑇 )<br>⇒ 𝐺 ( {𝑟 } ) = ∅). | None | K+1 |\n| LEFTOUTERJ | join predicate | Yes | (1)∀𝑡𝑙, 𝑡𝑟 ,𝑇𝑟 , 𝐹 (𝐿𝐽 ( {𝑡𝑙}, {𝑡𝑟 } ) ) = ∅, 𝑝𝑟𝑒𝑑 𝑗(𝑡𝑙 , 𝑡𝑟 ) = True ⇒ 𝐹 (𝐿𝐽 ( {𝑡𝑙 },𝑇𝑟 ) ) = ∅<br>(2)∀𝑡𝑙, 𝑡𝑟 , 𝐹 (𝐿𝐽 ( {𝑡𝑙}, {𝑡𝑟 } ) ) ≠ ∅, 𝑝𝑟𝑒𝑑 𝑗(𝑡𝑙 , 𝑡𝑟 ) = True ⇒ 𝐺𝑟 ( {𝑡𝑟 } ≠ ∅ | Equivalence pre-condition(2) | 2 |\n| SUBPIPELINE | (df)\\*-transform | Yes if all subpipeline op allows BB func | Each operator in subpipeline satisfies SMP. | same as equivalence pre-condition | 𝑚𝑎𝑥 (𝑛) of subpipeline operators |\n| ROW-ITER-PIPELINE | (row+(df)\\*)- transform | Yes if all subpipeline op allows BB func | As listed in Section 4.2.3 | same as equivalence pre-condition | 𝑚𝑎𝑥 (𝑛) of subpipeline operators |",
+    "blockRange": [
+      160,
+      160
+    ],
+    "page": 13,
+    "table": {
+      "rows": 8,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "4.2.2 Aggregate. Pre-condition:",
+      "1) 𝐴𝑔𝑔𝑟 (𝑇 ′) passes filter 𝐹 ; 2) we split rows in 𝑇 ′ into 𝑈 and 𝑉 by whether they passes 𝐺, and none passes 𝐺; 3) some rows in 𝑇 ′ passes 𝐺. The proof is as follow."
+    ],
+    "text": "of the entire subpipeline also satisfies SMP because the process of pushdown for each operator is independent.",
+    "blockRange": [
+      161,
+      161
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 Handling uninterpretable functions",
+    "blockRange": [
+      162,
+      162
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Handling uninterpretable functions"
+    ],
+    "text": "Library functions are widely used in pipeline UDFs, particularly UDFs written in Python in which rich libraries are available. It would be a huge work to interpret each library function in verification. Fortunately, sometimes a library function can go through verification without actually computing it. For instance, an RowTransform operator that assigns a new column day to a table computing dayofweek from an original column date (df.day=dayofweek(df.date)), and an 𝐹 on its output that selects weekends (df.day in [6,7]). MAGICPUSH will generate a candidate 𝐺 dayofweek(date) in [6,7]. Leveraging uninterpreted function [19] in the SMT solver, MAGICPUSH is able to verify 𝐺’s correctness presented by the expression (dayofweek(date)) in [6,7]==dayofweek(date) in [6,7] (the left-hand side is the computed row-exist symbol of 𝐹 (𝑂𝑝 (𝑇 )) and the right-hand side 𝑂𝑝 (𝐺 (𝑇 ))) without unboxing dayofweek.\n\nHowever, not all black-box functions can remain unboxed and may need to be computed to verify for some operators. For example, pre-condition(4) of group-by requires checking 𝐴𝑔𝑔𝑟 (𝑈 + 𝑉 ) = 𝐴𝑔𝑔𝑟 (𝑈 ). We assume 𝑈 and 𝑉 are single-row tables with one column represented by 𝑣𝑢 and 𝑣𝑣 for ease of explanation, and 𝑓 is a black-box aggregation function. Verifying this pre-condition checks expression 𝑓 (𝑓 (𝑣𝑖𝑛𝑖𝑡 , 𝑣𝑢 ), 𝑣𝑣 ) = 𝑓 (𝑣𝑖𝑛𝑖𝑡 , 𝑣𝑢 ), where the left-hand side calls 𝑓 twice while the right-hand side calls 𝑓 once. This expression cannot be verified unless 𝑓 is computed, and MAGICPUSH will return “fail” in this case. Although whether a black-box function is allowed depends on the verification, we summarize when it is empirically allowed in Table 2.",
+    "blockRange": [
+      163,
+      164
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 Predicate search",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search"
+    ],
+    "text": "We now introduce how to search for candidate predicate 𝐺. Because of the cost to verify each 𝐺, we cannot afford to try all possible candidates. Instead, MAGICPUSH enumerates candidates following their selectivity and stops when it finds a correct one. Doing so would return the most selective 𝐺 without verifying all candidates.\n\nThe challenge is to have good coverage such that the best correct 𝐺 is included and enumerated as early as possible without wasting verifying too many incorrect candidates. MAGICPUSH obtains predicate components from 𝐹 and 𝑂𝑝, then synthesizes candidate 𝐺 by composing these components using conjunction and disjunction. We do not assume knowing predicate cardinality, so MAGICPUSH approximates the selectivity order using the number of conjunctions and literals (i.e., comparisons) in conjunction.\n\n4.4.1 Extracting predicate components. MAGICPUSH first extracts components from 𝐹 . As operators can change table schema (e.g., changing column type, renaming columns, pivot table, etc.), 𝐹 usually cannot be directly pushed to the input table as it may contain newly produced columns that do not exist in the input tables. These new columns are usually computed from some columns in the input table, so carefully replacing them with corresponding input columns can often lead to a legitimate candidate 𝐺. Therefore MAGICPUSH builds a mapping between output columns and related input columns based on the operator semantics, and replaces each newly-generated column 𝑐′ in 𝐹 according to the mapping:\n\n• 𝑐′ directly maps to exactly one input table column 𝑐, like in column-renaming operator, then replace 𝑐′ with 𝑐.\n\n• 𝑐′ maps to input columns by an expression, e.g., setting a new column by an UDF like (df.revenue=df.price\\*df.quantity, then replace 𝑐′ with the expression. If the UDF contains other vari- ables than table fields and constants (e.g., group-by’s accumulative variable v in Figure 1(2)(3)(4)), MAGICPUSH extracts sub-expressions that compute over only table fields and constants (e.g.,",
+    "blockRange": [
+      166,
+      170
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to input columns by an expression, e.g., setting a new column by an UDF like (df.revenue=df.price*df.quantity, then replace 𝑐′ with the expression. If the UDF contains other vari- ables than table fields and constants (e.g., group-by’s accumulative variable v in Figure 1(2)(3)(4)), MAGICPUSH extracts sub-expressions that compute over only table fields and constants (e.g.,"
+    ],
+    "text": "row.revenue and row.quantity\\*row.price in Figure 1(4) but not max(v, row.revenue), and produces a\n\nset of components each replacing 𝑐′ with one expression.",
+    "blockRange": [
+      171,
+      172
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search"
+    ],
+    "text": "• 𝑐′ maps to no columns, like DropColumn operator, then remove any comparison or sub- expression in 𝐹 containing 𝑐′. Removing comparison is done by replacing that comparison with true; if no expression/comparison except true is left after removing, MAGICPUSH adds a false predicate as component.\n\n• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺.",
+    "blockRange": [
+      173,
+      174
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "4.4.2 Synthesizing candidate 𝐺. The algorithm to combine components to produce candidate 𝐺 is shown in Algorithm 1. After extracting components (Line 1-2), MAGICPUSH first returns a “shortcut”: a candidate that we observe frequently to be the most selective and correct 𝐺 (Line 4-7). This shortcut is computed as follows: if we cannot extract components from 𝑂𝑝, then we return the Algorithm 1 Combining Predicate Components",
+    "blockRange": [
+      175,
+      175
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0039",
+    "type": "table",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "|  | 1: procedure CANDIDATEGEN(𝐹,𝑂𝑝) |\n| --- | --- |\n| 2: | comps1 ← EXTRACTFROMF(𝐹 ,𝑂𝑝) |\n| 3: | comps2 ← EXTRACTFROMOP(𝐹,𝑂𝑝) |\n| 4: | if len(comps2) == 0 then |",
+    "blockRange": [
+      176,
+      176
+    ],
+    "page": 15,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "5:\tyield comps1[0]\n\n6: else",
+    "blockRange": [
+      177,
+      178
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "| 7: | yield comps1[0] ∧ (∧(EXTRACTNONCONFLICT(comps2))) ⋃ 8: components ← comps1 comps2 |\n| --- | --- |\n| 9: | conjunctions,candidates ← ∅ |\n| 10: | for subset𝑝 ∈ subset of conjunctions do |",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 15,
+    "table": {
+      "rows": 3,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "11:\tif not HASCONFLICTLITERAL(subset𝑝 ) then",
+    "blockRange": [
+      180,
+      180
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0043",
+    "type": "table",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "| 12: | conjunctions.add(∧(subset𝑝 )) |\n| --- | --- |\n| 13: | sort conjunctions by the number of literals in desc order |\n| 14: | for subset𝑗 ∈ subset of conjunctions do |\n| 15: | if not DUPLICATED(candidates,subset𝑗 ) then |\n| 16: | candidates.add(∨ subset𝑗 ) |\n| 17: | yield ∨(subset𝑗 ) |",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 15,
+    "table": {
+      "rows": 6,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Predicate search",
+      "• 𝑐′ maps to a set of columns 𝑐1, 𝑐2, ..., e.g., unpivot shown in Figure 2(2) where the revenue column maps to column 2005 and 2006 in the input table), then MAGICPUSH replaces 𝑐′ with 𝑐𝑖 and generates two components by combining all replaced expressions using disjunction or conjunction. MAGICPUSH then extracts components from the operator itself as it may contain predicates that can also be pushed to 𝐺. For instance, the branch condition selecting weekends in Figure 1(3) can be pushed down to the input. MAGICPUSH extracts every branch condition in the UDF (discarding comparisons that contain anything other than table fields and constants), and uses each branch condition as well as its negation (e.g., both row.weekday in [6,7] and !(row.weekday in [6,7]) as two components. It also extracts predicates from the operator if it is a Filter operator as a component. The above process can produce a set of components, and next, we show how MAGICPUSH combines them into a candidate 𝐺."
+    ],
+    "text": "rewritten 𝐹 (by replacing newly-generated column 𝑐′ as described in Section 4.4.1) alone as a candidate (Line 5); otherwise, return a conjunction of the rewritten 𝐹 and components extracted from 𝑂𝑝 (Line 7). When conjuncting, we take only a branch condition 𝑙 when both 𝑙 and ¬𝑙 are included to avoid conflicting literals.\n\nThen MAGICPUSH falls back to the enumeration procedure after the shortcut. It first enumerates all possible conjunctions of literals from components (Line 10-12). For each subset of components, if it does not contain conflicts (e.g., 𝑙 and ¬𝑙), then MAGICPUSH conjuncts components in the subset and adds it to conjunctions list. Then MAGICPUSH sorts the conjunctions list by the number of literals (Line 13): doing so allows choosing conjunctions with more literals first in the next loop. After sorting, MAGICPUSH produces candidates by enumerating subsets of conjunctions list (Line 14-17) and disjuncting each subset. In this loop, we choose the subset with fewer elements first following the order of the conjunctions list. That is, if conjunctions has 3 elements 𝑎 ∧ 𝑏, 𝑎, 𝑏, MAGICPUSH returns one-element disjunction 𝑎 ∧ 𝑏 first, next 𝑎, 𝑏, then multi-element disjunction like 𝑎 ∨ 𝑏.",
+    "blockRange": [
+      182,
+      183
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0045",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 PREDICATE PUSHDOWN FOR PIPELINE",
+    "blockRange": [
+      184,
+      184
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "5 PREDICATE PUSHDOWN FOR PIPELINE"
+    ],
+    "text": "In this section, we introduce how MAGICPUSH pushes any predicate in the middle of a pipeline to its input, particularly when dataflow diverges or is conditionally executed. We also introduce the pushdown procedure for operators containing subpipeline like GroupedMap and RowIterPipeline.",
+    "blockRange": [
+      185,
+      185
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0047",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 Pushing through dataflow",
+    "blockRange": [
+      186,
+      186
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Pushing through dataflow"
+    ],
+    "text": "We first look at the basic scenario where each operator has one input and one output, as shown in Figure 7(1). MAGICPUSH decides the pushdown for each individual operator from the last operator to the first along the data flow: it first finds 𝐺2 given the last operator 𝑂𝑝2 and filter 𝐹 , where 𝐺2 works on 𝑑 𝑓2, the output table produced by the prior operator 𝑂𝑝1. Then MAGICPUSH pushes 𝐺2 through 𝑂𝑝1 and obtains 𝐺1, the filter on the input table 𝑑 𝑓1. If any 𝐺 obtained on any operator is a superset pushdown, then we keep the original filter 𝐹 in the pipeline, otherwise, 𝐹 would be removed.\n\nFig. 7. Handling multi up/down-stream and branches.\n\nWhen an operator has multiple upstreams like an innerjoin, MAGICPUSH naturally finds the predicate for each table when deciding predicate pushdown as it searches for 𝐺𝑖 on each table 𝑇𝑖\n\nand verifies 𝐹 (𝑂𝑝 (𝑇1,𝑇2, ...)) = 𝑂𝑝 (𝐺1 (𝑇1), 𝐺2 (𝑇2), ...).\n\nIn the case of multiple-downstream where the output of one operator is used by multiple downstream operators, as shown in Figure 7(3). After deciding pushdown for operator 𝑂𝑝2 and 𝑂𝑝3\n\nand obtaining 𝐺2 and 𝐺3 correspondingly, the output filter of their common upstream operator 𝑂𝑝1\n\nbecomes 𝐺2 ∨𝐺3, as the table 𝑑 𝑓1 should contain the data for both 𝑂𝑝2 and 𝑂𝑝3 after filtering, hence taking disjunction. Then MAGICPUSH pushes 𝐺2 ∨ 𝐺3 through 𝑂𝑝1. Note that the result pipeline needs to be changed by adding filter 𝐺2 before 𝑂𝑝2 and 𝐺3 before 𝑂𝑝3 because the 𝑑 𝑓 1 contains rows for both 𝑂𝑝2 and 𝑂𝑝3 and needs to split to send corresponding rows to each downstream operator.\n\nWhen the pipeline contains conditional branches, as illustrated in Figure 7(4), MAGICPUSH similarly takes the disjunction of predicates pushed from each path (i.e., 𝐺2 ∨ 𝐺3). This is because each path can be potentially taken, so a table entering both paths should include all data that might be used by either path.",
+    "blockRange": [
+      187,
+      194
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 Pushdown for operators with a subpipeline",
+    "blockRange": [
+      195,
+      195
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Pushdown for operators with a subpipeline"
+    ],
+    "text": "Unlike other operators, the search of 𝐺 for operators with a subpipeline follows the procedure to push the predicate through pipelines operator-by-operator until reaching the subpipeline’s input. The procedure is slightly modified for RowIterPipeline as it involves pushing down the predicate to the input row instead of the input table. We illustrate using the example from Figure 3, and the procedure is shown in Figure 8. First we split 𝐹 into two predicates: one involving 𝑐′ generated by the UDF (e.g., relative_rev!=0 where relative_rev is newly-generated) which is pushed down operator-by-operator till the inputs (e.g., resulting in quantity\\*price!=0 on table df and year==2006 on table df_old), and the remaining part of 𝐹 without 𝑐′ (e.g., year>=2008) is pushed directly to the left table. When the two pushed predicate, quantity\\*price!=0 and year>=2008, merges at table df, they are combined using conjunction or disjunction, producing two candidates 𝐺s to be verified. In this example, the conjunction is returned as it passes the verification for this subpipeline.",
+    "blockRange": [
+      196,
+      196
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 DISCUSSION AND LIMITATION",
+    "blockRange": [
+      197,
+      197
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "6 DISCUSSION AND LIMITATION"
+    ],
+    "text": "Unhandled operators. For some operators, predicates cannot be pushed through without ad- ditional effort and therefore cannot be handled by MAGICPUSH. These operators belong to three categories. First, if each row in the output relies on all rows from the input, like transpose and corr Fig. 8. Predicate pushdown with subpipeline.\n\n\n![image](images/10.1145_3589281.chunks/image_007.png)\n\n(which computes the correlation among columns), predicate filtering out any row in the input will lead to a different output. Second, if the operator is position sensitive, for instance, shift and rolling in which each output row is computed from its neighboring rows. No predicate can be pushed down as it would be impossible to keep neighboring rows using only predicate but not position index, which usually does not exist in tables. Third, if the operator’s output is nondeterministic, like sample, the correctness of pushdown can not be easily verified.\n\nUnhandled UDFs. MAGICPUSH is not able to handle a UDF if it 1) contains an uninterpretable function but verification requires computing the function, as discussed in Section 4.3; or 2) has a different input-output type than the one handled by MAGICPUSH (as listed in Table 1), like the mode aggregation that takes an additional state as input to keep the count of each distinct value. However, as we will see in the evaluation, such UDFs do not often appear in real-world pipelines built with Pandas API and our coverage is already >99% despite such limitations.\n\nCompleteness of MAGICPUSH. The verification of pushdown correctness is sound but incom- plete, as theoretically not all correct pushdown necessarily satisfies the small model property. For example, a GroupBy with a count aggregation does not meet pre-condition(2) listed in Section 4.2.2 as no smaller table would return the same count as a larger table, but some predicate might be pushed down through it. We work around count-like aggregation by adding a count column that stores a duplication factor of that row (which can be 0 or any value >= 1), and rewrite the count aggregation to accumulates the value in the count column (i.e., lambda v,row:v+row[’count’]). After the rewrite, pre-condition(2) can be satisfied and the correct pushdown with count aggregation will be returned by MAGICPUSH if exists. This rewrite has been used in prior work [62] to accelerate verification, and we leverage it to avoid missing a pushdown opportunity. Other than the count aggregation, we have not seen nor been able to find any other case that MAGICPUSH returns a false-negative result.\n\nGeneralizability. The operators and UDFs handled by MAGICPUSH are driven by our analysis of Pandas, SQL and Spark UDFs, which already achieve very high coverage on real-world pipelines (as we will show in Section 7). We do acknowledge that for new operators and UDFs outside of MAGICPUSH’s syntax, new pre-conditions need to be developed and proved, making it hard for MAGICPUSH to generalize to 100% of pipelines without additional efforts.",
+    "blockRange": [
+      198,
+      203
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 EVALUATION",
+    "blockRange": [
+      204,
+      204
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "7 EVALUATION"
+    ],
+    "text": "7.1 Experimental setup\n\n7.1.1 Query/Pipeline corpus. We evaluate MAGICPUSH on both relational queries (TPC-H [17]) and real-world data science pipelines. Because TPC-H queries have already been well optimized by existing systems, the goal is to see whether MAGICPUSH is able to achieve the same pushdown optimization. For real-world data pipelines, we evaluate on Jupyter Notebooks from GitHub that use Pandas library. We build a prototype parser that translates Python code with Pandas API into MAGICPUSH’s syntax described in Section 3. The parser includes three components: (1) a static analyzer to decide whether a Pandas API or UDF can be handled by MAGICPUSH (described later in Section 7.3) since a small fraction may not be handled like discussed in Section 6; (2) a parser that translates Python script into MAGICPUSH’s syntax; and (3) a code generator that produces optimized pipeline in Python. This parser currently parses 120 Pandas APIs with common non-UDF parameters and embedded UDF specified as lambda function [6].\n\n\n![image](images/10.1145_3589281.chunks/image_008.png)\n\nTo collect the data processed by these pipelines, we use the automatic notebook-replay technique introduced in AutoSuggest [67], We use the automatic notebook-replay technique introduced in AutoSuggest [67], and collected the trace of replay, i.e., the sequence of functions executed. We use the longest dataflow path in a notebook as the data processing pipeline, removing side paths like checking intermediate results. The final output of the pipeline is often used to build machine learning models or visualized to understand specific aspects of the data. We randomly sampled from replayable notebooks for coverage and performance evaluation: how many operators and UDFs can MAGICPUSH cover and how much performance gain can it obtain by pushing predicates down.\n\nMAGICPUSH is implemented in Python with Z3 [20] SMT solver, and the data science pipelines run in-memory with Pandas versioned 1.1.4. We perform our evaluations on a server with a 2.4GHz processor and 64GB memory.\n\n7.1.2 Baseline. We compare MAGICPUSH with PostgreSQL query optimizer on relational queries. We also construct a rule-based baseline where rules are collected from existing systems or prior research [11, 23, 31, 32 , 42 , 44, 49]. These rules cover all common relational operators and some popular non-relational operators, listed as follow.\n\n(1) If 𝑂𝑝 is a projection, then 𝐹 can be pushed through 𝑂𝑝; if 𝑂𝑝 renames columns while projection, 𝐹 can be pushed down by replacing column names correspondingly; if 𝑂𝑝 sets new a column with a UDF, 𝐹 can be pushed if it does not involve the new column, otherwise, replace the new column in 𝐹 with the UDF only if the UDF is an invertible function on a single column. However, prior work does not mention how to check if a function is invertible, so we check invertibility using SMT solver2 and simply treat it as not invertible if it contains black-box function [42, 44].\n\n(2) If 𝑂𝑝 is a groupby, push 𝐹 if all columns involved are group-by columns (same rule applies for distinct); if the aggregation is max(C) and 𝐹 is 𝑚𝑎𝑥𝐶 ≥ 𝑣 (where C is a column and v is a constant), then set 𝐺 to be 𝐶 ≥ 𝑣, and similarly for min aggregation [23, 42, 44].\n\n(3) If 𝑂𝑝 is an intersection, union or sorting operator, then 𝐹 can be directly pushed down [42, 44].\n\n(4) If 𝑂𝑝 is an equijoin and all columns in 𝐹 belong to one table, push 𝐹 to that table; if 𝐹 is in conjunctive normal form (CNF), then push the literals in CNF that involve only columns from one table; if the CNF involves literals involving columns from both tables, then keep 𝐹 to filter the join output and treat the pushed literals as additional predicates [11, 32, 42, 49].\n\n(5) If 𝑂𝑝 is an equijoin, 𝐹 in disjunctive normal form and each literal involves both tables (e.g.,",
+    "blockRange": [
+      205,
+      215
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "7 EVALUATION",
+      "(5) If 𝑂𝑝 is an equijoin, 𝐹 in disjunctive normal form and each literal involves both tables (e.g.,"
+    ],
+    "text": "predicate (n1.name==’NATION1’ & n2.name==’NATION2’) \\| (n1.name==’NATION2’ & n2.name==’NATION1’)\n\nin TPC-H Q7), add additional predicate to each table by rewriting 𝐹 to remove compar- isons on foreign columns (e.g., (n1.name==’NATION1’) \\| (n1.name==’NATION2’) to table n1 and (n2.name==’NATION1’) \\| (n2.name==’NATION2’) to table n2), while still keeping the original predi- cate after 𝑂𝑝 [11, 32].",
+    "blockRange": [
+      216,
+      217
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "7 EVALUATION"
+    ],
+    "text": "(6) If 𝑂𝑝 is a left outer join and 𝐹 only involve columns from the left table, push 𝐹 to the left table; if 𝐹 only involves the join column, push to both tables. Same for right join [11, 42].only involve columns",
+    "blockRange": [
+      218,
+      218
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "7 EVALUATION",
+      "(6) If 𝑂𝑝 is a left outer join and 𝐹 only involve columns from the left table, push 𝐹 to the left table; if 𝐹 only involves the join column, push to both tables. Same for right join [11, 42].only involve columns"
+    ],
+    "text": "2Because the operator is required to take only one column, so the UDF takes in a single value for each row, the check is\n\nsound.",
+    "blockRange": [
+      219,
+      220
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "7 EVALUATION"
+    ],
+    "text": "(7) If 𝑂𝑝 is a semi-join or anti-semi join (which corresponds to RowIterPipeline operator that returns a boolean value for each row to be used as filter) and all columns in 𝐹 belong to the left table, push 𝐹 to the left table [42].\n\n(8) If 𝑂𝑝 has subquery (i.e.,RowIterPipeline), push down the predicate in subquery that involve only tables in the subquery (e.g., r.name==’REGION’ in TPC-H Q2) but not tables from the outer query (e.g., p.partkey==ps.partkey in Q2 where p.partkey is from outer table part). Any predicate pushed to the table in the subquery will be disjuncted with other predicates on the same table obtained from the outer query [11, 23, 49].\n\n(9) If 𝑂𝑝 is a pivot or unpivot and all columns in 𝐹 are index columns, then 𝐹 can be pushed down [31].",
+    "blockRange": [
+      221,
+      223
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.2 Evaluation on TPC-H",
+    "blockRange": [
+      224,
+      224
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "7.2 Evaluation on TPC-H"
+    ],
+    "text": "We observe that existing system like PostgreSQL already pushes predicates down in the query plan, therefore in this experiment, we check whether MAGICPUSH is able to achieve the same optimization as PostgreSQL. We manually construct unoptimized query plans as follow: we ask PostgreSQL to generate a query plan, rewrite it into a pipeline, and then move all predicates in the query plan to their original position in the SQL query. Doing so often results in plans where joins operate on unfiltered tables, while other non-join predicates and aggregates are later executed on the joined result. We construct 18 unoptimized plans that are different from what PostgreSQL generated (except for Q1, Q6, Q14, and Q18 where predicates cannot be moved), and we ask MAGICPUSH and the baseline described in Section 7.1.2 to work on these unoptimized plans.\n\nBoth MAGICPUSH and the baseline are able to push down predicates properly for all 18 unopti- mized plans, producing the same plan as what PostgreSQL originally generated. It is not surprising for the baseline as many rules are particularly designed for relational queries like TPC-H. However, MAGICPUSH’s approach without any particular rule tailored to relational queries is still able to find and verify all the previously-discovered pushdown opportunities in TPC-H, including non-trivial pushdowns like adding additional predicates to optimize Q7 and Q19 (covered by rule\n\n(5)).",
+    "blockRange": [
+      225,
+      227
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0061",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.3 Coverage of real-world operators and UDFs",
+    "blockRange": [
+      228,
+      228
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "7.3 Coverage of real-world operators and UDFs"
+    ],
+    "text": "We randomly sample 1000 operators and 1000 UDFs to analyze the coverage ratio regarding the limitation discussed in Section 6. For UDFs, it cannot be covered by MAGICPUSH if it either has a different input-output type than specified in Table 1, or includes black-box functions not allowed other than scenarios listed in Table 2. For operators, it cannot be covered if it either belongs to unhandled operator types like transpose or embed uncovered UDFs.\n\nMAGICPUSH’s parser includes a static analyzer that checks whether a UDF can be handled by MAGICPUSH, which we leverage to examine MAGICPUSH’s UDF coverage. It analyzes the type of input and output to any UDF involved. Furthermore, it examines if any global variable is used in the UDF (e.g., the UDF in Figure 3 uses a global variable df_old) and treats these variables as UDF’s implicit input. To check for black-box functions, it compiles the UDF into bytecode to see if it uses any global variable that are imported library other than Pandas library (e.g., re.sub(...) where re is of type “module”), or if it contains any function call outside the list of python built-in functions [14] (e.g., x.strip() or unidecode(x) where both strip and unidecode are not built-in functions). Any non built-in library functions are treated as black-box functions.\n\nTable 3 shows the result. 99.7% UDFs can be handled by MAGICPUSH, only 3 include black-box functions in unsupported operators like GroupBy and RowIterPipeline. This does not mean that library functions are rarely used: indeed 18.7% UDFs call library functions, only that most are embedded in operators allowing uninterpretable functions like RowTransform, Filter and RowExpand.\n\n136:20\n\nCong Yan, Yin Lin, and Yeye He",
+    "blockRange": [
+      229,
+      233
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0063",
+    "type": "table",
+    "breadcrumb": [
+      "7.3 Coverage of real-world operators and UDFs"
+    ],
+    "text": "**Table 3. Coverage on 1000 sampled operators and UDFs.**\n\n|  | unhandled other input- unhandled covered operator output type black-box function |\n| --- | --- |\n| UDF Operator | 99.7% - 0% 0.3%<br>92.9% 6.7% 0% 0.4% |",
+    "blockRange": [
+      234,
+      234
+    ],
+    "page": 20,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0064",
+    "type": "table",
+    "breadcrumb": [
+      "7.3 Coverage of real-world operators and UDFs"
+    ],
+    "text": "**Table 4. Profile of 200 sampled pipelines.**\n\n|  | \\# input scaled original scaled operators data size data size running time running time |\n| --- | --- |\n| min max average median | 5 0.01MB 10MB 0.005sec 0.5sec 100 390MB 4GB 183sec 964sec17 22MB 0.9GB 2.6sec 35.2sec13 2.8MB 1GB 0.5sec 6.9sec |",
+    "blockRange": [
+      235,
+      235
+    ],
+    "page": 20,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "7.3 Coverage of real-world operators and UDFs"
+    ],
+    "text": "For operator coverage, 92.9% operators are covered and the rest are mainly unhandled operators that predicates cannot be pushed through.",
+    "blockRange": [
+      236,
+      236
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.4 Evaluation on real-world data pipelines",
+    "blockRange": [
+      237,
+      237
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "7.4 Evaluation on real-world data pipelines"
+    ],
+    "text": "To evaluate the actual performance gain, we sampled 200 pipelines that contain at least one Filter operator and can be compiled into MAGICPUSH’s syntax by our parser. Among them, 95 cannot be optimized because 1) the filters are invoked immediately after data loading (i.e., already “down” at loading) so there is no room for optimization, or 2) the predicate cannot be pushed down to data loading by by either MAGICPUSH or the baseline. We report the performance for the remaining 105 pipelines that can be optimized.\n\nTable 4 shows the profile of the sampled pipelines. The size of data processed by these pipelines ranges from 0.01MB to 390MB and the number of operators ranges from 5 to 100. Because many pipelines only process a small amount of data, the running time is short (a median of only 0.5sec) with a large variance. We further run them on scaled data where we duplicate each original input until reach 1GB.3 If the pipeline fails to run due to out-of-memory, we scale it down to 100MB or 10MB. Running on the scaled data takes longer (a median of 28sec) and the running time is more stable.\n\nFigure 9(a) shows the amount of data reduced by the pushed predicate, measured by row count. The result shows that pushdown opportunities are abundant in real-world pipelines: MAGICPUSH is able to push down predicate to the pipeline input for 105 pipelines while the baseline can optimize for a subset of 74. In 42 pipelines MAGICPUSH reduces more data than the baselines by 46% on average, up to 99% (variance=0.1). We compare the predicates after pushed down and find that in all cases MAGICPUSH’s predicate is either strictly more selective (i.e., conjuncting more comparisons) than the baseline (in 42 pipelines) or the same (in the remaining 63 pipelines), but never worse. Furthermore a statistical significance test on the data (where the null hypothesis states that MAGICPUSH is no better than baselines) produces a p-value of 1.4e-8, allowing us to reject the null hypothesis and showing a strong statistical significance of our results. This result shows that MAGICPUSH is able to discover all pushdown opportunities found by prior rules and often more opportunities where the baseline would miss due to the limited patterns.\n\n3Duplicating data ensures that UDFs can run successfully – alternatives such as mixing values sometimes makes the pipeline\n\nfail due to implicit dependency assumed on the data, e.g., “df.apply(lambda row: row[‘c1’]+row[‘c2’] if notnull(row[‘c1’]) else NULL)” assumes the value of column c2 is not NULL if c1 not NULL; mixing values randomly will likely crash the UDF.\n\nFig. 9. Improvement on real-world data pipelines; each point in x-axis represents a pipeline, sorted by the gap of row reduction between MAGICPUSH and the baseline in (a).\n\nFigure 9(b)(c) shows the end-to-end performance gain on both the original and scaled data. On the 42 pipelines where MAGICPUSH can further reduce data loading than baseline, it achieves better performance gain on 35 pipelines on the original data and 38 pipelines on the scaled data, further reducing pipeline running time by 10% on average (up to 53%, with a variance of 0.02) on the original data, and 26% on average (up to 99%, with a variance of 0.04) on the scaled data. The statistical significance tests on the two running time results are 𝑝 = 0.0013 and 𝑝 = 0.0001, respectively, again confirming the significance of our results.\n\nBecause we still load the entire data and use Pandas API to run the pushed filter, the filter itself often becomes slower after pushdown as it processes more data using the same API. The performance gain is only significant when the predicate is very selective such that other operators can be greatly accelerated. We expect the benefit to be much larger on systems that support processing predicates during data loading like Mison [45].\n\nIn a few cases pushing down predicate actually makes the pipeline slower when the predicate is not selective, or includes UDF that takes a long time to finish. Whether to push the predicate down or pull it up should depend on the cost estimation [44], which can be very challenging, particularly under the wide existence of library functions. We leave it as future work.",
+    "blockRange": [
+      238,
+      246
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.5 Case studies",
+    "blockRange": [
+      247,
+      247
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "7.5 Case studies"
+    ],
+    "text": "In addition to the non-trivial pushdowns listed in Section 2, we present more interesting cases observed from real-world pipelines.\n\nCase 1. Pushing predicates through outer joins is usually not straightforward. Listing 3 shows an example where the original code includes a left outer join (line 5) followed by a predicate 𝐹\n\ninvolving columns from both tables (line 7). This conjuntive predicate can be split and added to each table, which reduces about half of the data loaded. Different from inner join where such predicate 𝐹 can be pushed down directly (i.e., 𝐹 removed after pushdown), with left outer join the 𝐹 remains as the pushdown actually returns a superset. Whether a predicate can be pushed becomes even more challenging when null-value is involved. For instance, the predicate shown on Line 8 cannot be pushed down at all, since both joinable and non-joinable rows are both used in this predicate.\n\n\n![image](images/10.1145_3589281.chunks/image_009.png)\n\nListing 3. Pushdown with left join\n\n1 # corresponding G:\n\n2 df_2017 = df_2017 [ ' act_2017 ' ] >0.5\n\n3 df_2018 = df_2018 [ ' act_2018 ' ] >0.5\n\n4 # left outer join operator\n\n5 df = df_2017 . merge ( df_2017 , on = ' state ', how =' outer ')\n\n6 # predicate F to be pushed down\n\n7 df = df [( df [ ' act_2017 ' ] >0.5) & ( df [ ' act_2018 ' ] >0.5)]\n\n8 # df = df [( df . apply ( lambda r: r[' v_2017 '] if pd . isnull (r[ ' v_2018 ']) else r[' v_2018 ']) >1)]\n\nCase 2. MAGICPUSH handles many non-relational operators that has not been studied before, like the popular get_dummies operator that converts row into one-hot encoding (a common step in ML), with an example shown in Listing 4.\n\nListing 4. Pushdown with getdummies\n\n1 # corresponding G:\n\n2 df = df [ df [ ' status ' ]==' Left']\n\n3 # get_dummies operator\n\n4 dummy = df . get_dummies ( df [' status ' ])\n\n5 # predicate F to be pushed down\n\n6 count = dummy [ dummy [ ' Left ' ]==1]. count ()\n\nCase 3. Occasionally MAGICPUSH returns predicate that has the same selectivity as the baseline but more efficient when evaluated. Listing 5 shows one example which includes a row-transform operator (line 5) followed by a predicate 𝐹 (line 7) which involve rows being transformed earlier. MAGICPUSH is able to push 𝐹 down unchanged as the row-transformation does not affect the evaluation of 𝐹 and 𝐹 passes the verification. In contrast, the baseline always returns a predicate replacing the column in 𝐹 with the transformation using rule (a) (line 3), which is much slower. Three pipelines, as circled out in Figure 9(c), benefit from such more-efficient predicate, improving the performance by up to 25× compared to the baseline.\n\nListing 5. Pushdown returning simpler predicate\n\n1 # corresponding G:\n\n2 df = df [ df [ ' Country '] != 'U.S. ']\n\n3 # df = df [ df [' Country ']. replace (' HongKong ',' China ')!= ' U.S ']\n\n4 # row - transform operator\n\n5 df [ ' Country '] = df [ ' Country ']. replace ( ' HongKong ',' China' )\n\n6 # predicate F to be pushed down\n\n7 df = df [ df [ ' Country '] != 'U.S. ']",
+    "blockRange": [
+      248,
+      277
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0070",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.6 MAGICPUSH’s running time",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "7.6 MAGICPUSH’s running time"
+    ],
+    "text": "We present MAGICPUSH’s end-to-end running time to optimize a query or a pipeline (i.e., from taking a Python script to producing the optimized pipeline in Python) in Figure 10. It is very efficient, taking <0.2sec for TPC-H query (0.1sec on average) and <0.8sec for 98 pipelines (0.33sec on average).\n\nThere are only three “outlier” pipelines that MAGICPUSH takes a while to optimize, due to the complicated UDF and large symbolic table in verification. The slowest is due a UDF that contains 14 branch conditions, shown in Listing 6. The correct predicate 𝐺 is a disjunction of 2 branch condition picked from 14, and MAGICPUSH exhaustively tried over 1000 candidates before finding the correct one. The other two slow pipelines are due to the Pivot operators. Because for Pivot the base-case table size is the number of pivoted columns in the output table, when the output table is wide (over 30 columns in these pipelines), MAGICPUSH will verify on a large symbolic tables containing over 30 symbolic rows, leading to a slow verification. This can be accelerated by exploiting symmetry\n\nFig. 10. MAGICPUSH’s running time\n\namong symbolic rows to reduce the base-case table size proposed by Wang et. al. [62], and we leave this optimization as future work.\n\nListing 6. An UDF including many branch conditions\n\n\\# corresponding G:\n\ndf = df [ df . apply ( lambda row : ' Software ' in row [ ' CategoryGroup ']\n\nor ' Data ' in row [' CategoryGroup ' ])]\n\n\\# UDF\n\ndf [ ' Category '] = df . apply ( lambda row :\n\n' Finance ' if ' Finance ' in row [' CategoryGroup '] else\n\n' Software ' if ' Software ' in row [ ' CategoryGroup '] else\n\n... # other 12 similar branches\n\nelse ' Unknown ')\n\n\\# predicate F to be pushed down\n\ndf = df [( df [ ' Category ' ]== ' Software ') \\| ( df [ ' Category ' ]== ' Data ')]",
+    "blockRange": [
+      279,
+      294
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0072",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8 RELATED WORK",
+    "blockRange": [
+      295,
+      295
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "8 RELATED WORK"
+    ],
+    "text": "Predicate pushdown. Rules to pushdown predicate are used in nearly all database systems: Postgres [40], Spark [24 ], Synapse [48], SQL Server [34], Hadoop [35], Vertica [57], AnalyticDB [70], to name a few. Various new systems have been developed to leverage the power of predicate: Crystal [33] is a caching system incorporating query optimization like predicate pushdown, Qd- tree [69] leverages pushed predicate to better organize data on disk, FlexPushdownDB [68] explores pushdown on storage-disaggregation architecture, diP [42 ] shows how to use indexes to push additional predicate, Mison [45] implements an efficient JSON parser for data loading that leverages predicate. While predicate pushdown has been widely studied and supported in DBMS, MAGICPUSH extends its power to also optimize for ETL pipelines. Other work like SIA [74] shares similar optimization by synthesizing additional predicate on top of existing ones, but focuses only on predicate equivalence instead of pushdown equivalence over UDFs and operators.\n\nDataframe algebra, optimizations, and systems. Modin [52, 53] proposes dataframe algebra that captures commonality among various Pandas operators such that implementing a few core operators can cover a wide range of APIs. This algebra is also helpful in deciding a decomposed execution of an operator to run it in parallel. We also propose core operators summarized based on logical functionalities for predicate pushdown, compared to Modin’s summarized from shared implementation.\n\nDataframe systems are becoming increasingly prevalent due to the popularity of Pandas in EDA: Koalas [4] runs Pandas on Spark, Dask [2] scales in-memory Pandas with multi-threads, Modin [53] parallelizes operator execution with Ray, Ibis [3] translates Pandas APIs into a few database backends, MagPie [41] decides which backend to choose in a cloud environment. These systems scale out the execution of each single operator or running it on a relational database. As MAGICPUSH optimizes operator execution order, it is orthogonal to these systems and can be combined together (e.g., applying MAGICPUSH first to reorder operators before running on optimized dataframe systems) to improve pipeline performance.\n\n\n![image](images/10.1145_3589281.chunks/image_010.png)\n\nDeciding query equivalence. SQL query equivalence is a problem that has been extensively studied in the database theory community [25, 29, 30]. Recently Chu et al. [28] proposes formalizing queries with U-semiring and built Cosette with Coq to search for equivalence proof. Many other systems apply or improve Cosette: WeTune [65 ] discovers rewrite rules from a workload and verifies these rules automatically, SPEC [73, 75] extends to verify queries with different structures by trying to “normalize” the query structure, and also extends U-semiring formalization to handle NULL values. These techniques show great potential for various query optimization but are restricted to relational operators and cannot be extended to UDFs. Furthermore, each query pair to be checked often requires a distinct proof, making full automatic verification challenging. In contrast, MAGICPUSH focuses only on predicate pushdown, fully leveraging the structural similarity between queries (e.g., the operator 𝑂𝑝 is the same) to construct a single proof for each operator category which is often too complicated to be automatically searchable. However, it greatly extends the scope of operators and UDFs (like UDF that includes a subpipeline) and achieves great coverage on real-world pipelines.\n\nOther than read-only SQL, Mediator [63] reasons about database applications with updates, Wang et. al [64] proposes FGH-rules to optimize recursive Datalog programs, and SparkLite verifier [37 ] checks MapReduce program equivalence. The invariants proposed in FGH-rules and SparkLite share the same spirit with our pre-condition for the small-model property. However, FGH-rules work on single-recursion programs with different loop bodies and SparkLite’s invariant works with different aggregation functions; both cannot be directly used to solve predicate pushdown.\n\nSymbolic execution in DMBS. Researchers have leveraged symbolic execution to optimize queries and test database functionalities: Chestnut [66] and Cozy [46] generate new data layout and verify query plan on the layout, Blitz [43, 56] synthesizes UDO from spark programs to better parallel query execution, and many efforts to generate test cases for database applications [50, 51, 59, 61]. These work either admit bounded verification as a limitation or only returns example with no need for correctness proof.\n\nOther query optimization with SQL UDFs. Prior work explored optimizing queries with UDF 1) by converting them into SQL queries and integrating them into other SQL components, like Froid [55], QBS [26] and CLIS [71]; 2) by analyzing properties of UDF like data partition to avoid unnecessary data shuffling in parallel query execution [21, 38, 72 ]; 3) by optimizing the UDF compilation to generate more efficient execution in DBMS runtime, like Tuplex [58], and YeSQL [36]; etc. We discussed the scope of UDFs MAGICPUSH focuses on and compared it with SQL UDFs in Section 3. The difference is slight and MAGICPUSH can be easily extended to cover a wide range of SQL UDFs, and we believe its potential in many other optimizations with UDFs (like parallel query execution) beyond predicate pushdown.",
+    "blockRange": [
+      296,
+      303
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 9 CONCLUSION",
+    "blockRange": [
+      304,
+      304
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "9 CONCLUSION"
+    ],
+    "text": "In this work, we propose MAGICPUSH to decide predicate pushdown for data pipelines involving relational and non-relational operators with embedded UDFs. We show that MAGICPUSH’s novel search-verification method outperforms traditional pushdown rules and discovers more pushdown opportunities on TPC-H queries and sampled real-world pipelines, while providing a full correctness guarantee of its optimization. We believe MAGICPUSH’s approach will guide many other systematic query optimizations on UDFs for future research.",
+    "blockRange": [
+      305,
+      305
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0076",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## REFERENCES",
+    "blockRange": [
+      306,
+      306
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "REFERENCES"
+    ],
+    "text": "[1] [n. d.]. The Coq Proof Assistant. https://coq.inria.fr/.\n\n[2] [n. d.]. Dask: a flexible library for parallel computing in Python. https://docs.dask.org/en/stable/.\n\n[3] [n. d.]. Ibis: expressive analytics in Python at any scale. https://ibis-project.org/docs/3.2.0/.\n\n[4] [n. d.]. Koalas: pandas api on apache spark. https://koalas.readthedocs.io/en/latest/.\n\n[[5] [n. d.]. Pandas apply API. https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html.](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html)\n\n[6] [n. d.]. Pandas apply API with lambda function as parameter. https://pandas.pydata.org/docs/reference/api/pandas. [DataFrame.apply.html.](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.apply.html)\n\n[7] [n. d.]. Pandas: data analysis and manipulation library in Python. https://pandas.pydata.org/.\n\n[8] [n. d.]. Pandas explode API, convert one row to multiple rows. https://pandas.pydata.org/pandas-docs/stable/reference/[api/pandas.DataFrame.explode.html.](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.explode.html)\n\n[9] [n. d.]. Pandas get_dummies API, convert a column to one-hot encoding. https://pandas.pydata.org/docs/reference/[api/pandas.get_dummies.html.](https://pandas.pydata.org/docs/reference/api/pandas.get_dummies.html)\n\n[10] [[n. d.]. Pivot and Unpivot operator. https://learn.microsoft.com/en-us/sql/t-sql/queries/from-using-pivot-and-unpivot?](https://learn.microsoft.com/en-us/sql/t-sql/queries/from-using-pivot-and-unpivot?view=sql-server-ver16) [view=sql-server-ver16.](https://learn.microsoft.com/en-us/sql/t-sql/queries/from-using-pivot-and-unpivot?view=sql-server-ver16)\n\n[[11] [n. d.]. PostgreSQL query optimizer. https://www.postgresql.org/docs/current/planner-optimizer.html.](https://www.postgresql.org/docs/current/planner-optimizer.html)\n\n[[12] [n. d.]. Power Query data flow. https://learn.microsoft.com/en-us/connectors/dataflows/.](https://learn.microsoft.com/en-us/connectors/dataflows/)\n\n[13] [n. d.]. Proof for pushdown correctness and SMP of pre-condition in Coq. https://github.com/predicate-udf/pushdown- [smp-proof.](https://github.com/predicate-udf/pushdown-smp-proof)\n\n[[14] [n. d.]. Python built-in functions. https://docs.python.org/3/library/functions.html.](https://docs.python.org/3/library/functions.html)\n\n[[15] [n. d.]. Python core statements. https://docs.python.org/3/reference/grammar.html.](https://docs.python.org/3/reference/grammar.html)\n\n[[16] [n. d.]. Tableu: build and organize your flow. https://help.tableau.com/current/prep/en-us/prep_build_flow.htm.](https://help.tableau.com/current/prep/en-us/prep_build_flow.htm) [17] [n. d.]. TPC-H benchmark. https://www.tpc.org/tpch/.\n\n[[18] [n. d.]. Trifacta data pipeline. https://www.trifacta.com/blog/orchestrate-data-pipelines-on-trifacta-using-plans/.](https://www.trifacta.com/blog/orchestrate-data-pipelines-on-trifacta-using-plans/)\n\n[19] [[n. d.]. Uninterpreted functions in Z3. https://microsoft.github.io/z3guide/docs/logic/Uninterpreted-functions-and-](https://microsoft.github.io/z3guide/docs/logic/Uninterpreted-functions-and-constants/) [constants/.](https://microsoft.github.io/z3guide/docs/logic/Uninterpreted-functions-and-constants/)\n\n[20] [n. d.]. The Z3 theorem prover. https://github.com/Z3Prover/z3.\n\n[21] Sameer Agarwal, Srikanth Kandula, Nicolas Bruno, Ming-Chuan Wu, Ion Stoica, and Jingren Zhou. 2012. Re-Optimizing Data-Parallel Computing. In Proceedings of the 9th USENIX Conference on Networked Systems Design and Implementation (NSDI). USENIX Association, USA, 21. [https://dl.acm.org/doi/10.5555/2228298.2228327](https://dl.acm.org/doi/10.5555/2228298.2228327)\n\n[22] Maaz Bin Safeer Ahmad and Alvin Cheung. 2018. Automatically Leveraging MapReduce Frameworks for Data- Intensive Applications. In Proceedings of the 2018 International Conference on Management of Data (SIGMOD). 1205–1220. [https://doi.org/10.1145/3183713.3196891](https://doi.org/10.1145/3183713.3196891)\n\n[23] Rafi Ahmed, Allison Lee, Andrew Witkowski, Dinesh Das, Hong Su, Mohamed Zait, and Thierry Cruanes. 2006. Cost-Based Query Transformation in Oracle. In Proceedings of the 32nd International Conference on Very Large Data Bases (VLDB). 1026–1036. [https://dl.acm.org/doi/10.5555/1182635.1164215](https://dl.acm.org/doi/10.5555/1182635.1164215)\n\n[24] Michael Armbrust, Reynold S Xin, Cheng Lian, Yin Huai, Davies Liu, Joseph K Bradley, Xiangrui Meng, Tomer Kaftan, Michael J Franklin, Ali Ghodsi, et al. 2015. Spark sql: Relational data processing in spark. In Proceedings of the 2015 ACM SIGMOD international conference on management of data (SIGMOD)[. 1383–1394. https://doi.org/10.1145/2723372.2742797](https://doi.org/10.1145/2723372.2742797) [25] Surajit Chaudhuri and Moshe Y. Vardi. 1993. Optimization of Real Conjunctive Queries. In Proceedings of the Twelfth ACM SIGACT-SIGMOD-SIGART Symposium on Principles of Database Systems (PODS). 59–70. [https://doi.org/10.1145/](https://doi.org/10.1145/153850.153856) [153850.153856](https://doi.org/10.1145/153850.153856)\n\n[26] Alvin Cheung, Armando Solar-Lezama, and Samuel Madden. 2013. Optimizing Database-Backed Applications with Query Synthesis. PLDI 48, 6 (2013), 3–14. [https://doi.org/10.1145/2491956.2462180](https://doi.org/10.1145/2491956.2462180)\n\n[27] Shumo Chu, Chenglong, Konstantin Weitz, and Alvin Cheung. 2017. Demonstration of the Cosette Automated SQL Prover. In 8th Biennial Conference on Innovative Data Systems Research (CIDR).\n\n[28] Shumo Chu, Konstantin Weitz, Alvin Cheung, and Dan Suciu. 2017. HoTTSQL: Proving Query Rewrites with Univalent SQL Semantics. In Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI). 510–524. [https://dl.acm.org/doi/10.1145/3140587.3062348](https://dl.acm.org/doi/10.1145/3140587.3062348)\n\n[29] Sara Cohen. 2009. Equivalence of queries that are sensitive to multiplicities. The VLDB Journal 18, 3 (2009), 765–785. [https://link.springer.com/article/10.1007/s00778-008-0122-1](https://link.springer.com/article/10.1007/s00778-008-0122-1)\n\n[30] Sara Cohen, Werner Nutt, and Yehoshua Sagiv. 2007. Deciding Equivalences among Conjunctive Aggregate Queries. J. ACM 54, 2 (apr 2007), 5–es. [https://doi.org/10.1145/1219092.1219093](https://doi.org/10.1145/1219092.1219093)\n\n[31] Conor Cunningham, César Galindo-Legaria, and Goetz Graefe. 2004. PIVOT and UNPIVOT: Optimization and Execution Strategies in an RDBMS. Proc. VLDB Endow. 30 (2004), 998–1009. [https://dl.acm.org/doi/abs/10.5555/1316689.1316775](https://dl.acm.org/doi/abs/10.5555/1316689.1316775) [32] Markus Dreseler, Martin Boissier, Tilmann Rabl, and Matthias Uflacker. 2020. Quantifying TPC-H Choke Points and Their Optimizations. Proc. VLDB Endow. 13, 8 (apr 2020), 1206–1220. [https://doi.org/10.14778/3389133.3389138](https://doi.org/10.14778/3389133.3389138)\n\n[33] Dominik Durner, Badrish Chandramouli, and Yinan Li. 2021. Crystal: A Unified Cache Storage System for Analytical\n\nDatabases. Proc. VLDB Endow. 14, 11 (jul 2021), 2432–2444. [https://doi.org/10.14778/3476249.3476292](https://doi.org/10.14778/3476249.3476292)\n\n[34] Kevin Feasel. 2020. Using Predicate Pushdown to Enhance Query Performance. In PolyBase Revealed. Springer, 95–125. [https://link.springer.com/chapter/10.1007/978-1-4842-5461-5_4](https://link.springer.com/chapter/10.1007/978-1-4842-5461-5_4)\n\n[35] Avrilia Floratou, Umar Farooq Minhas, and Fatma Özcan. 2014. SQL-on-Hadoop: Full Circle Back to Shared-Nothing\n\nDatabase Architectures. Proc. VLDB Endow. 7, 12 (aug 2014), 1295–1306. [https://doi.org/10.14778/2732977.2733002](https://doi.org/10.14778/2732977.2733002)\n\n[36] Yannis Foufoulas, Alkis Simitsis, Lefteris Stamatogiannakis, and Yannis Ioannidis. 2022. YeSQL: \"You Extend SQL\" with\n\nRich and Highly Performant User-Defined Functions in Relational Databases. Proc. VLDB Endow. 15, 10 (jun 2022), 2270–2283. [https://doi.org/10.14778/3547305.3547328](https://doi.org/10.14778/3547305.3547328)\n\n[37] Shelly Grossman, Sara Cohen, Shachar Itzhaky, Noam Rinetzky, and Mooly Sagiv. 2017. Verifying equivalence\n\nof spark programs. In International Conference on Computer Aided Verification (CAV). Springer, 282–300. [https:](https://link.springer.com/chapter/10.1007/978-3-319-63390-9_15) [//link.springer.com/chapter/10.1007/978-3-319-63390-9_15](https://link.springer.com/chapter/10.1007/978-3-319-63390-9_15)\n\n[38] Zhenyu Guo, Xuepeng Fan, Rishan Chen, Jiaxing Zhang, Hucheng Zhou, Sean McDirmid, Chang Liu, Wei Lin, Jingren Zhou, and Lidong Zhou. 2012. Spotting Code Optimizations in Data-Parallel Pipelines through PeriSCOPE. In Proceedings of the 10th USENIX Conference on Operating Systems Design and Implementation (OSDI). 121–133. [https://dl.acm.org/doi/10.5555/2387880.2387893](https://dl.acm.org/doi/10.5555/2387880.2387893)\n\n[39] Surabhi Gupta, Sanket Purandare, and Karthik Ramachandra. 2020. Aggify: Lifting the Curse of Cursor Loops Using\n\nCustom Aggregates. In Proceedings of the 2020 ACM SIGMOD International Conference on Management of Data (SIGMOD). 559–573. [https://doi.org/10.1145/3318464.3389736](https://doi.org/10.1145/3318464.3389736)\n\n[40] Joseph M. Hellerstein and Michael Stonebraker. 1993. Predicate Migration: Optimizing Queries with Expensive\n\nPredicates. SIGMOD Rec. 22, 2 (jun 1993), 267–276.\n\n[41] Alekh Jindal, K. Venkatesh Emani, Maureen Daum, Olga Poppe, Brandon Haynes, Anna Pavlenko, Ayushi Gupta, Karthik Ramachandra, Carlo Curino, Andreas C. Müller, Wentao Wu, and Hiren Patel. 2021. Magpie: Python at Speed\n\nand Scale using Cloud Backends. In Conference on Innovative Data Systems Research (CIDR 2021).\n\n[42] Srikanth Kandula, Laurel Orr, and Surajit Chaudhuri. 2019. Pushing Data-Induced Predicates through Joins in Big-Data\n\nClusters. Proc. VLDB Endow. 13, 3 (nov 2019), 252–265. [https://doi.org/10.14778/3368289.3368292](https://doi.org/10.14778/3368289.3368292)\n\n[43] Jyoti Leeka and Kaushik Rajan. 2019. Incorporating Super-Operators in Big-Data Query Optimizers. Proc. VLDB Endow. 13, 3 (nov 2019), 348–361. [https://doi.org/10.14778/3368289.3368299](https://doi.org/10.14778/3368289.3368299)\n\n[44] Alon Y. Levy, Inderpal Singh Mumick, and Yehoshua Sagiv. 1994. Query Optimization by Predicate Move-Around. In\n\nProceedings of the 20th International Conference on Very Large Data Bases (VLDB). 96–107. [https://dl.acm.org/doi/10.](https://dl.acm.org/doi/10.5555/645920.672839) [5555/645920.672839](https://dl.acm.org/doi/10.5555/645920.672839)\n\n[45] Yinan Li, Nikos R. Katsipoulakis, Badrish Chandramouli, Jonathan Goldstein, and Donald Kossmann. 2017. Mison: A Fast JSON Parser for Data Analytics. Proc. VLDB Endow. 10, 10 (jun 2017), 1118–1129. [https://doi.org/10.14778/](https://doi.org/10.14778/3115404.3115416)[3115404.3115416](https://doi.org/10.14778/3115404.3115416)\n\n[46] Calvin Loncaric, Michael D. Ernst, and Emina Torlak. 2018. Generalized Data Structure Synthesis. In Proceedings of\n\nthe 40th International Conference on Software Engineering (ICSE) (ICSE ’18). 958–968. [https://doi.org/10.1145/3180155.](https://doi.org/10.1145/3180155.3180211) [3180211](https://doi.org/10.1145/3180155.3180211)\n\n[47] Calvin Loncaric, Emina Torlak, and Michael D. Ernst. 2016. Fast Synthesis of Fast Collections. In Proceedings of the 37th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI) (PLDI ’16). 355–368. [https://doi.org/10.1145/2980983.2908122](https://doi.org/10.1145/2980983.2908122)\n\n[48] Abhishek Modi, Kaushik Rajan, Srinivas Thimmaiah, Prakhar Jain, Swinky Mann, Ayushi Agarwal, Ajith Shetty, Shahid K I, Ashit Gosalia, and Partho Sarthi. 2021. New Query Optimization Techniques in the Spark Engine of Azure\n\nSynapse. Proc. VLDB Endow. 15, 4 (dec 2021), 936–948. [https://doi.org/10.14778/3503585.3503601](https://doi.org/10.14778/3503585.3503601)\n\n[49] Inderpal Singh Mumick and Hamid Pirahesh. 1994. Implementation of magic-sets in a relational database system. ACM SIGMOD Record 23, 2 (1994), 103–114. [https://doi.org/10.1145/191839.191860](https://doi.org/10.1145/191839.191860)\n\n[50] Kai Pan, Xintao Wu, and Tao Xie. 2013. Automatic Test Generation for Mutation Testing on Database Applications. In\n\nASE. 111–117. [https://dl.acm.org/doi/10.5555/2662413.2662439](https://dl.acm.org/doi/10.5555/2662413.2662439)\n\n[51] Kai Pan, Xintao Wu, and Tao Xie. 2014. Guided Test Generation for Database Applications via Synthesized Database\n\nInteractions. ACM Trans. Softw. Eng. Methodol. 23, 2, Article 12 (apr 2014), 27 pages. [https://doi.org/10.1145/2491529](https://doi.org/10.1145/2491529) [52] Devin Petersohn, Stephen Macke, Doris Xin, William Ma, Doris Lee, Xiangxi Mo, Joseph E. Gonzalez, Joseph M. Hellerstein, Anthony D. Joseph, and Aditya Parameswaran. 2020. Towards Scalable Dataframe Systems. Proc. VLDB\n\nEndow. 13, 12 (jul 2020), 2033–2046. [https://doi.org/10.14778/3407790.3407807](https://doi.org/10.14778/3407790.3407807)\n\n[53] Devin Petersohn, Dixin Tang, Rehan Durrani, Areg Melik-Adamyan, Joseph E. Gonzalez, Anthony D. Joseph, and\n\nAditya G. Parameswaran. 2021. Flexible Rule-Based Decomposition and Metadata Independence in Modin: A Parallel Dataframe System. Proc. VLDB Endow. 15, 3 (nov 2021), 739–751. [https://doi.org/10.14778/3494124.3494152](https://doi.org/10.14778/3494124.3494152)\n\n[54] Amir Pnueli, Yoav Rodeh, Ofer Strichman, and Michael Siegel. 2002. The small model property: How small can it be? Information and computation 178, 1 (2002), 279–293. [https://dl.acm.org/doi/abs/10.1016/S0890-5401%2802%2993175-5](https://dl.acm.org/doi/abs/10.1016/S0890-5401%2802%2993175-5)\n\n[55] Karthik Ramachandra, Kwanghyun Park, K. Venkatesh Emani, Alan Halverson, César Galindo-Legaria, and Conor Cunningham. 2017. Froid: Optimization of Imperative Programs in a Relational Database. Proc. VLDB Endow. 11, 4 (dec 2017), 432–444. [https://doi.org/10.1145/3186728.3164140](https://doi.org/10.1145/3186728.3164140)\n\n[56] Matthias Schlaipfer, Kaushik Rajan, Akash Lal, and Malavika Samak. 2017. Optimizing Big-Data Queries Using Program Synthesis. In Proceedings of the 26th Symposium on Operating Systems Principles (SOSP) (SOSP ’17). 631–646. [https://doi.org/10.1145/3132747.3132773](https://doi.org/10.1145/3132747.3132773)\n\n[57] Lakshmikant Shrinivas, Sreenath Bodagala, Ramakrishna Varadarajan, Ariel Cary, Vivek Bharathan, and Chuck Bear. 2013. Materialization strategies in the vertica analytic database: Lessons learned. In 2013 IEEE 29th International Conference on Data Engineering (ICDE). 1196–1207.\n\n[58] Leonhard Spiegelberg, Rahul Yesantharao, Malte Schwarzkopf, and Tim Kraska. 2021. Tuplex: Data Science in Python at Native Code Speed. In Proceedings of the 2021 International Conference on Management of Data (SIGMOD). 1718–1731. [https://doi.org/10.1145/3448016.3457244](https://doi.org/10.1145/3448016.3457244)\n\n[59] Haruto Tanno, Xiaojing Zhang, Takashi Hoshino, and Koushik Sen. 2015. TesMa and CATG: automated test generation tools for models of enterprise applications. In 2015 IEEE/ACM 37th IEEE International Conference on Software Engineering, Vol. 2. IEEE, 717–720. [https://dl.acm.org/doi/10.5555/2819009.2819147](https://dl.acm.org/doi/10.5555/2819009.2819147)\n\n[60] Margus Veanes, Pavel Grigorenko, Peli de Halleux, and Nikolai Tillmann. 2009. Symbolic query exploration. In International Conference on Formal Engineering Methods[. Springer, 49–68. https://doi.org/10.1007/978-3-642-10373-5_3](https://doi.org/10.1007/978-3-642-10373-5_3) [61] Margus Veanes, Nikolai Tillmann, and Jonathan de Halleux. 2010. Qex: Symbolic SQL query explorer. In International Conference on Logic for Programming Artificial Intelligence and Reasoning. Springer, 425–446. [https://dl.acm.org/doi/10.](https://dl.acm.org/doi/10.5555/1939141.1939165) [5555/1939141.1939165](https://dl.acm.org/doi/10.5555/1939141.1939165)\n\n[62] Chenglong Wang, Alvin Cheung, and Rastislav Bodik. 2018. Speeding up Symbolic Reasoning for Relational Queries. Proc. ACM Program. Lang. 2, OOPSLA, Article 157 (oct 2018), 25 pages. [https://doi.org/10.1145/3276527](https://doi.org/10.1145/3276527)\n\n[63] Yuepeng Wang, Isil Dillig, Shuvendu K. Lahiri, and William R. Cook. 2017. Verifying Equivalence of Database-Driven Applications. Proc. ACM Program. Lang. 2, POPL, Article 56 (dec 2017), 29 pages. [https://doi.org/10.1145/3158144](https://doi.org/10.1145/3158144) [64] Yisu Remy Wang, Mahmoud Abo Khamis, Hung Q. Ngo, Reinhard Pichler, and Dan Suciu. 2022. Optimizing Recursive Queries with Progam Synthesis. In Proceedings of the 2022 International Conference on Management of Data (SIGMOD). 79–93. [https://doi.org/10.1145/3514221.3517827](https://doi.org/10.1145/3514221.3517827)\n\n[65] Zhaoguo Wang, Zhou Zhou, Yicun Yang, Haoran Ding, Gansen Hu, Ding Ding, Chuzhe Tang, Haibo Chen, and Jinyang Li. 2022. WeTune: Automatic Discovery and Verification of Query Rewrite Rules. In Proceedings of the 2022 International Conference on Management of Data (SIGMOD) (Philadelphia, PA, USA) (SIGMOD ’22). 94–107. [https://doi.org/10.1145/3514221.3526125](https://doi.org/10.1145/3514221.3526125)\n\n[66] Cong Yan and Alvin Cheung. 2019. Generating Application-Specific Data Layouts for in-Memory Databases. Proc. VLDB Endow. 12, 11 (jul 2019), 1513–1525. [https://doi.org/10.14778/3342263.3342630](https://doi.org/10.14778/3342263.3342630)\n\n[67] Cong Yan and Yeye He. 2020. Auto-Suggest: Learning-to-Recommend Data Preparation Steps Using Data Science Notebooks. In Proceedings of the 2020 ACM SIGMOD International Conference on Management of Data (SIGMOD). 1539–1554. [https://doi.org/10.1145/3318464.3389738](https://doi.org/10.1145/3318464.3389738)\n\n[68] Yifei Yang, Matt Youill, Matthew Woicik, Yizhou Liu, Xiangyao Yu, Marco Serafini, Ashraf Aboulnaga, and Michael Stonebraker. 2021. FlexPushdownDB: Hybrid Pushdown and Caching in a Cloud DBMS. Proc. VLDB Endow. 14, 11 (jul 2021), 2101–2113. [https://doi.org/10.14778/3476249.3476265](https://doi.org/10.14778/3476249.3476265)\n\n[69] Zongheng Yang, Badrish Chandramouli, Chi Wang, Johannes Gehrke, Yinan Li, Umar Farooq Minhas, Per-Åke Larson, Donald Kossmann, and Rajeev Acharya. 2020. Qd-Tree: Learning Data Layouts for Big Data Analytics. In Proceedings of the 2020 ACM SIGMOD International Conference on Management of Data (SIGMOD). 193–208. [https:](https://doi.org/10.1145/3318464.3389770) [//doi.org/10.1145/3318464.3389770](https://doi.org/10.1145/3318464.3389770)\n\n[70] Chaoqun Zhan, Maomeng Su, Chuangxian Wei, Xiaoqiang Peng, Liang Lin, Sheng Wang, Zhe Chen, Feifei Li, Yue Pan, Fang Zheng, and Chengliang Chai. 2019. AnalyticDB: Real-Time OLAP Database System at Alibaba Cloud. Proc. VLDB Endow. 12, 12 (aug 2019), 2059–2070. [https://doi.org/10.14778/3352063.3352124](https://doi.org/10.14778/3352063.3352124)\n\n[71] Guoqiang Zhang, Yuanchao Xu, Xipeng Shen, and Işıl Dillig. 2021. UDF to SQL Translation through Compositional Lazy Inductive Synthesis. Proc. ACM Program. Lang. 5, OOPSLA, Article 112 (oct 2021), 26 pages. [https://doi.org/10.](https://doi.org/10.1145/3485489)[1145/3485489](https://doi.org/10.1145/3485489)\n\n[72] Jiaxing Zhang, Hucheng Zhou, Rishan Chen, Xuepeng Fan, Zhenyu Guo, Haoxiang Lin, Jack Y. Li, Wei Lin, Jingren Zhou, and Lidong Zhou. 2012. Optimizing Data Shuffling in Data-Parallel Computation by Understanding User-Defined Functions. In Proceedings of the 9th USENIX Conference on Networked Systems Design and Implementation (NSDI). 22. [https://dl.acm.org/doi/10.5555/2228298.2228328](https://dl.acm.org/doi/10.5555/2228298.2228328)\n\n[73] Qi Zhou, Joy Arulraj, Shamkant Navathe, William Harris, and Wu Jinpeng. 2020. A Symbolic Approach to Proving Query Equivalence Under Bag Semantics. (2020). [https://doi.org/10.48550/arXiv.2004.00481 arXiv:arXiv:2004.00481](https://doi.org/10.48550/arXiv.2004.00481) [74] Qi Zhou, Joy Arulraj, Shamkant Navathe, William Harris, and Jinpeng Wu. 2021. SIA: Optimizing Queries Using Learned Predicates. In Proceedings of the 2021 International Conference on Management of Data (SIGMOD). 2169–2181.\n\n[https://doi.org/10.1145/3448016.3457262](https://doi.org/10.1145/3448016.3457262)\n\n[75] Qi Zhou, Joy Arulraj, Shamkant Navathe, William Harris, and Dong Xu. 2019. Automated Verification of Query Equivalence Using Satisfiability modulo Theories. Proc. VLDB Endow. 12, 11 (jul 2019), 1276–1288. [https://doi.org/10.](https://doi.org/10.14778/3342263.3342267) [14778/3342263.3342267](https://doi.org/10.14778/3342263.3342267)\n\nReceived October 2022; revised January 2023; accepted February 2023",
+    "blockRange": [
+      307,
+      391
+    ],
+    "page": 25
+  }
+]

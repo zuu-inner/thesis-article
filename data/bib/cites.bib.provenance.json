@@ -3,63 +3,68 @@
   "kind": "bibliography_snapshot_provenance",
   "source": {
     "repository": "https://github.com/zuudevs/thesis.git",
-    "commit": "5f2043a426e52ee5af193920bccaafcbb2dc1aab",
+    "commit": "1fbdbd434c95cd66d75c33f4606f27ce071c189d",
     "path": "assets/bib/cites.bib",
-    "git_blob_oid": "6fece41ebebcd0d3a20ee74cebc3ae67e6271f92",
-    "sha256": "620a6150c5d336a7ab87f7bc6bf0f6b0d2c5219ba2faadb50b700d587a5beb4b",
-    "entry_count": 68,
-    "doi_count": 66
+    "git_blob_oid": "a62fde8042f8cf50bc9a62cb3ed19e75bd086fe2",
+    "sha256": "d56a52d611e2f3529c0b158779b5093f88732e35f8a41e2db25996a9970567ec",
+    "entry_count": 86,
+    "doi_count": 84
   },
   "selection": {
     "path": "article/data/bib/article-selection.json",
-    "sha256": "b7e928d5509f188bbc43a50231a37761ff90dd8fad41941121524355b8d5710b",
+    "sha256": "5358282bbc3b38cbf61f5fec8d14511e1163f1faa464a5bd0872fe2d8edc72d6",
     "selected_key_count": 42,
-    "excluded_key_count": 26,
+    "excluded_key_count": 44,
     "selected_keys": [
       "10.1002_spe.3313",
-      "10.1002_spe.2777",
       "10.1145_3859286",
       "10.1002_spe.3261",
       "10.1002_spe.3036",
       "10.1002_spe.3396",
       "10.14778_3778092.3778109",
       "10.1145_3623278.3624754",
-      "10.1145_3297858.3304008",
       "10.1145_3503222.3507719",
       "10.14778_3746405.3746439",
-      "10.14778_3115404.3115416",
-      "10.14778_3436905.3436926",
-      "10.14778_3236187.3236207",
-      "10.1002_spe.2984",
-      "10.1145_2807591.2807644",
-      "10.1002_spe.2920",
-      "10.17487_RFC8259",
-      "10.1145_3448016.3452809",
-      "10.14778_3137765.3137782",
       "10.1145_3736169",
       "10.1002_spe.3296",
       "10.1002_spe.70105",
       "10.1145_3714465",
       "10.1145_3744916.3764533",
-      "10.1145_3712197",
-      "10.1007_s00778-019-00578-5",
-      "10.1007_s10723-023-09669-8",
       "10.1016_j.is.2025.102537",
       "10.1007_s11280-025-01336-0",
       "10.1145_3498688",
+      "10.1145_3712197",
+      "10.1007_s10723-023-09669-8",
       "SchulzKumpel2025Constructing",
       "10.1145_3588957",
       "10.1109_access.2026.3732375",
-      "10.1016_j.is.2020.101686",
-      "10.1016_j.is.2019.101478",
       "10.14778_3611479.3611481",
-      "10.1145_3321704",
       "10.3390_fi16090341",
-      "10.1007_s10664-019-09681-1",
-      "10.1007_s11704-018-7319-2",
-      "10.1109_LCA.2026.3730505"
+      "10.1109_LCA.2026.3730505",
+      "10.1145_3859866",
+      "10.1002_spe.3420",
+      "10.1145_3589323",
+      "10.1145_3589281",
+      "10.1016_j.is.2023.102183",
+      "10.1145_3626732",
+      "10.1007_s00778-023-00784-2",
+      "10.1145_3725329",
+      "10.1007_s10619-023-07433-1",
+      "10.3390_computers13040089",
+      "10.1016_j.bdr.2022.100352",
+      "10.1002_spe.3198",
+      "10.1002_spe.70079",
+      "10.1002_spe.70056",
+      "10.1007_s10664-022-10162-1",
+      "10.1016_j.jss.2022.111294",
+      "10.1007_s10664-022-10250-2"
     ],
     "excluded_entries": [
+      {
+        "key": "10.1002_spe.2777",
+        "doi": "10.1002/spe.2777",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 27 (replaced by 10.1002_spe.70056)"
+      },
       {
         "key": "10.1145_3487552.3487827",
         "doi": "10.1145/3487552.3487827",
@@ -81,6 +86,11 @@
         "reason": "scope: HPC MPI distribution"
       },
       {
+        "key": "10.1145_3297858.3304008",
+        "doi": "10.1145/3297858.3304008",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 7 (replaced by 10.1016_j.is.2023.102183)"
+      },
+      {
         "key": "10.1109_ICHCI67614.2025.11292539",
         "doi": "10.1109/ICHCI67614.2025.11292539",
         "reason": "scope: browser micro-benchmark (matrix ops), peripheral to server JSON"
@@ -96,9 +106,29 @@
         "reason": "scope: differential testing of wasm runtimes"
       },
       {
+        "key": "10.14778_3115404.3115416",
+        "doi": "10.14778/3115404.3115416",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 4 (replaced by 10.1145_3589323)"
+      },
+      {
+        "key": "10.14778_3436905.3436926",
+        "doi": "10.14778/3436905.3436926",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 8 (replaced by 10.1145_3626732)"
+      },
+      {
+        "key": "10.14778_3236187.3236207",
+        "doi": "10.14778/3236187.3236207",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 5 (replaced by 10.1145_3589281)"
+      },
+      {
         "key": "10.1109_IcETRAN62308.2024.10645198",
         "doi": "10.1109/IcETRAN62308.2024.10645198",
         "reason": "scope: generic web wasm applications"
+      },
+      {
+        "key": "10.1002_spe.2984",
+        "doi": "10.1002/spe.2984",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 21 (replaced by 10.1002_spe.3198)"
       },
       {
         "key": "10.47852_bonviewAAES52024965",
@@ -111,6 +141,21 @@
         "reason": "scope: IoT microcontrollers"
       },
       {
+        "key": "10.1145_2807591.2807644",
+        "doi": "10.1145/2807591.2807644",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 38 (replaced by 10.1007_s10664-022-10162-1)"
+      },
+      {
+        "key": "10.1002_spe.2920",
+        "doi": "10.1002/spe.2920",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 22 (replaced by 10.1002_spe.70079)"
+      },
+      {
+        "key": "10.17487_RFC8259",
+        "doi": "10.17487/RFC8259",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 1 (replaced by 10.1145_3859866)"
+      },
+      {
         "key": "10.1145_3533737.3535094",
         "doi": "10.1145/3533737.3535094",
         "reason": "hardware: FPGA pipeline, outside CPU/wasm scope"
@@ -119,6 +164,11 @@
         "key": "10.1109_ICT4S55073.2022.00014",
         "doi": "10.1109/ICT4S55073.2022.00014",
         "reason": "scope: energy measurement (energy not studied here)"
+      },
+      {
+        "key": "10.1145_3448016.3452809",
+        "doi": "10.1145/3448016.3452809",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 10 (replaced by 10.1145_3725329)"
       },
       {
         "key": "10.1109_PMBS56514.2022.00011",
@@ -134,6 +184,11 @@
         "key": "10.1109_SSE62657.2024.00054",
         "doi": "10.1109/SSE62657.2024.00054",
         "reason": "scope: WASI internals analysis"
+      },
+      {
+        "key": "10.14778_3137765.3137782",
+        "doi": "10.14778/3137765.3137782",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 9 (replaced by 10.1007_s00778-023-00784-2)"
       },
       {
         "key": "10.1145_3611643.3616311",
@@ -189,13 +244,48 @@
         "key": "simdjson-data",
         "doi": null,
         "reason": "data artifact (GitHub corpus), not cited literature; not used as corpus here"
+      },
+      {
+        "key": "10.48550_arxiv.2409.18836",
+        "doi": "10.48550/arxiv.2409.18836",
+        "reason": "preprint version; superseded by published JMLR article key SchulzKumpel2025Constructing selected at reference 42"
+      },
+      {
+        "key": "10.1007_s00778-019-00578-5",
+        "doi": "10.1007/s00778-019-00578-5",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 3 (replaced by 10.1002_spe.3420)"
+      },
+      {
+        "key": "10.1016_j.is.2020.101686",
+        "doi": "10.1016/j.is.2020.101686",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 17 (replaced by 10.3390_computers13040089)"
+      },
+      {
+        "key": "10.1016_j.is.2019.101478",
+        "doi": "10.1016/j.is.2019.101478",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 14 (replaced by 10.1007_s10619-023-07433-1)"
+      },
+      {
+        "key": "10.1145_3321704",
+        "doi": "10.1145/3321704",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 18 (replaced by 10.1016_j.bdr.2022.100352)"
+      },
+      {
+        "key": "10.1007_s10664-019-09681-1",
+        "doi": "10.1007/s10664-019-09681-1",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 39 (replaced by 10.1016_j.jss.2022.111294)"
+      },
+      {
+        "key": "10.1007_s11704-018-7319-2",
+        "doi": "10.1007/s11704-018-7319-2",
+        "reason": "JITK recency policy: pre-2022 reference removed from slot 40 (replaced by 10.1007_s10664-022-10250-2)"
       }
     ],
     "citation_order": [
       {
         "reference": 1,
-        "key": "10.17487_RFC8259",
-        "doi": "10.17487/RFC8259"
+        "key": "10.1145_3859866",
+        "doi": "10.1145/3859866"
       },
       {
         "reference": 2,
@@ -204,18 +294,18 @@
       },
       {
         "reference": 3,
-        "key": "10.1007_s00778-019-00578-5",
-        "doi": "10.1007/s00778-019-00578-5"
+        "key": "10.1002_spe.3420",
+        "doi": "10.1002/spe.3420"
       },
       {
         "reference": 4,
-        "key": "10.14778_3115404.3115416",
-        "doi": "10.14778/3115404.3115416"
+        "key": "10.1145_3589323",
+        "doi": "10.1145/3589323"
       },
       {
         "reference": 5,
-        "key": "10.14778_3236187.3236207",
-        "doi": "10.14778/3236187.3236207"
+        "key": "10.1145_3589281",
+        "doi": "10.1145/3589281"
       },
       {
         "reference": 6,
@@ -224,23 +314,23 @@
       },
       {
         "reference": 7,
-        "key": "10.1145_3297858.3304008",
-        "doi": "10.1145/3297858.3304008"
+        "key": "10.1016_j.is.2023.102183",
+        "doi": "10.1016/j.is.2023.102183"
       },
       {
         "reference": 8,
-        "key": "10.14778_3436905.3436926",
-        "doi": "10.14778/3436905.3436926"
+        "key": "10.1145_3626732",
+        "doi": "10.1145/3626732"
       },
       {
         "reference": 9,
-        "key": "10.14778_3137765.3137782",
-        "doi": "10.14778/3137765.3137782"
+        "key": "10.1007_s00778-023-00784-2",
+        "doi": "10.1007/s00778-023-00784-2"
       },
       {
         "reference": 10,
-        "key": "10.1145_3448016.3452809",
-        "doi": "10.1145/3448016.3452809"
+        "key": "10.1145_3725329",
+        "doi": "10.1145/3725329"
       },
       {
         "reference": 11,
@@ -259,8 +349,8 @@
       },
       {
         "reference": 14,
-        "key": "10.1016_j.is.2019.101478",
-        "doi": "10.1016/j.is.2019.101478"
+        "key": "10.1007_s10619-023-07433-1",
+        "doi": "10.1007/s10619-023-07433-1"
       },
       {
         "reference": 15,
@@ -274,13 +364,13 @@
       },
       {
         "reference": 17,
-        "key": "10.1016_j.is.2020.101686",
-        "doi": "10.1016/j.is.2020.101686"
+        "key": "10.3390_computers13040089",
+        "doi": "10.3390/computers13040089"
       },
       {
         "reference": 18,
-        "key": "10.1145_3321704",
-        "doi": "10.1145/3321704"
+        "key": "10.1016_j.bdr.2022.100352",
+        "doi": "10.1016/j.bdr.2022.100352"
       },
       {
         "reference": 19,
@@ -294,13 +384,13 @@
       },
       {
         "reference": 21,
-        "key": "10.1002_spe.2984",
-        "doi": "10.1002/spe.2984"
+        "key": "10.1002_spe.3198",
+        "doi": "10.1002/spe.3198"
       },
       {
         "reference": 22,
-        "key": "10.1002_spe.2920",
-        "doi": "10.1002/spe.2920"
+        "key": "10.1002_spe.70079",
+        "doi": "10.1002/spe.70079"
       },
       {
         "reference": 23,
@@ -324,8 +414,8 @@
       },
       {
         "reference": 27,
-        "key": "10.1002_spe.2777",
-        "doi": "10.1002/spe.2777"
+        "key": "10.1002_spe.70056",
+        "doi": "10.1002/spe.70056"
       },
       {
         "reference": 28,
@@ -379,18 +469,18 @@
       },
       {
         "reference": 38,
-        "key": "10.1145_2807591.2807644",
-        "doi": "10.1145/2807591.2807644"
+        "key": "10.1007_s10664-022-10162-1",
+        "doi": "10.1007/s10664-022-10162-1"
       },
       {
         "reference": 39,
-        "key": "10.1007_s10664-019-09681-1",
-        "doi": "10.1007/s10664-019-09681-1"
+        "key": "10.1016_j.jss.2022.111294",
+        "doi": "10.1016/j.jss.2022.111294"
       },
       {
         "reference": 40,
-        "key": "10.1007_s11704-018-7319-2",
-        "doi": "10.1007/s11704-018-7319-2"
+        "key": "10.1007_s10664-022-10250-2",
+        "doi": "10.1007/s10664-022-10250-2"
       },
       {
         "reference": 41,
@@ -407,7 +497,7 @@
   "snapshot": {
     "repository": "https://github.com/zuu-inner/thesis-article.git",
     "path": "article/data/bib/cites.bib",
-    "sha256": "e648f8d5e7e9e364af420489364824f116cb414e08d17c89f1d6ef9d0a453ca9",
+    "sha256": "f32b73c722fd0babcc5a38a9324c28173f7d27e372143502ba1137b33b533e6d",
     "entry_count": 42,
     "doi_count": 41,
     "url_only_keys": [
@@ -416,7 +506,7 @@
   },
   "doi_registry": {
     "path": "article/data/json/crossref_verify.json",
-    "sha256": "6c1ec0a136d1d0732a0b041339959df8957011c1423c2f69f6f13c73e1743e7c",
-    "result_count": 66
+    "sha256": "196be0af00c829f32df06df3faac976c55b66dc65b5c4b9cfd08c01f0bdb1a8e",
+    "result_count": 83
   }
 }

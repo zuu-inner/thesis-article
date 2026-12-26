@@ -1,12 +1,12 @@
 {
   "schema_version": "1.1.0",
   "kind": "crossref_verification",
-  "date": "2026-11-26",
+  "date": "2026-12-26",
   "source": {
     "repository": "https://github.com/zuudevs/thesis.git",
-    "commit": "5f2043a426e52ee5af193920bccaafcbb2dc1aab",
+    "commit": "1fbdbd434c95cd66d75c33f4606f27ce071c189d",
     "path": "assets/bib/cites.bib",
-    "entry_count": 68
+    "entry_count": 86
   },
   "results": [
     {
@@ -58,6 +58,18 @@
       "url": "https://doi.org/10.1002/spe.3036"
     },
     {
+      "doi": "10.1002/spe.3198",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Fast number parsing without fallback",
+      "year": 2023,
+      "container": "Software: Practice and Experience",
+      "volume": "53",
+      "issue": "7",
+      "page": "1467-1471",
+      "url": "https://doi.org/10.1002/spe.3198"
+    },
+    {
       "doi": "10.1002/spe.3261",
       "registry": "crossref",
       "status": "found",
@@ -106,6 +118,42 @@
       "url": "https://doi.org/10.1002/spe.3396"
     },
     {
+      "doi": "10.1002/spe.3420",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Scanning HTML at Tens of Gigabytes Per Second on ARM Processors",
+      "year": 2025,
+      "container": "Software: Practice and Experience",
+      "volume": "55",
+      "issue": "7",
+      "page": "1256-1265",
+      "url": "https://doi.org/10.1002/spe.3420"
+    },
+    {
+      "doi": "10.1002/spe.70056",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Converting Binary Floating‐Point Numbers to Shortest Decimal Strings: An Experimental Review",
+      "year": 2026,
+      "container": "Software: Practice and Experience",
+      "volume": "56",
+      "issue": "4",
+      "page": "462-478",
+      "url": "https://doi.org/10.1002/spe.70056"
+    },
+    {
+      "doi": "10.1002/spe.70079",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Converting an Integer to a Decimal String in Under Two Nanoseconds",
+      "year": 2026,
+      "container": "Software: Practice and Experience",
+      "volume": "56",
+      "issue": "8",
+      "page": "963-977",
+      "url": "https://doi.org/10.1002/spe.70079"
+    },
+    {
       "doi": "10.1002/spe.70105",
       "registry": "crossref",
       "status": "found",
@@ -130,6 +178,30 @@
       "url": "https://doi.org/10.1007/s00778-019-00578-5"
     },
     {
+      "doi": "10.1007/s00778-023-00784-2",
+      "registry": "crossref",
+      "status": "found",
+      "title": "DynQ: a dynamic query engine with query-reuse capabilities embedded in a polyglot runtime",
+      "year": 2023,
+      "container": "The VLDB Journal",
+      "volume": "32",
+      "issue": "5",
+      "page": "1111-1135",
+      "url": "https://doi.org/10.1007/s00778-023-00784-2"
+    },
+    {
+      "doi": "10.1007/s10619-023-07433-1",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Multi-model query languages: taming the variety of big data",
+      "year": 2024,
+      "container": "Distributed and Parallel Databases",
+      "volume": "42",
+      "issue": "1",
+      "page": "31-71",
+      "url": "https://doi.org/10.1007/s10619-023-07433-1"
+    },
+    {
       "doi": "10.1007/s10664-019-09681-1",
       "registry": "crossref",
       "status": "found",
@@ -140,6 +212,30 @@
       "issue": "4",
       "page": "2469-2508",
       "url": "https://doi.org/10.1007/s10664-019-09681-1"
+    },
+    {
+      "doi": "10.1007/s10664-022-10162-1",
+      "registry": "crossref",
+      "status": "found",
+      "title": "A configurable method for benchmarking scalability of cloud-native applications",
+      "year": 2022,
+      "container": "Empirical Software Engineering",
+      "volume": "27",
+      "issue": "6",
+      "page": "143",
+      "url": "https://doi.org/10.1007/s10664-022-10162-1"
+    },
+    {
+      "doi": "10.1007/s10664-022-10250-2",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Mastering uncertainty in performance estimations of configurable software systems",
+      "year": 2023,
+      "container": "Empirical Software Engineering",
+      "volume": "28",
+      "issue": "2",
+      "page": "33",
+      "url": "https://doi.org/10.1007/s10664-022-10250-2"
     },
     {
       "doi": "10.1007/s10723-023-09669-8",
@@ -178,6 +274,18 @@
       "url": "https://doi.org/10.1007/s11704-018-7319-2"
     },
     {
+      "doi": "10.1016/j.bdr.2022.100352",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Accelerating Columnar Storage Based on Asynchronous Skipping Strategy",
+      "year": 2023,
+      "container": "Big Data Research",
+      "volume": "31",
+      "issue": "",
+      "page": "100352",
+      "url": "https://doi.org/10.1016/j.bdr.2022.100352"
+    },
+    {
       "doi": "10.1016/j.is.2019.101478",
       "registry": "crossref",
       "status": "found",
@@ -202,6 +310,18 @@
       "url": "https://doi.org/10.1016/j.is.2020.101686"
     },
     {
+      "doi": "10.1016/j.is.2023.102183",
+      "registry": "crossref",
+      "status": "found",
+      "title": "SheetReader: Efficient Specialized Spreadsheet Parsing",
+      "year": 2023,
+      "container": "Information Systems",
+      "volume": "115",
+      "issue": "",
+      "page": "102183",
+      "url": "https://doi.org/10.1016/j.is.2023.102183"
+    },
+    {
       "doi": "10.1016/j.is.2025.102537",
       "registry": "crossref",
       "status": "found",
@@ -212,6 +332,18 @@
       "issue": null,
       "page": "102537",
       "url": "https://doi.org/10.1016/j.is.2025.102537"
+    },
+    {
+      "doi": "10.1016/j.jss.2022.111294",
+      "registry": "crossref",
+      "status": "found",
+      "title": "A case study on the stability of performance tests for serverless applications",
+      "year": 2022,
+      "container": "Journal of Systems and Software",
+      "volume": "189",
+      "issue": "",
+      "page": "111294",
+      "url": "https://doi.org/10.1016/j.jss.2022.111294"
     },
     {
       "doi": "10.1109/access.2026.3732375",
@@ -490,6 +622,30 @@
       "url": "https://doi.org/10.1145/3588957"
     },
     {
+      "doi": "10.1145/3589281",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Predicate Pushdown for Data Science Pipelines",
+      "year": 2023,
+      "container": "Proceedings of the ACM on Management of Data",
+      "volume": "1",
+      "issue": "2",
+      "page": "1-28",
+      "url": "https://doi.org/10.1145/3589281"
+    },
+    {
+      "doi": "10.1145/3589323",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Selection Pushdown in Column Stores using Bit Manipulation Instructions",
+      "year": 2023,
+      "container": "Proceedings of the ACM on Management of Data",
+      "volume": "1",
+      "issue": "2",
+      "page": "1-26",
+      "url": "https://doi.org/10.1145/3589323"
+    },
+    {
       "doi": "10.1145/3593434.3593454",
       "registry": "crossref",
       "status": "found",
@@ -526,6 +682,18 @@
       "url": "https://doi.org/10.1145/3623278.3624754"
     },
     {
+      "doi": "10.1145/3626732",
+      "registry": "crossref",
+      "status": "found",
+      "title": "High-Ratio Compression for Machine-Generated Data",
+      "year": 2023,
+      "container": "Proceedings of the ACM on Management of Data",
+      "volume": "1",
+      "issue": "4",
+      "page": "1-27",
+      "url": "https://doi.org/10.1145/3626732"
+    },
+    {
       "doi": "10.1145/3712197",
       "registry": "crossref",
       "status": "found",
@@ -548,6 +716,18 @@
       "issue": "8",
       "page": "1-47",
       "url": "https://doi.org/10.1145/3714465"
+    },
+    {
+      "doi": "10.1145/3725329",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Nested Parquet Is Flat, Why Not Use It? How To Scan Nested Data With On-the-Fly Key Generation and Joins",
+      "year": 2025,
+      "container": "Proceedings of the ACM on Management of Data",
+      "volume": "3",
+      "issue": "3",
+      "page": "1-24",
+      "url": "https://doi.org/10.1145/3725329"
     },
     {
       "doi": "10.1145/3733812.3765536",
@@ -608,6 +788,18 @@
       "issue": "1",
       "page": "1-23",
       "url": "https://doi.org/10.1145/3859286"
+    },
+    {
+      "doi": "10.1145/3859866",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Classical and Modern JSON Schema: A Tutorial",
+      "year": 2026,
+      "container": "ACM Computing Surveys",
+      "volume": "59",
+      "issue": "2",
+      "page": "1-35",
+      "url": "https://doi.org/10.1145/3859866"
     },
     {
       "doi": "10.14778/3115404.3115416",
@@ -716,6 +908,18 @@
       "issue": "23",
       "page": "121-131",
       "url": "https://doi.org/10.31649/vitce/2.2026.121"
+    },
+    {
+      "doi": "10.3390/computers13040089",
+      "registry": "crossref",
+      "status": "found",
+      "title": "Lite2: A Schemaless Zero-Copy Serialization Format",
+      "year": 2024,
+      "container": "Computers",
+      "volume": "13",
+      "issue": "4",
+      "page": "89",
+      "url": "https://doi.org/10.3390/computers13040089"
     },
     {
       "doi": "10.3390/fi16090341",

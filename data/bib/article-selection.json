@@ -11,9 +11,9 @@
   "selected": [
     {
       "reference": 1,
-      "key": "10.17487_RFC8259",
-      "doi": "10.17487/RFC8259",
-      "reason": "JSON format standard: compliance requirement",
+      "key": "10.1145_3859866",
+      "doi": "10.1145/3859866",
+      "reason": "JSON is the ubiquitous data-interchange format and JSON Schema is its de facto schema language (replaces RFC 8259 at JITK slot 1)",
       "role": "methods"
     },
     {
@@ -25,23 +25,23 @@
     },
     {
       "reference": 3,
-      "key": "10.1007_s00778-019-00578-5",
-      "doi": "10.1007/s00778-019-00578-5",
-      "reason": "published journal version of simdjson; replaces arXiv in manuscript [3]",
+      "key": "10.1002_spe.3420",
+      "doi": "10.1002/spe.3420",
+      "reason": "SIMD-accelerated scanning and vectorized classification reach tens of GB/s on commodity CPUs (replaces simdjson at slot 3)",
       "role": "intro+methods"
     },
     {
       "reference": 4,
-      "key": "10.14778_3115404.3115416",
-      "doi": "10.14778/3115404.3115416",
-      "reason": "Mison: structural index + projection pushdown",
+      "key": "10.1145_3589323",
+      "doi": "10.1145/3589323",
+      "reason": "selection pushdown in column stores reduces decoding costs via bit manipulation (replaces Mison at slot 4)",
       "role": "intro+methods"
     },
     {
       "reference": 5,
-      "key": "10.14778_3236187.3236207",
-      "doi": "10.14778/3236187.3236207",
-      "reason": "Sparser: raw filtering before parse",
+      "key": "10.1145_3589281",
+      "doi": "10.1145/3589281",
+      "reason": "predicate pushdown through non-relational operators and UDFs in data-science pipelines (replaces Sparser at slot 5)",
       "role": "intro"
     },
     {
@@ -53,30 +53,30 @@
     },
     {
       "reference": 7,
-      "key": "10.1145_3297858.3304008",
-      "doi": "10.1145/3297858.3304008",
-      "reason": "JPStream: query-parse joint compilation (top-venue ASPLOS, CPU)",
+      "key": "10.1016_j.is.2023.102183",
+      "doi": "10.1016/j.is.2023.102183",
+      "reason": "SheetReader couples decoding and parsing tightly for efficient specialized semi-structured parsing (replaces JPStream at slot 7)",
       "role": "intro"
     },
     {
       "reference": 8,
-      "key": "10.14778_3436905.3436926",
-      "doi": "10.14778/3436905.3436926",
-      "reason": "Pison: scalable structural index construction",
-      "role": "intro"
+      "key": "10.1145_3626732",
+      "doi": "10.1145/3626732",
+      "reason": "pattern-based compression exploits record structure in machine-generated data while preserving random access (replaces Pison at slot 8)",
+      "role": "intro+methods"
     },
     {
       "reference": 9,
-      "key": "10.14778_3137765.3137782",
-      "doi": "10.14778/3137765.3137782",
-      "reason": "FAD.js: JIT speculative selective access in JS/Node",
+      "key": "10.1007_s00778-023-00784-2",
+      "doi": "10.1007/s00778-023-00784-2",
+      "reason": "DynQ compiles and reuses queries in a polyglot runtime over in-memory collections (replaces FAD.js at slot 9)",
       "role": "intro+methods"
     },
     {
       "reference": 10,
-      "key": "10.1145_3448016.3452809",
-      "doi": "10.1145/3448016.3452809",
-      "reason": "JSON Tiles: JSON analytics in relational engines",
+      "key": "10.1145_3725329",
+      "doi": "10.1145/3725329",
+      "reason": "nested columnar scans reconstruct nesting on the fly with generated keys and joins (replaces JSON Tiles at slot 10)",
       "role": "intro"
     },
     {
@@ -102,9 +102,9 @@
     },
     {
       "reference": 14,
-      "key": "10.1016_j.is.2019.101478",
-      "doi": "10.1016/j.is.2019.101478",
-      "reason": "formal JSON data model and query-language foundation",
+      "key": "10.1007_s10619-023-07433-1",
+      "doi": "10.1007/s10619-023-07433-1",
+      "reason": "survey of multi-model query languages and JSON data models (replaces Bourhis at slot 14)",
       "role": "related-work"
     },
     {
@@ -123,16 +123,16 @@
     },
     {
       "reference": 17,
-      "key": "10.1016_j.is.2020.101686",
-      "doi": "10.1016/j.is.2020.101686",
-      "reason": "succinct representation and query support for JSON documents",
+      "key": "10.3390_computers13040089",
+      "doi": "10.3390/computers13040089",
+      "reason": "Lite2 schemaless zero-copy serialization avoids pointer-heavy representations (replaces SJSON at slot 17)",
       "role": "related-work"
     },
     {
       "reference": 18,
-      "key": "10.1145_3321704",
-      "doi": "10.1145/3321704",
-      "reason": "scan-optimized columnar storage for nested records",
+      "key": "10.1016_j.bdr.2022.100352",
+      "doi": "10.1016/j.bdr.2022.100352",
+      "reason": "asynchronous skipping and filter pushdown for nested columnar storage (replaces CORES at slot 18)",
       "role": "related-work"
     },
     {
@@ -151,17 +151,17 @@
     },
     {
       "reference": 21,
-      "key": "10.1002_spe.2984",
-      "doi": "10.1002/spe.2984",
-      "reason": "number parsing at GB/s; source of lookups tables @cite",
+      "key": "10.1002_spe.3198",
+      "doi": "10.1002/spe.3198",
+      "reason": "fast number parsing without fallback using truncated power-of-five tables (replaces spe.2984 at slot 21)",
       "role": "methods"
     },
     {
       "reference": 22,
-      "key": "10.1002_spe.2920",
-      "doi": "10.1002/spe.2920",
-      "reason": "UTF-8 validation lookup tables @cite",
-      "role": "methods"
+      "key": "10.1002_spe.70079",
+      "doi": "10.1002/spe.70079",
+      "reason": "SIMD integer-to-decimal conversion for scalar formatting primitives (replaces UTF-8 validation ref at slot 22)",
+      "role": "intro+methods"
     },
     {
       "reference": 23,
@@ -193,9 +193,9 @@
     },
     {
       "reference": 27,
-      "key": "10.1002_spe.2777",
-      "doi": "10.1002/spe.2777",
-      "reason": "Base64 at memcpy speed: SIMD scalar pipeline",
+      "key": "10.1002_spe.70056",
+      "doi": "10.1002/spe.70056",
+      "reason": "experimental review of shortest-decimal serialization of binary floating-point values (replaces Base64 ref at slot 27)",
       "role": "intro"
     },
     {
@@ -270,23 +270,23 @@
     },
     {
       "reference": 38,
-      "key": "10.1145_2807591.2807644",
-      "doi": "10.1145/2807591.2807644",
-      "reason": "scientific benchmarking discipline (report medians/CI/variability); sole pre-2016 exception per year policy",
+      "key": "10.1007_s10664-022-10162-1",
+      "doi": "10.1007/s10664-022-10162-1",
+      "reason": "configurable benchmarking method for cloud-native applications with explicit measurement design (replaces Hoefler at slot 38)",
       "role": "methods+stats"
     },
     {
       "reference": 39,
-      "key": "10.1007_s10664-019-09681-1",
-      "doi": "10.1007/s10664-019-09681-1",
-      "reason": "cloud microbenchmark variability and confidence-interval methodology",
+      "key": "10.1016_j.jss.2022.111294",
+      "doi": "10.1016/j.jss.2022.111294",
+      "reason": "stability of performance tests for serverless applications motivates repeated randomized runs (replaces Laaber at slot 39)",
       "role": "methods+discussion"
     },
     {
       "reference": 40,
-      "key": "10.1007_s11704-018-7319-2",
-      "doi": "10.1007/s11704-018-7319-2",
-      "reason": "performance-variation-aware computer comparison methodology",
+      "key": "10.1007_s10664-022-10250-2",
+      "doi": "10.1007/s10664-022-10250-2",
+      "reason": "uncertainty quantification in performance estimation of configurable software systems (replaces Irving at slot 40)",
       "role": "methods+discussion"
     },
     {
@@ -434,6 +434,130 @@
       "key": "simdjson-data",
       "doi": null,
       "reason": "data artifact (GitHub corpus), not cited literature; not used as corpus here"
+    },
+    {
+      "reference": 1,
+      "key": "10.17487_RFC8259",
+      "doi": "10.17487/RFC8259",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 1 (replaced by 10.1145_3859866)",
+      "role": "methods"
+    },
+    {
+      "reference": 3,
+      "key": "10.1007_s00778-019-00578-5",
+      "doi": "10.1007/s00778-019-00578-5",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 3 (replaced by 10.1002_spe.3420)",
+      "role": "intro+methods"
+    },
+    {
+      "reference": 4,
+      "key": "10.14778_3115404.3115416",
+      "doi": "10.14778/3115404.3115416",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 4 (replaced by 10.1145_3589323)",
+      "role": "intro+methods"
+    },
+    {
+      "reference": 5,
+      "key": "10.14778_3236187.3236207",
+      "doi": "10.14778/3236187.3236207",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 5 (replaced by 10.1145_3589281)",
+      "role": "intro"
+    },
+    {
+      "reference": 7,
+      "key": "10.1145_3297858.3304008",
+      "doi": "10.1145/3297858.3304008",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 7 (replaced by 10.1016_j.is.2023.102183)",
+      "role": "intro"
+    },
+    {
+      "reference": 8,
+      "key": "10.14778_3436905.3436926",
+      "doi": "10.14778/3436905.3436926",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 8 (replaced by 10.1145_3626732)",
+      "role": "intro"
+    },
+    {
+      "reference": 9,
+      "key": "10.14778_3137765.3137782",
+      "doi": "10.14778/3137765.3137782",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 9 (replaced by 10.1007_s00778-023-00784-2)",
+      "role": "intro+methods"
+    },
+    {
+      "reference": 10,
+      "key": "10.1145_3448016.3452809",
+      "doi": "10.1145/3448016.3452809",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 10 (replaced by 10.1145_3725329)",
+      "role": "intro"
+    },
+    {
+      "reference": 14,
+      "key": "10.1016_j.is.2019.101478",
+      "doi": "10.1016/j.is.2019.101478",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 14 (replaced by 10.1007_s10619-023-07433-1)",
+      "role": "related-work"
+    },
+    {
+      "reference": 17,
+      "key": "10.1016_j.is.2020.101686",
+      "doi": "10.1016/j.is.2020.101686",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 17 (replaced by 10.3390_computers13040089)",
+      "role": "related-work"
+    },
+    {
+      "reference": 18,
+      "key": "10.1145_3321704",
+      "doi": "10.1145/3321704",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 18 (replaced by 10.1016_j.bdr.2022.100352)",
+      "role": "related-work"
+    },
+    {
+      "reference": 21,
+      "key": "10.1002_spe.2984",
+      "doi": "10.1002/spe.2984",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 21 (replaced by 10.1002_spe.3198)",
+      "role": "methods"
+    },
+    {
+      "reference": 22,
+      "key": "10.1002_spe.2920",
+      "doi": "10.1002/spe.2920",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 22 (replaced by 10.1002_spe.70079)",
+      "role": "methods"
+    },
+    {
+      "reference": 27,
+      "key": "10.1002_spe.2777",
+      "doi": "10.1002/spe.2777",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 27 (replaced by 10.1002_spe.70056)",
+      "role": "intro"
+    },
+    {
+      "reference": 38,
+      "key": "10.1145_2807591.2807644",
+      "doi": "10.1145/2807591.2807644",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 38 (replaced by 10.1007_s10664-022-10162-1)",
+      "role": "methods+stats"
+    },
+    {
+      "reference": 39,
+      "key": "10.1007_s10664-019-09681-1",
+      "doi": "10.1007/s10664-019-09681-1",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 39 (replaced by 10.1016_j.jss.2022.111294)",
+      "role": "methods+discussion"
+    },
+    {
+      "reference": 40,
+      "key": "10.1007_s11704-018-7319-2",
+      "doi": "10.1007/s11704-018-7319-2",
+      "reason": "JITK recency policy: pre-2022 reference removed from slot 40 (replaced by 10.1007_s10664-022-10250-2)",
+      "role": "methods+discussion"
+    },
+    {
+      "key": "10.48550_arxiv.2409.18836",
+      "doi": "10.48550/arxiv.2409.18836",
+      "reason": "preprint version; superseded by published JMLR article key SchulzKumpel2025Constructing selected at reference 42"
     }
   ]
 }
