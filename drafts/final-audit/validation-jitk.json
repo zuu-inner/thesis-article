@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-26",
+  "generated": "2026-12-27",
   "docx": "article\\drafts\\article-jitk.docx",
   "pdf": "article\\drafts\\article-jitk.pdf",
   "template_sha256": "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199",
@@ -38,7 +38,51 @@
       4
     ],
     "source_lines": 5,
-    "equations_omml": 6,
+    "captions": [
+      {
+        "text": "Figure 1. Three execution boundaries and five measurement phases.",
+        "length": 65,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 1. Phase A (full materialization): speedup ratio and 95% CI by document and site.",
+        "length": 87,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 2. Phase B (partial projection): speedup ratio and 95% CI by document and site.",
+        "length": 85,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 3. Phase C (selective traversal): speedup ratio and 95% CI by document and site.",
+        "length": 86,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 4. Phase D (repository): speedup ratio and 95% CI by store path and site.",
+        "length": 79,
+        "formula_hits": []
+      }
+    ],
+    "caption_count": 5,
+    "caption_max_length": 87,
+    "captions_formula_free": true,
+    "formula_violations": [],
+    "paragraphs_formula_free": true,
+    "equations_omml": 1,
+    "equation_details": [
+      {
+        "number": 1,
+        "math_text": "S = median(TV8,i)median(TZE,i), i = 1, ..., 15",
+        "standalone_display": true,
+        "right_tab": true,
+        "math_run_count": 10,
+        "cambria_math_14pt": true
+      }
+    ],
+    "equation_compliance_issues": [],
+    "equations_jitk_compliant": true,
     "column_sections": [
       1,
       1,
@@ -134,7 +178,7 @@
   },
   "pdf_info": {
     "pages": 8,
-    "words": 4885,
+    "words": 4791,
     "has_all_references": true,
     "has_all_figures": true,
     "has_all_tables": true,
@@ -150,7 +194,11 @@
     "figures_complete_and_numbered": true,
     "tables_complete_and_numbered": true,
     "source_lines_match_graphics": true,
+    "captions_at_most_96_chars": true,
+    "captions_formula_free": true,
+    "paragraphs_formula_free": true,
     "editable_equations_present": true,
+    "equations_jitk_compliant": true,
     "two_column_body": true,
     "images_at_least_300_dpi": true,
     "pdf_references_complete": true,

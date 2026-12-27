@@ -9,9 +9,9 @@ single-column sections so they span the full text width while the prose stays
 in the template's two-column layout.
 
 Formatting follows the JITK template: Cambria 10 pt body, 14 pt bold title,
-centered bold section headings, IEEE references with hanging indent, table and
-figure captions numbered ``Table N.`` / ``Figure N.`` with a ``Source:``
-line, editable OMML equations for the recurring speedup expression, and the
+centered bold section headings, IEEE references with hanging indent, concise
+formula-free captions numbered ``Table N.`` / ``Figure N.`` with a ``Source:``
+line, a numbered editable OMML display equation in Cambria Math 14 pt, and the
 required closing sections (Declaration of AI Use, Author Contributions,
 Funding, Conflict of Interest Statement, Reference).
 """
@@ -30,7 +30,7 @@ from typing import Any
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor, Twips
@@ -55,15 +55,12 @@ CODE_FONT = "Consolas"
 BLACK = RGBColor(0x00, 0x00, 0x00)
 SOURCE_LINE = "Source: (Research Results, 2026)"
 
-# Inline algebraic expressions converted to editable Word OMML equations.
-MATH_RE = re.compile(
-    r"θ = median\(T_V8,i\)/median\(T_ZE,i\)"
-    r"|S = T_V8/T_ZE"
-    r"|T_V8/T_ZE"
-    r"|T_V8,i"
-    r"|T_ZE,i"
-    r"|B = 10,000"
-)
+# JITK requires every formula to be a dedicated Word Equation Editor object
+# (Cambria Math 14 pt), never inline math or cropped images. Prose is kept
+# formula-free; only the numbered display equation below is built from OMML.
+EQUATION_MARKER_PREFIX = "%%EQ|"
+EQUATION_EXPRESSION = "S = median(T_V8,i)/median(T_ZE,i), i = 1, ..., 15"
+EQUATION_FONT_SIZE_HALF_POINTS = 28  # 14 pt as required by the JITK template
 
 SUPP_SECTIONS = [
     ("Declaration of Generative AI and AI-assisted Technologies", "DECLARATION OF AI USE"),
@@ -117,11 +114,17 @@ def format_paragraph(paragraph, align=WD_ALIGN_PARAGRAPH.JUSTIFY, *,
 
 
 # ----------------------------------------------------------------------- OMML
-def _m_r(text: str, size_half_points: int = 28):
+def _m_r(text: str, size_half_points: int = 28, *, upright: bool = False):
     r = OxmlElement("m:r")
+    if upright:
+        mrpr = OxmlElement("m:rPr")
+        sty = OxmlElement("m:sty")
+        sty.set(qn("m:val"), "p")
+        mrpr.append(sty)
+        r.append(mrpr)
     rpr = OxmlElement("w:rPr")
     rfonts = OxmlElement("w:rFonts")
-    for attr in ("w:ascii", "w:hAnsi", "w:cs"):
+    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
         rfonts.set(qn(attr), MATH_FONT)
     rpr.append(rfonts)
     sz = OxmlElement("w:sz")
@@ -162,64 +165,41 @@ def _m_frac(num_children, den_children):
     return frac
 
 
-def build_omml(expression: str, size_half_points: int = 28):
+def normalize_equation(expression: str) -> str:
+    return re.sub(r"\s+", " ", expression).strip()
+
+
+def build_jitk_equation_omml(
+        expression: str, size_half_points: int = EQUATION_FONT_SIZE_HALF_POINTS):
+    """Build the editable JITK display equation with Cambria Math 14 pt runs."""
+    if normalize_equation(expression) != EQUATION_EXPRESSION:
+        raise ValueError(f"unsupported JITK equation: {expression!r}")
     omath = OxmlElement("m:oMath")
-    if expression == "θ = median(T_V8,i)/median(T_ZE,i)":
-        omath.append(_m_r("θ = ", size_half_points))
-        omath.append(_m_frac(
-            [_m_r("median(", size_half_points),
-             _m_sSub("T", "V8,i", size_half_points),
-             _m_r(")", size_half_points)],
-            [_m_r("median(", size_half_points),
-             _m_sSub("T", "ZE,i", size_half_points),
-             _m_r(")", size_half_points)],
-        ))
-    elif expression == "S = T_V8/T_ZE":
-        omath.append(_m_r("S = ", size_half_points))
-        omath.append(_m_frac(
-            [_m_sSub("T", "V8", size_half_points)],
-            [_m_sSub("T", "ZE", size_half_points)],
-        ))
-    elif expression == "T_V8/T_ZE":
-        omath.append(_m_frac(
-            [_m_sSub("T", "V8", size_half_points)],
-            [_m_sSub("T", "ZE", size_half_points)],
-        ))
-    elif expression == "T_V8,i":
-        omath.append(_m_sSub("T", "V8,i", size_half_points))
-    elif expression == "T_ZE,i":
-        omath.append(_m_sSub("T", "ZE,i", size_half_points))
-    elif expression == "B = 10,000":
-        omath.append(_m_r("B = 10,000", size_half_points))
-    else:  # pragma: no cover - guarded by MATH_RE
-        omath.append(_m_r(expression, size_half_points))
+    omath.append(_m_r("S = ", size_half_points))
+    omath.append(_m_frac(
+        [_m_r("median(", size_half_points, upright=True),
+         _m_sSub("T", "V8,i", size_half_points),
+         _m_r(")", size_half_points, upright=True)],
+        [_m_r("median(", size_half_points, upright=True),
+         _m_sSub("T", "ZE,i", size_half_points),
+         _m_r(")", size_half_points, upright=True)],
+    ))
+    omath.append(_m_r(", i = 1, ..., 15", size_half_points))
     return omath
 
 
 # -------------------------------------------------------------------- text runs
 def _add_plain_segment(paragraph, text: str, size: float, bold: bool,
-                       italic: bool, skip_math: bool = False) -> None:
+                       italic: bool) -> None:
     if not text:
         return
-    pieces = MATH_RE.split(text) if not skip_math else [text]
-    # split() returns alternating non-match / match groups; rebuild tokens.
-    pos = 0
-    for match in (MATH_RE.finditer(text) if not skip_math else []):
-        if match.start() > pos:
-            run = paragraph.add_run(text[pos:match.start()])
-            style_run(run, size=size, bold=bold, italic=italic)
-        # JITK requires equation objects in Cambria Math 14 pt (28 half-points).
-        paragraph._p.append(build_omml(match.group(0), 28))
-        pos = match.end()
-    if pos < len(text):
-        run = paragraph.add_run(text[pos:])
-        style_run(run, size=size, bold=bold, italic=italic)
+    run = paragraph.add_run(text)
+    style_run(run, size=size, bold=bold, italic=italic)
 
 
 def add_rich_text(paragraph, text: str, size: float = 10, bold: bool = False,
-                  italic: bool = False, allow_code: bool = True,
-                  allow_math: bool = True) -> None:
-    """Add Markdown-like code/emphasis runs and inline OMML equations."""
+                  italic: bool = False, allow_code: bool = True) -> None:
+    """Add Markdown-like code/emphasis runs; prose never embeds formulas."""
     for token in TOKEN_RE.split(text):
         if not token:
             continue
@@ -228,11 +208,9 @@ def add_rich_text(paragraph, text: str, size: float = 10, bold: bool = False,
             style_run(run, size=max(size - 1, 7.5), bold=bold, italic=False,
                       font=CODE_FONT)
         elif token.startswith("*") and token.endswith("*") and len(token) > 2:
-            _add_plain_segment(paragraph, token[1:-1], size, bold, True,
-                               skip_math=not allow_math)
+            _add_plain_segment(paragraph, token[1:-1], size, bold, True)
         else:
-            _add_plain_segment(paragraph, token, size, bold, italic,
-                               skip_math=not allow_math)
+            _add_plain_segment(paragraph, token, size, bold, italic)
 
 
 # ------------------------------------------------------------------- sections
@@ -429,11 +407,26 @@ def add_heading(doc, text: str, level: int = 1) -> None:
         style_run(run, size=10, bold=True, italic=True)
 
 
-def add_body_paragraph(doc, text: str, allow_math: bool = True) -> None:
+def add_body_paragraph(doc, text: str) -> None:
     paragraph = doc.add_paragraph()
     align = WD_ALIGN_PARAGRAPH.LEFT if "http" in text else WD_ALIGN_PARAGRAPH.JUSTIFY
     format_paragraph(paragraph, align, first_line=567)
-    add_rich_text(paragraph, text, size=10, allow_math=allow_math)
+    add_rich_text(paragraph, text, size=10)
+
+
+def add_equation_block(doc, expression: str, number: int) -> None:
+    """Add a numbered display equation matching the JITK template pattern."""
+    paragraph = doc.add_paragraph()
+    format_paragraph(paragraph, WD_ALIGN_PARAGRAPH.JUSTIFY,
+                     space_before=2, space_after=2)
+    paragraph.paragraph_format.tab_stops.add_tab_stop(
+        Twips(4320), WD_TAB_ALIGNMENT.RIGHT)
+    paragraph._p.append(build_jitk_equation_omml(
+        expression, EQUATION_FONT_SIZE_HALF_POINTS))
+    number_run = paragraph.add_run()
+    number_run.add_tab()
+    number_run.add_text(f"({number})")
+    style_run(number_run, size=10)
 
 
 def add_reference_paragraph(doc, text: str) -> None:
@@ -441,7 +434,7 @@ def add_reference_paragraph(doc, text: str) -> None:
     format_paragraph(paragraph, WD_ALIGN_PARAGRAPH.JUSTIFY, left_indent=540,
                      hanging_indent=540)
     text = re.sub(r"^\[(\d+)\]\s+", r"[\1]\t", text)
-    add_rich_text(paragraph, text, size=10, allow_math=False)
+    add_rich_text(paragraph, text, size=10)
 
 
 # -------------------------------------------------------------------- figures
@@ -604,9 +597,38 @@ def add_table_block(doc, specs: SectionSpecs, caption: str,
 
 
 # --------------------------------------------------------------------- body
+def parse_jitk_draft(md_text: str) -> tuple[dict[str, str], list[tuple[str, Any]]]:
+    """Parse the shared draft dialect and lift ``%%EQ|`` lines into blocks."""
+    equations: list[str] = []
+    rewritten: list[str] = []
+    for line in md_text.replace("\r\n", "\n").split("\n"):
+        if line.startswith(EQUATION_MARKER_PREFIX):
+            marker = f"@@JITK_EQUATION_{len(equations)}@@"
+            equations.append(line[len(EQUATION_MARKER_PREFIX):].strip())
+            rewritten.extend(["", marker, ""])
+        else:
+            rewritten.append(line)
+    meta, raw_blocks = parse_draft("\n".join(rewritten))
+    blocks: list[tuple[str, Any]] = []
+    resolved = 0
+    for kind, payload in raw_blocks:
+        if kind == "para":
+            match = re.fullmatch(r"@@JITK_EQUATION_(\d+)@@", payload.strip())
+            if match:
+                blocks.append(("equation", equations[int(match.group(1))]))
+                resolved += 1
+                continue
+        blocks.append((kind, payload))
+    if resolved != len(equations):
+        raise ValueError(
+            f"unresolved JITK equation markers: {len(equations) - resolved}")
+    return meta, blocks
+
+
 def build_body(doc, specs: SectionSpecs, blocks: list[tuple[str, Any]]) -> None:
     supps: dict[str, str] = {}
     in_post = False
+    equation_number = 0
     index = 0
     while index < len(blocks):
         kind, payload = blocks[index]
@@ -615,6 +637,11 @@ def build_body(doc, specs: SectionSpecs, blocks: list[tuple[str, Any]]) -> None:
         if kind == "supp":
             label, text = payload
             supps[label.strip()] = text.strip()
+            continue
+
+        if kind == "equation":
+            equation_number += 1
+            add_equation_block(doc, payload, equation_number)
             continue
 
         if kind == "h1":
@@ -689,7 +716,7 @@ def add_closing_sections(doc, supps: dict[str, str]) -> None:
         if label not in supps:
             continue
         add_heading(doc, heading, 1)
-        add_body_paragraph(doc, supps[label], allow_math=label != "Abbreviations")
+        add_body_paragraph(doc, supps[label])
 
 
 # ------------------------------------------------------------------- qa/main
@@ -741,7 +768,7 @@ def dedupe_para_ids(path: Path) -> None:
 
 
 def build_document(template: Path, source: Path, output: Path) -> dict[str, Any]:
-    meta, blocks = parse_draft(source.read_text(encoding="utf-8-sig"))
+    meta, blocks = parse_jitk_draft(source.read_text(encoding="utf-8-sig"))
     metadata = json.loads((ART / "metadata.json").read_text(encoding="utf-8"))
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(template, output)
@@ -774,6 +801,7 @@ def build_document(template: Path, source: Path, output: Path) -> dict[str, Any]
         "abstract_words": len(meta.get("ABSTRACT", "").split()),
         "figures": sum(1 for kind, _ in blocks if kind == "figure"),
         "tables": sum(1 for kind, _ in blocks if kind == "table"),
+        "equations": sum(1 for kind, _ in blocks if kind == "equation"),
         "sections_2col": True,
     }
 

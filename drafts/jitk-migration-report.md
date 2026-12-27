@@ -1,6 +1,6 @@
 # Laporan Migrasi Naskah ke Template JITK
 
-Tanggal: 26 Desember 2026
+Tanggal: 27 Desember 2026
 
 Sumber kebenaran isi AVITEC tetap `drafts/article-draft.md` (arsip penuh,
 17 halaman). Varian JITK ringkas bersumber dari `drafts/article-jitk.md`.
@@ -23,7 +23,7 @@ Keputusan pemilik (26 Desember 2026): **Opsi A** untuk referensi JITK dan
 - **Opsi 2 — varian JITK ringkas terpisah.** Naskah AVITEC penuh dipertahankan
   sebagai arsip (17 halaman, 19/19 check PASS). Varian JITK
   `drafts/article-jitk.md` dipadatkan menjadi **8 halaman A4** (6–8 halaman
-  termasuk gambar, tabel, dan pustaka) dengan **4.885 kata** (≥3.500 kata).
+  termasuk gambar, tabel, dan pustaka) dengan **4.791 kata** (≥3.500 kata).
 
 ## 2. Pipeline dan output
 
@@ -41,14 +41,16 @@ Output:
 - `drafts/article-jitk.md` — sumber naskah JITK ringkas.
 - `drafts/article-jitk.docx` — naskah JITK dua kolom dari template resmi.
 - `drafts/article-jitk.pdf` — hasil ekspor Word COM (8 halaman).
-- `drafts/final-audit/validation-jitk.json` — laporan verifikasi (18 check,
+- `drafts/final-audit/validation-jitk.json` — laporan verifikasi (22 check,
   tanpa check gagal).
 
 Builder JITK menyalin template lalu mengisi: judul 14 pt bold, penulis dan
 afiliasi, lisensi CC BY-NC 4.0 dan banner jurnal (dari template), abstrak
 250 kata, 5 kata kunci, heading wajib, 1 gambar dan 4 tabel dengan caption
-`Figure N.`/`Table N.` serta 5 baris `Source: (Research Results, 2026)`,
-10 persamaan OMML Cambria Math 14 pt, bagian penutup, dan 42 referensi IEEE.
+`Figure N.`/`Table N.` maksimal 96 karakter tanpa notasi rumus serta 5 baris
+`Source: (Research Results, 2026)`, satu persamaan display bernomor (1) berupa
+objek OMML Cambria Math 14 pt, bagian penutup, dan 42 referensi IEEE. Seluruh
+paragraf dan caption bebas rumus; rumus hanya hadir di equation.
 Baris riwayat artikel dibaca dari `%%HISTORY` (fallback ke field `history` di
 `metadata.json`): `Submitted: 26 December 2026, Revised: —, Accepted: —,
 Published: —.` Bagian Author Contributions memuat kontribusi CRediT penulis
@@ -60,8 +62,10 @@ Catatan teknis: template JITK asli memiliki `w14:paraId` duplikat di
 `footer1.xml`/`footer2.xml`. Builder memperbaiki duplikasi itu pada salinan
 output tanpa mengubah file template. Blok gambar/tabel lebar yang berurutan
 dikelompokkan dalam satu section satu kolom agar tidak menyisakan kolom
-setengah kosong; prose tetap dua kolom. `export_pdf.ps1` mengubah path
-`-Docx`/`-Pdf` relatif menjadi absolut sebelum memanggil Word COM.
+setengah kosong; prose tetap dua kolom. Blok `%%EQ|` diangkat menjadi paragraf
+equation display dengan tab kanan 4320 twips dan nomor `(1)`, mengikuti pola
+paragraf equation template. `export_pdf.ps1` mengubah path `-Docx`/`-Pdf`
+relatif menjadi absolut sebelum memanggil Word COM.
 
 ## 3. Struktur varian JITK ringkas
 
@@ -69,18 +73,21 @@ Varian ringkas mempertahankan abstrak 250 kata, seluruh 42 referensi, urutan
 bagian wajib, dan semua angka/klaim kunci sebagai naskah AVITEC. Yang berbeda
 hanya pemadatan dan pemilihan tampilan:
 
-- **Prose**: body prose 2.417 kata (dari 6.693 kata naskah AVITEC), tetap
-  memuat 42 sitasi dan seluruh angka hasil utama.
+- **Prose**: body prose 2.480 kata (dari 6.693 kata naskah AVITEC), tetap
+  memuat 42 sitasi dan seluruh angka hasil utama; semua rumus/notasi matematis
+  di paragraf diganti uraian kata, dan satu-satunya rumus berada di equation
+  bernomor (1).
 - **Gambar**: hanya Figure 1 (tiga batas eksekusi dan lima fase); chart
   diagnostik fase A–C (Figure 2 AVITEC) dilepas dari varian ringkas karena
   nilainya sudah tersaji lengkap di tabel.
 - **Tabel**: Table 1–4 = fase A (full materialization), fase B (partial
   projection), fase C (selective traversal), dan fase D (repository); masing-
-  masing sel memuat speedup S dan 95% CI. Caption tabel memakai uraian kata
-  (speedup ratio of V8 baseline time to ZE time; values above one favor ZE)
-  tanpa notasi rumus. Tabel fase E AVITEC dilepas; tiga
-  run fase E tetap dilaporkan lengkap di teks (S dan CI, termasuk catatan
-  rasio pooled-request legacy sebagai deskriptif).
+  masing sel memuat speedup ratio dan 95% CI, dengan header `speedup [CI]`.
+  Caption tabel memakai uraian kata, maksimal 96 karakter, tanpa notasi rumus
+  (misalnya `Phase A (full materialization): speedup ratio and 95% CI by
+  document and site.`). Tabel fase E AVITEC dilepas; tiga run fase E tetap
+  dilaporkan lengkap di teks (speedup ratio dan 95% CI, termasuk catatan rasio
+  pooled-request legacy sebagai deskriptif).
 - **Bagian penutup**: Declaration of AI Use, Author Contributions, Data and
   Supplementary Materials, Funding, Conflict of Interest Statement.
 
@@ -126,16 +133,20 @@ punya DOI).
 
 ## 5. Hasil verifikasi JITK
 
-`verify_jitk_manuscript.py`: **18 check PASS, 0 FAIL**
+`verify_jitk_manuscript.py`: **22 check PASS, 0 FAIL**
 (`drafts/final-audit/validation-jitk.json`).
 
 - Template pristine utuh; judul 11 kata (≤14); abstrak 250 kata; 5 kata
   kunci (≥5).
 - Urutan bagian wajib sesuai template.
-- `Figure 1`, `Table 1–4`, 5 baris Source, 10 objek OMML, body dua kolom.
+- `Figure 1`, `Table 1–4`, 5 baris Source, 1 objek OMML, body dua kolom.
+- Caption maksimal 87 karakter (≤96), seluruh caption bebas rumus, dan tidak
+  ada pelanggaran rumus di paragraf atau tabel.
+- Equation display bernomor (1) berdiri sendiri, seluruh run matematikanya
+  Cambria Math 14 pt (10 run), dengan tab kanan untuk nomor.
 - Resolusi efektif Figure 1: 1.279,8 dpi (≥300 dpi; logo CC template tidak
   dihitung).
-- PDF 8 halaman (6–8), 4.885 kata (≥3.500), memuat seluruh referensi
+- PDF 8 halaman (6–8), 4.791 kata (≥3.500), memuat seluruh referensi
   [1]..[42], gambar, tabel, dan deklarasi AI.
 - Kesarjanaan referensi 42/42 = 100% (≥80%).
 
@@ -172,5 +183,6 @@ diduplikasi ke `article/data/rag`.
 - Pengiriman ke OJS JITK dan nomor artikel belum dilakukan.
 - Varian JITK ringkas tidak memuat Figure 2 (chart A–C) dan tabel fase E;
   bukti lengkapnya tetap di naskah AVITEC arsip dan exhibit terarsip.
-- Tidak ada gambar/tabel hasil crop; semua tabel berupa tabel Word asli dan
-  semua persamaan berupa objek OMML.
+- Tidak ada gambar/tabel hasil crop; semua tabel berupa tabel Word asli, satu
+  persamaan berupa objek OMML display bernomor (1) Cambria Math 14 pt, dan
+  paragraf serta caption bebas rumus dengan caption maksimal 96 karakter.

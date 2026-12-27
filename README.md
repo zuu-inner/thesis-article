@@ -85,9 +85,10 @@ python scripts/FinalAudit/verify_jitk_manuscript.py
 Template JITK pristine ada di `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`;
 output `drafts/article-jitk.docx/.pdf` tidak menimpa arsip AVITEC maupun
 template. Varian ringkas bersumber dari `drafts/article-jitk.md` dan lolos
-`verify_jitk_manuscript.py` 18/18 check: 8 halaman A4, 4.885 kata, 1 gambar,
-4 tabel, 42 referensi seluruhnya bertahun 2022–2026. Detail ada di
-`drafts/jitk-migration-report.md`.
+`verify_jitk_manuscript.py` 22/22 check: 8 halaman A4, 4.791 kata, 1 gambar,
+4 tabel, satu equation OMML display bernomor (1) Cambria Math 14 pt, paragraf
+dan caption bebas rumus dengan caption maksimal 96 karakter, serta 42 referensi
+seluruhnya bertahun 2022–2026. Detail ada di `drafts/jitk-migration-report.md`.
 
 ### Slide alur berpikir
 

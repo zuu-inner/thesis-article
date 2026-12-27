@@ -2,8 +2,9 @@
 """Validate the JITK manuscript DOCX/PDF and write a machine-readable report.
 
 Checks the template invariants, front matter, required sections, captions and
-source lines, editable equations, image resolution, reference recency, and PDF
-page count. Exit code is non-zero when a hard check fails.
+source lines, caption length/formula rules, formula-free prose, JITK-compliant
+OMML equations, image resolution, reference recency, and PDF page count. Exit
+code is non-zero when a hard check fails.
 """
 from __future__ import annotations
 
@@ -32,6 +33,17 @@ FIGURE_COUNT = 1
 TABLE_COUNT = 4
 EXPECTED_SOURCE_LINES = FIGURE_COUNT + TABLE_COUNT
 MIN_PDF_WORDS = 3500
+MAX_CAPTION_CHARS = 96
+M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+OMATH_TAG = f"{{{M_NS}}}oMath"
+MRUN_TAG = f"{{{M_NS}}}r"
+MT_TAG = f"{{{M_NS}}}t"
+FORMULA_PATTERNS = [
+    ("math_symbol", re.compile(r"[=<>≤≥×±÷θΣ∑√∞^]")),
+    ("latex", re.compile(r"\\(?:frac|sqrt|sum|median|times)\b")),
+    ("subscripted_variable", re.compile(r"\b[TSB]_[A-Za-z0-9]")),
+    ("standalone_S", re.compile(r"\bS\b")),
+]
 REQUIRED_SECTIONS = [
     "INTRODUCTION",
     "MATERIALS AND METHODS",
@@ -51,6 +63,126 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def find_formula_hits(text: str) -> list[str]:
+    hits: list[str] = []
+    for _name, pattern in FORMULA_PATTERNS:
+        hits.extend(match.group(0) for match in pattern.finditer(text))
+    return sorted(set(hits))
+
+
+def collect_formula_violations(doc) -> list[dict]:
+    """Check body prose and tables for formulas, excluding reference entries."""
+    violations: list[dict] = []
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+
+    def inspect(text: str) -> None:
+        stripped = text.strip()
+        if not stripped or re.match(r"^\[\d+\]\t", stripped):
+            return
+        hits = find_formula_hits(stripped)
+        if not hits:
+            return
+        key = (stripped, tuple(hits))
+        if key in seen:
+            return
+        seen.add(key)
+        violations.append({"text": stripped[:180], "hits": hits})
+
+    for paragraph in doc.paragraphs:
+        inspect(paragraph.text)
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                for paragraph in cell.paragraphs:
+                    inspect(paragraph.text)
+    return violations
+
+
+def inspect_equations(doc) -> tuple[int, list[dict], bool, list[str]]:
+    """Verify editable OMML display equations use Cambria Math 14 pt."""
+    body = doc.element.body
+    math_elements = body.findall(".//" + OMATH_TAG)
+    details: list[dict] = []
+    issues: list[str] = []
+    numbers: list[int] = []
+
+    for index, omath in enumerate(math_elements, start=1):
+        paragraph = omath.getparent()
+        while paragraph is not None and paragraph.tag != qn("w:p"):
+            paragraph = paragraph.getparent()
+        if paragraph is None:
+            issues.append(f"equation {index}: no containing paragraph")
+            continue
+        direct = omath.getparent() is paragraph
+        if not direct:
+            issues.append(f"equation {index}: OMML is nested rather than a display object")
+        outside_text = "".join(
+            element.text or ""
+            for element in paragraph.findall(".//" + qn("w:t"))
+        ).strip()
+        number_match = re.fullmatch(r"\((\d+)\)", outside_text)
+        number = int(number_match.group(1)) if number_match else None
+        if number is None:
+            issues.append(
+                f"equation {index}: not a standalone numbered display equation "
+                f"(outside text={outside_text!r})")
+        else:
+            numbers.append(number)
+        right_tab = False
+        ppr = paragraph.find(qn("w:pPr"))
+        if ppr is not None:
+            tabs = ppr.find(qn("w:tabs"))
+            if tabs is not None:
+                right_tab = any(
+                    tab.get(qn("w:val")) == "right"
+                    for tab in tabs.findall(qn("w:tab"))
+                )
+        if not right_tab:
+            issues.append(f"equation {index}: missing right-aligned number tab")
+
+        math_runs = omath.findall(".//" + MRUN_TAG)
+        font_ok = True
+        size_ok = True
+        for run in math_runs:
+            rpr = run.find(qn("w:rPr"))
+            rfonts = rpr.find(qn("w:rFonts")) if rpr is not None else None
+            if rfonts is None or any(
+                rfonts.get(qn(attr)) != "Cambria Math"
+                for attr in ("w:ascii", "w:hAnsi", "w:cs")
+            ):
+                font_ok = False
+            sz = rpr.find(qn("w:sz")) if rpr is not None else None
+            szcs = rpr.find(qn("w:szCs")) if rpr is not None else None
+            if (sz is None or sz.get(qn("w:val")) != "28"
+                    or szcs is None or szcs.get(qn("w:val")) != "28"):
+                size_ok = False
+        if not math_runs:
+            issues.append(f"equation {index}: no editable math runs")
+        if not font_ok:
+            issues.append(f"equation {index}: math runs are not Cambria Math")
+        if not size_ok:
+            issues.append(f"equation {index}: math runs are not 14 pt")
+        math_text = "".join(
+            element.text or ""
+            for element in omath.findall(".//" + MT_TAG)
+        )
+        details.append({
+            "number": number,
+            "math_text": math_text,
+            "standalone_display": direct and number is not None,
+            "right_tab": right_tab,
+            "math_run_count": len(math_runs),
+            "cambria_math_14pt": font_ok and size_ok,
+        })
+
+    if not math_elements:
+        issues.append("no OMML equation found")
+    if numbers and numbers != list(range(1, len(numbers) + 1)):
+        issues.append(f"equation numbers are not sequential: {numbers}")
+    compliant = bool(math_elements) and not issues
+    return len(math_elements), details, compliant, issues
 
 
 def inspect_docx(path: Path) -> dict:
@@ -77,9 +209,22 @@ def inspect_docx(path: Path) -> dict:
     tables = [int(m.group(1)) for t in texts
               if (m := re.match(r"^Table (\d+)\.", t))]
     source_lines = full_text.count("Source: (Research Results, 2026)")
-
-    xml = doc.element.xml
-    eq_count = xml.count("<m:oMath")
+    captions = [
+        t for t in texts
+        if re.match(r"^(?:Figure|Table) \d+\.", t)
+    ]
+    caption_details = [
+        {
+            "text": caption,
+            "length": len(caption),
+            "formula_hits": find_formula_hits(caption),
+        }
+        for caption in captions
+    ]
+    formula_violations = collect_formula_violations(doc)
+    eq_count, equation_details, equations_compliant, equation_issues = (
+        inspect_equations(doc)
+    )
     column_sections = []
     for sect in doc.element.body.findall(".//" + qn("w:sectPr")):
         cols = sect.find(qn("w:cols"))
@@ -133,7 +278,20 @@ def inspect_docx(path: Path) -> dict:
         "figures": figures,
         "tables": tables,
         "source_lines": source_lines,
+        "captions": caption_details,
+        "caption_count": len(caption_details),
+        "caption_max_length": max(
+            (item["length"] for item in caption_details), default=0
+        ),
+        "captions_formula_free": all(
+            not item["formula_hits"] for item in caption_details
+        ),
+        "formula_violations": formula_violations,
+        "paragraphs_formula_free": not formula_violations,
         "equations_omml": eq_count,
+        "equation_details": equation_details,
+        "equation_compliance_issues": equation_issues,
+        "equations_jitk_compliant": equations_compliant,
         "column_sections": column_sections,
         "two_column_sections": two_column_sections,
         "inline_shapes": len(doc.inline_shapes),
@@ -193,7 +351,14 @@ def main(argv: list[str] | None = None) -> int:
         "figures_complete_and_numbered": docx_info["figures"] == list(range(1, FIGURE_COUNT + 1)),
         "tables_complete_and_numbered": docx_info["tables"] == list(range(1, TABLE_COUNT + 1)),
         "source_lines_match_graphics": docx_info["source_lines"] == EXPECTED_SOURCE_LINES,
+        "captions_at_most_96_chars": (
+            docx_info["caption_count"] == EXPECTED_SOURCE_LINES
+            and docx_info["caption_max_length"] <= MAX_CAPTION_CHARS
+        ),
+        "captions_formula_free": docx_info["captions_formula_free"],
+        "paragraphs_formula_free": docx_info["paragraphs_formula_free"],
         "editable_equations_present": docx_info["equations_omml"] > 0,
+        "equations_jitk_compliant": docx_info["equations_jitk_compliant"],
         "two_column_body": docx_info["two_column_sections"] >= 1,
         "images_at_least_300_dpi": (docx_info["min_effective_dpi"] or 0) >= 300,
         "pdf_references_complete": pdf_info["has_all_references"],
