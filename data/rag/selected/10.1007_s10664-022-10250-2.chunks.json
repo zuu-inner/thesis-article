@@ -1,0 +1,1478 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "Empirical Software Engineering (2023) 28:33\n\nhttps://doi.org/10.1007/s10664-022-10250-2",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Mastering uncertainty in performance estimations of configurable software systems",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Mastering uncertainty in performance estimations of configurable software systems"
+    ],
+    "text": "Johannes Dorn1 · Sven Apel2 · Norbert Siegmund3\n\nAccepted: 9 October 2022 / Published online: 19 January 2023\n\n© The Author(s) 2023",
+    "blockRange": [
+      3,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Abstract",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "Understanding the influence of configuration options on the performance of a soft- ware system is key for finding optimal system configurations, system understanding, and performance debugging. In the literature, a number of performance-influence modeling approaches have been proposed, which model a configuration option’s influence and a con- figuration’s performance as a scalar value. However, these point estimates falsely imply a certainty regarding an option’s influence that neglects several sources of uncertainty within the assessment process, such as (1) measurement bias, choices of model representation and learning process, and incomplete data. This leads to the situation that different approaches and even different learning runs assign different scalar performance values to options and interactions among them. The true influence is uncertain, though. There is no way to quantify this uncertainty with state-of-the-art performance modeling approaches.\n\nWe propose a novel approach, P4, which is based on probabilistic programming, that explicitly models uncertainty for option influences and consequently provides a confidence interval for each prediction alongside a scalar. This way, we can explain, for the first time, why predictions may be erroneous and which option’s influence may be unreliable. An evaluation on 13 real-world subject systems shows that P4’s accuracy is in line with the state of the art while providing reliable confidence intervals, in addition to scalar predictions. We qualitatively explain how uncertain influences of individual options and interactions cause inaccurate predictions.",
+    "blockRange": [
+      7,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Keywords Probabilistic programming · Performance-influence modeling ·",
+    "blockRange": [
+      9,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Keywords Probabilistic programming · Performance-influence modeling ·"
+    ],
+    "text": "Configurable software systems · Bayesian inference · P4\n\nCommunicated by: Andy Zaidman Johannes Dorn\n\n[johannes.dorn@uni-leipzig.de](mailto:%20johannes.dorn@uni-leipzig.de)\n\n1 Leipzig University, Leipzig, 04109, Germany\n\n2 Saarland University and Saarland Informatics Campus, Saarbr¨ucken, 60041, Germany 3 Leipzig University, Leipzig, 04109, Germany\n\n\n![image](images/10.1007_s10664-022-10250-2.chunks/image_001.png)",
+    "blockRange": [
+      10,
+      15
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      16,
+      16
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "Most software systems, such as database management systems, video trans-coders, and compilers, exhibit configuration options so that users can tailor these systems’ functional- ity to a specific use case. Moreover, these configuration options also affect performance, i.e., non-functional properties such as energy consumption, response time, and throughput. The task of (optimally) configuring a software system is of paramount importance because\n\n(1) many systems are shipped with a sub-optimal default configuration (Aken et al. 2017; Herodotou et al. 2011), (2) manually exploring configurations does not scale (Xu et al. 2015), and (3) fine-grained tuning can improve performance up to several orders of mag- nitude (Jamshidi and Casale 2016; Zhu et al. 2017). This is why certain disciplines have whole branches of parameter optimization (Bergstra et al. 2011) or algorithm selection (Rice 1976), but with substantially smaller and usually unconstrained configuration spaces.",
+    "blockRange": [
+      17,
+      18
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction",
+      "(1) many systems are shipped with a sub-optimal default configuration (Aken et al. 2017; Herodotou et al. 2011), (2) manually exploring configurations does not scale (Xu et al. 2015), and (3) fine-grained tuning can improve performance up to several orders of mag- nitude (Jamshidi and Casale 2016; Zhu et al. 2017). This is why certain disciplines have whole branches of parameter optimization (Bergstra et al. 2011) or algorithm selection (Rice 1976), but with substantially smaller and usually unconstrained configuration spaces."
+    ],
+    "text": "Domain engineers often have tight non-functional constraints, for which they need to find a satisfying configuration, for example, when a binary footprint of a system needs to fit on a given flash size, or one seeks to minimize the energy consumed when running the system. In these cases, we must understand an option’s influence on performance to find a proper combination of options. Different approaches have been proposed to model the influence of options and interactions among options on performance, including rule- based decision trees (Guo et al. 2013), symbolic regression (Siegmund et al. 2012b), and neural networks (Ha and Zhang 2019a; Cheng et al. 2022). These performance-influence models require a set of configurations that is sampled from the software system’s config- uration space and whose performance is subsequently measured. These data are then fed into a learning algorithm, which yields a model that allows stakeholders to estimate a sin- gle performance value for a given configuration. Since these models treat option influences as having fixed, but unknown values, we refer to them as frequentist models. Unfortunately, the scalar prediction value of frequentist models falsely implies a certainty in its estimates which neglects several sources of uncertainty in the modeling process: (1) measurement bias, (2) choices of model representation and learning process, and (3) incomplete data (e.g., due to sampling bias) (Smith 2013).\n\nWithout a proper uncertainty measure, application engineers may be led to unfavorable decisions as there is no available information about how certain a learned option’s influ- ence or estimated performance is. For example, a domain engineer may rely on a frequentist model to configure a database management system such that it has a large number of fea- tures but still allows a battery life of 10 hours of the mobile platform onto which it will be deployed. In this case, the domain engineer cannot judge how much fault tolerance to leave in the case the frequentist model is wrong and has to resort to trial and error. Figure 1 illustrates the scalar influence of an exemplary option as a vertical bar. The different bars exemplify that different learning approaches lead to different fitted scalar influences, and even a single approach can produce substantially different values arising from different runs and different hyper-parameter settings. That is, looking at Fig. 1, it is unclear which actual effect the option has on the system’s energy consumption, and there is no way to quantify this uncertainty with state-of-the-art frequentist performance-influence modeling approaches for configurable systems. When configuring a database management system with a battery life constraint, a frequentist model will guide a domain engineer to a sin- gle configuration while there may be better configurations that the model misjudged due to unconsidered uncertainties.\n\nWe set out to address this issue and propose an approach, called P4, that accounts for uncertainty about the true influences of individual options and their interactions on\n\nEmpir Software Eng (2023) 28:33\n\nPage 3 of 40 33\n\nFig. 1 An exemplary option’s energy consumption influence modeled by different scalar regression models (bars), which are contrasted by P4’s probability density prediction (blue curve)\n\nperformance, which may arise from measurement bias, the learning procedure, and incom- pleteness of data (Trubiani and Apel 2019). By making uncertainty explicit across the whole modeling process, using a Bayesian rather than a frequentist approach, we foster model understanding, provide clear expectation boundaries for performance estimates, and offer a means to quantify when and where a learned model is inaccurate (e.g., due to missing data). All these pieces of information are absent in current approaches, which harms trust in the models and transfer into practice. In contrast, P4 allows users to rely on the expec- tation boundaries of our approach to avoid trial and error while configuring a database management system under battery life constraints.\n\nTo illustrate P4, let us compare the probability distribution (in blue) in Fig. 1 against the scalars of the different frequentist learning approaches. Considering the distribution as a whole, we can derive how likely the influence of an option or interaction falls into a value range. The spread of the distribution indicates how certain the model is about the option’s actual influence and whether additional data for this option might be necessary. It also gives confidence intervals for predictions and performance optimizations. This way, users are not only aware of uncertain predictions, but they can also find out which option is not well enough understood by the model to inflate the predicted uncertainty.\n\nOur approach frames the problem of performance-influence modeling in a Bayesian set- ting with probabilistic programming (Salvatier et al. 2016). This requires the specification of three key components: likelihood, prior, and observations. The likelihood expresses a generative model of how the observations (i.e., measured configurations) are distributed. The prior encodes the belief (or expectation) about each option’s and interaction’s influ- ence on performance. This is usually expressed as a distribution over a specific value range (e.g., a uniform distribution between 40 and 65 s). However, the domain knowledge to specify this distribution is not always available. As a remedy, P4 includes an automated prior estimation algorithm as a key element, which can be used to learn accurate Bayesian performance-influence models without domain knowledge.\n\nThis work extends an existing conference paper (Dorn et al. 2020): As part of the confer- ence version, we propose an approach for performance-influence modeling that incorporates and quantifies the uncertainty of influences of configuration options and interactions on performance. A key ingredient is an automatic prior estimation algorithm that takes the burden of guessing priors from the user. We conduct an evaluation of the reliability of the uncertainty estimates of inferred models and compare the accuracy of our approach to a state-of-the-art frequentist model. In this journal extension, we furthermore study the dis- tribution of uncertainty within learned models and qualitatively investigate whether we can trace inaccurate predictions back to uncertain influences, which enables future work on active learning in this direction.\n\nWe make the following contributions:\n\n– P4, a probabilistic modeling approach for performance-influence modeling of config- urable software systems,\n\n– a data preprocessing pipeline to avoid inference failures and to improve model interpretability,\n\n– an open-source implementation of P4,\n\n– an evaluation of its prediction accuracy,\n\n– an evaluation of the reliability of the uncertainty measures of inferred models,\n\n– an analysis of the distribution of uncertainty measures of inferred models, and\n\n– a qualitative root-cause analysis for highly uncertain predictions\n\nWith our approach, we add to the important trend on explainability and interpretability of machine-learning models. We believe that this is especially important in domains such as software engineering, in which machine-learning models must provide insights and explanations to help improving the field.",
+    "blockRange": [
+      19,
+      37
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 Modeling Uncertainty",
+    "blockRange": [
+      38,
+      38
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "2 Modeling Uncertainty"
+    ],
+    "text": "Performance-influence modeling entails different kinds of uncertainty, of which we con- sider aleatoric and epistemic uncertainty in our work, similar to Kendall and Gal (2017) and Kiureghian and Ditlevsen (2008). Aleatoric uncertainty results from errors inherent to the measurements of the training set, epistemic uncertainty expresses doubt in the model’s parameters. Both can be be integrated into a Bayesian performance model, for which we explain the basics in Section 2.3.",
+    "blockRange": [
+      39,
+      39
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 Aleatoric Uncertainty",
+    "blockRange": [
+      40,
+      40
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Aleatoric Uncertainty"
+    ],
+    "text": "Performance-influence models describe a system’s performance in terms of influences of its configuration options and interactions (Siegmund et al. 2015). A configuration is a set of assignments to all available options from a certain domain (e.g., binary or numeric), that is c = {o1, o2,...,on}, where n is the number of options and oi is the value assigned to the i-th option. We denote the assigned value of an option o in a given configuration c with the predicate of the option’s name, o(c).\n\nWe measure the performance of a configuration by configuring a software system, and executing a workload. Formally, we denote a configuration’s performance π as a function that maps a configuration c from the set of valid configurations C to its corresponding scalar performance value: π : C → R. For a DBMS, we could choose energy consumption as a performance metric, run a benchmark, and query an external power meter to determine the energy needed. However, there are two notable sources of error arising from measurement, which introduce uncertainty: measurement error and representation error.",
+    "blockRange": [
+      41,
+      42
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1.1 Measurement Error",
+    "blockRange": [
+      43,
+      43
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "2.1.1 Measurement Error"
+    ],
+    "text": "Typically, the measurement process has an inherent error ε, which is typically either absolute or relative (Taylor 1997). Absolute errors εabs affect all measurements equally:\n\n[\t]\n\nπ(c)ˆ ∈ π(c) − εabs, π(c) + εabs\t(1) By contrast, relative errors εrel are given in percent and affect higher values more severely: [\t]",
+    "blockRange": [
+      44,
+      46
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "table",
+    "breadcrumb": [
+      "2.1.1 Measurement Error"
+    ],
+    "text": "| <u>100 − εrel</u> | <u>100 + εrel</u> |  |\n| --- | --- | --- |\n| π(c)ˆ ∈ π(c) · | , π(c) · | (2) |\n| 100 | 100 |  |",
+    "blockRange": [
+      47,
+      47
+    ],
+    "page": 5,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "2.1.1 Measurement Error"
+    ],
+    "text": "Note that, depending on the context, this interval, called confidence interval, can be defined to span all possible measurements for πˆ or, alternatively, to contain πˆ only in a fraction of cases (e.g. 95 %). Unfortunately, this information is rarely available to the user.\n\nThe confidence interval of the measurement error constitutes an uncertainty that can be reduced by aggregating repeated measurements, but it is fixed at modeling time (i.e., the time when we fit the model). Moreover, absolute and relative errors are examples for homoscedastic and heteroscedastic aleatoric uncertainty, respectively. This means that, in the case of relative measurement error, the variance of uncertainty depends on the indi- vidual sample (heteroscedastic), whereas it is constant for the absolute measurement error (homoscedastic).",
+    "blockRange": [
+      48,
+      49
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1.2 Representation Error",
+    "blockRange": [
+      50,
+      50
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "2.1.2 Representation Error"
+    ],
+    "text": "Representation of measurement data requires discretization for storage and processing. We assume a decimal representation for simplicity, as the precision of floating-point represen- tations is more complicated1. Discretization can happen on the sensor side before we store the data. For example, an energy meter returning only integer Watt-hour (Wh) values may cause a representation error of ± 0.5 Wh, while storing the execution time of a benchmark in seconds with two decimals may yield a representation error of ± 5 ms.\n\n[\t]\n\n¯π(c) ∈ π(c)ˆ − u, ˆπ(c) + u\t(3) That is, in the general case, the performance value at modeling time lies around the mea- sured performance π(c)ˆ within ± u, the unit length of the discretization. Depending on the use case, the representation error can induce substantial uncertainty.",
+    "blockRange": [
+      51,
+      53
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 Epistemic Uncertainty",
+    "blockRange": [
+      54,
+      54
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Epistemic Uncertainty"
+    ],
+    "text": "Models, in general, and performance-influence models, in particular, never match reality perfectly. While, in our case, aleatoric uncertainty arises from the training data samples, epistemic uncertainty stems from the model chosen and the amount of data provided. Let us assume a linear performance model π(c) for a configurable software system with n options: π(c) = β0 + β1 · o1(c) +···+ β n · on(c)\t(4) Here, oi returns the value for the i-th option of configuration c; these values are multiplied with the model parameters β, where β0 is the base performance of the system. However, we can assign different values to β to model π as a one-point estimate.\n\nA typical use case in practice are linear regression models, which can be fitted to mini- mize different objective functions. Lasso (Tibshirani 1996) and Ridge (Hoerl and Kennard 1970) regression are alternatives to Ordinary Least Squares regression, which can be com- bined into an Elastic Net (Zou and Hastie 2017). Their objectives differ in their way of computing the learning error (L1 and L2 normalization). A tuning parameter changes Elas- tic Net’s error computation function such that there is no single right way to fit a linear\n\n1see 754-2019 - IEEE Standard for Floating-Point Arithmetic for precision\n\nmodel. As Fig. 1 shows, we obtain different values for the same coefficient βi when apply- ing Lasso, Ridge, and Ordinary Least Squares. Hence, the fitted value for βi is uncertain, as the blue curve in Fig. 1 illustrates.\n\nAnother reason why β can take different values lies in the training data used. Different samples of configurations — sampled according to different sampling strategies (Kalte- necker et al. 2020) — lead to different β values, even with the same error function, as the literature on sampling approaches has demonstrated (Kaltenecker et al. 2019; Henard et al. 2015; Siegmund et al. 2012b). Yet, even different hyperparameter settings can result in dif- ferent coefficients depending on how strong we penalize the learning error. In addition, unless a training set contains all valid samples, we are uncertain whether β is a good fit, since increasing the training set size usually improves the prediction accuracy of a regres- sion model by refining β and also reduces uncertainty about β. Note that although adding samples to the training set reduces uncertainty, each sample itself is still subject to aleatoric uncertainty.\n\nInstead of specifying the model’s weights as a real-valued vector β ∈ Rn, we can for- mally incorporate uncertainty into β by changing it to a probability vector ˆβ. This way, each model weight becomes a probability density function that specifies which values for β are more probable than others representing the best fit. Thus, for Gaussian-distributed uncertainty, we can specify\n\nβˆ ∼ N (μ, σ ),\t(5) as a probability vector, with μ, σ ∈ Rn. We do not know, though, whether uncertainty is Gaussian-distributed for real-valued configurable systems and what are the settings for μ, σ . To determine this distribution, we need probabilistic programming.",
+    "blockRange": [
+      55,
+      61
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.3 Probabilistic Programming",
+    "blockRange": [
+      62,
+      62
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Probabilistic Programming"
+    ],
+    "text": "Framing the problem of performance modeling in a Bayesian setting can be done via prob- abilistic programming (Salvatier et al. 2016). Users of this paradigm must specify three key components with a probabilistic programming language (PPL): likelihood, prior, and obser- vations. With these, the PPL takes care of Bayesian inference according to Bayes’ according to Bayes’ theorem:\n\nLikelihood Prior\n\nPosterior ︷ ︸︸ ︷ ︷ ︸︸ ︷",
+    "blockRange": [
+      63,
+      65
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ︷ ︸︸ ︷ <u>P(B \\| A) · P(A)</u>",
+    "blockRange": [
+      66,
+      66
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "︷ ︸︸ ︷ <u>P(B | A) · P(A)</u>"
+    ],
+    "text": "P(A \\| B) =\t(6) P(B)\n\nWe refrain from explaining Bayesian statistics from scratch, but explain in what follows the necessary components for inference. If we assume that A and B are distinct events, then P( · ) maps an event to its probability to occur, P( · \\| · ) gives the conditional probability of an event A given that another event B occurs. In the context of probabilistic programming, A is a vector of random variables that represents model parameters, whereas B represents observations. A Probability Density Function (PDF) is a function of a random variable whose integral over an interval represents the probability of the random variable’s value to lie within this interval. Accordingly, P( · ) maps a random variable to its PDF, and P( · \\| · ) returns the conditional PDF of a random variable given that another random variable has a certain PDF. With these definitions, we next explain the components of Bayes’ theorem that are relevant for probabilistic programming.\n\n(\t)\n\nLikelihood P(B \\| A) The likelihood specifies the distribution of observations B assum- ing that the PDFs for model parameters A are true. With probabilistic programming, the likelihood is typically specified as a generative model that incorporates random variables. Imagine an example in which we repeatedly toss a coin to find out whether and how it is biased. We can represent the probabilities of the possible outcomes, heads and tails, with a Bernoulli distribution B(·), whose parameter p ∈ [0, 1] defines the probability of heads. Formally, we first let A be a Bernoulli-distributed random variable and then define the likelihood P(B \\| A) to be determined by A:",
+    "blockRange": [
+      67,
+      70
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## A ∼ B(p)",
+    "blockRange": [
+      71,
+      71
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## B \\| A ∼ A",
+    "blockRange": [
+      72,
+      72
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "B | A ∼ A"
+    ],
+    "text": "While this model has only one random variable, more complex models are possible; how- ever, the inference may not be analytically solvable, requiring approximations such as Monte Carlo Markov Chain (MCMC) sampling (Neal 1993). Such a generative model can make predictions that are PDFs (i.e., posterior distributions) themselves.\n\n( )\n\nPrior P(A) Priors define our belief about the distribution of our random variables before seeing any training data. Choosing priors naturally requires domain knowledge and is com- parable to selecting an optimization starting point. An uninformed prior for the coin-toss example is\n\nA ∼ B(0.5),\n\nwhich assumes that both heads and tails are equally probable.\n\n(\t)\n\nPosterior P(A \\| B) from Observations B Given a likelihood, we can finally update our prior beliefs with observations. From a machine-learning stance, observations form the training set. In case of the coin-toss example, running Bayesian inference with 5 observed heads will yield an updated generative model, the posterior, which will give heads a higher probability.",
+    "blockRange": [
+      73,
+      79
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 Bayesian Performance Modeling",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "3 Bayesian Performance Modeling"
+    ],
+    "text": "In this section, we describe our approach of incorporating uncertainty into performance-influence models. Figure 2 provides an overview of all steps involved. In a nutshell, we perform the following tasks: First, we preprocess a given set of measured configurations (i.e., the training set) to ensure that inference\n\n(i) does not break and that it\n\n(ii) finishes in a reasonable time, and\n\n(iii) yields interpretable models.\n\nSecond, we apply probabilistic programming to build a Bayesian model for a selection of options and interactions thereof. It is key for scalability that this selection comprises the actual set of influencing options and interactions. Third, we estimate the priors for the model’s random variables (i.e., options and interactions) and compute a fitted model with Bayesian inference.",
+    "blockRange": [
+      81,
+      85
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Data Preprocessing",
+    "blockRange": [
+      86,
+      86
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Data Preprocessing"
+    ],
+    "text": "Our approach relies on a training set consisting of a number of sampled configurations that are attributed with their performance. Thus, our approach can be combined with any\n\n1) Data Preprocessing 2) Model Composition 3) Prior Estimation\n\n4) Bayesian Performance Influence Model",
+    "blockRange": [
+      87,
+      89
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Data Preprocessing",
+      "4) Bayesian Performance Influence Model"
+    ],
+    "text": "+\t+\t+\n\nbase\to1\to5\ti1,5\n\nFig. 2 Workflow of P4: First, we preprocess data to evade multicollinearity. Second, we compose model from options and interactions based on the information a sample set can provide using Lasso selection. Third, we estimate priors for random variables based on weights of linear models trained on the sample set. Fourth, we infer a Bayesian performance-influence model using probabilistic programming\n\nsampling strategy, such as feature-wise, t-wise (Johansen et al. 2012), or random sam- pling (Gogate and Dechter 2006). However, it is important to process the sample set to avoid inference failures and to promote interpretability, as we explain next.\n\nSimilar to Ordinary Least Squares, Bayesian inference is prone to failure if multi- collinearity exists in the training set, which occurs when the values of independent variables are intercorrelated (Hill and Adkins 2007; Farrar and Glauber 1967). Let us consider the fol- lowing training set for an exemplary software system with options X, Y, Z, and M, illustrating multicollinearity:",
+    "blockRange": [
+      90,
+      94
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0035",
+    "type": "table",
+    "breadcrumb": [
+      "3.1 Data Preprocessing",
+      "4) Bayesian Performance Influence Model"
+    ],
+    "text": "| B | X | Y | Z | M | π(·) |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 1 | 0 | 0 | 1 | 10 |\n| 1 | 0 | 1 | 0 | 1 | 20 |\n| 1 | 0 | 0 | 1 | 1 | 30 |",
+    "blockRange": [
+      95,
+      95
+    ],
+    "page": 8,
+    "table": {
+      "rows": 4,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Data Preprocessing",
+      "4) Bayesian Performance Influence Model"
+    ],
+    "text": "Option B is mandatory. It represents the base functionality of the system, which results from configuration-independent parts of the code. Options X, Y, and Z form an alternative group, that is, the system’s constraints enforce that exactly one of them is active in each configuration. An important insight is that an alternative group introduces multicollinearity to a training set because the selection of any single option is determined by the remaining options, for example: Z = 1 − X − Y. Multicollinearity not only hinders inference, but also interpretability. Considering the training set above, we see that the following performance-influence models are accurate with respect to the measurements, but assigning different contributions of individual options:\n\nπ(c) = 0 · c(B) + 10 · c(X) + 20 · c(Y) + 30 · c(Z)\n\nπ(c) = 5 · c(B) + 5 · c(X) + 15 · c(Y) + 25 · c(Z)\n\nπ(c) = 10 · c(B) + 0 · c(X) + 10 · c(Y) + 20 · c(Z)\n\nBecause exactly one option of the alternative group is active in each configuration, the base performance of a software system can be attributed to the base functionality B and the options of an alternative with any ratio. For example, option X can have an influence of 10, 5, or none, depending on how we assign the performance to the system’s base functionality. Therefore, performance influence models for such systems are difficult to compare and interpret. Here, we do not even know whether an option (e.g., X) is influential at all. This is a problem that related approaches share (Siegmund et al. 2012a; Guo et al. 2013).\n\nChoosing a default configuration provides remedy for multicollinearity inference fail- ures and interpretability problems. That is, we select a default option for each alternative group using domain knowledge or at random. We then remove these options from the training set to achieve the following effects:\n\n– Default options’ performance influences are set to 0.\n\n– Multicollinearity arising from alternative groups is reduced, since the selection of a sin- gle remaining option of an alternative group cannot be determined without the removed default option (i.e., Z = 1 − X − Y does not hold anymore if any of these options is removed from the training set).\n\nMandatory options, which must be selected in each configuration, introduce a special case of multicollinearity. Option M is mandatory and therefore present in each configuration and indistinguishable from the base influence. Similar to alternative groups, a model can split the base influence between mandatory options and the base influence with any ratio.\n\nMoreover, we can see that such an option does not contribute any information to the model by computing the Shannon information entropy (Shannon 1948):\n\n∑1\n\n( )\n\nH (o) = − Po(x) · log2 Po(x)\t(7)\n\nx=0\n\nAs M is selected in each configuration, its only selection value is 1, with selection probability PM(1) = 1. We see that, therefore, the information entropy of M is 0:",
+    "blockRange": [
+      96,
+      110
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0037",
+    "type": "table",
+    "breadcrumb": [
+      "3.1 Data Preprocessing",
+      "4) Bayesian Performance Influence Model"
+    ],
+    "text": "| ( | ) | ( ) |\n| --- | --- | --- |\n| H (M) = −PM(1) · log2 PM(1) − PM(0) · log2 PM(0) |  |  |\n| = −1 · log2 1 − 0 · log2 0 = 0 |  | (8) |",
+    "blockRange": [
+      111,
+      111
+    ],
+    "page": 9,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Data Preprocessing",
+      "4) Bayesian Performance Influence Model"
+    ],
+    "text": "For that reason, we can safely remove mandatory options from the training set. The same applies for dead options, which are never active.\n\nNote that options may only appear to be dead or mandatory as an artifact of the sam- pling process. That is, it is insufficient to query only the system’s variability model for its constraints to detect mandatory or dead options. Hence, we perform constraint mining on the sample set rather than the whole system to overcome this problem. We use the Shannon information entropy in (7) as a means to determine dead options and scan the set of options for combinations that appear to be alternative groups.",
+    "blockRange": [
+      112,
+      113
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0039",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Model Composition",
+    "blockRange": [
+      114,
+      114
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Model Composition"
+    ],
+    "text": "To build a Bayesian model with probabilistic programming, we first need to specify which options and interactions are present in the model. Subsequently, we create random variables from this model structure to account for epistemic and aleatoric uncertainty.",
+    "blockRange": [
+      115,
+      115
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0041",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2.1 Option and Interaction Filtering",
+    "blockRange": [
+      116,
+      116
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "3.2.1 Option and Interaction Filtering"
+    ],
+    "text": "Composing a model from all options and all potential interactions, whose number is expo- nential in the number of options, is impractical for large software systems, because models with high numbers of parameters are difficult to interpret and, more importantly, inference may become computationally infeasible (Gareth et al. 2013). Therefore, we apply model selection to constrain the number of parameters. In particular, we use a subset selection approach (Alan 2002), because it yields a subset of unaltered options from a parent set, which is not the case for other approaches, such as dimensionality reduction (Maaten et al. 2009). We build the parent set of available options S from all options O of the system in question as well as all pair-wise interactions I with S = O ∪ I. We map each pair-wise interaction i to a virtual option with respect to its constituting options or and os :\n\nc(on+p ) = c(or) · c(os) with 1 ≤ p ≤ \\|I\\| ∧ r = s\t(9) Compared to higher-order interactions, pair-wise interactions have been found to fre- quently influence performance (Siegmund et al. 2012a) and to be the most common kind of interaction (Kolesnikov et al. 2019). However, we acknowledge that considering higher-order interactions may improve the accuracy of our approach (Siegmund et al. 2012a), at the cost of possibly leading to computationally intractable models. The explicit modeling of interactions introduces non-linearity to the otherwise linear model structure.\n\nSubset selection approaches define a filter function F : S → {0, 1}, which yield 1 if an option or interaction of the parent set S should be considered by the model, and 0, otherwise. The result of subset selection consists of filtered options and interactions:\n\n{\t}\n\nV = s \\| ∀s ∈ S and F (s) = 1\t(10) Similar to previous work (Ha and Zhang 2019b), we apply Lasso regression (Tibshi- rani 1996) on the preprocessed training set. As a result, Lasso assigns zero performance influence to less- and non-influential options and interactions, and it distributes the NFP influence among the remaining elements in V. Our Lasso filter selects vl ∈ V, whose NFP influence IπLasso (vl ) is non-zero according to Lasso regression:\n\n{\n\n0 IπLasso (vl ) = 0\n\nFLasso(vl ) =\t(11) 1 IπLasso (vl ) = 0",
+    "blockRange": [
+      117,
+      124
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2.2 Applied Probabilistic Programming",
+    "blockRange": [
+      125,
+      125
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "3.2.2 Applied Probabilistic Programming"
+    ],
+    "text": "We follow related approaches for performance modeling of configurable software systems and choose an additive model to make the uncertainty of the options’ and interactions’ performance influence explicit. We start with a model that takes the form of (4) (which represents the state of the art) with two differences:\n\nn\tˆ\n\n1. Instead of scalar influences β ∈ R , we use a probability vector β, whose elements each have a PDF and form the coefficients as explained in Section 2.2.\n2. We use the filtered options and interactions V from Section 3.2.1 and thus enable our model to capture non-linear performance influence:",
+    "blockRange": [
+      126,
+      129
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "3.2.2 Applied Probabilistic Programming",
+      "2. We use the filtered options and interactions V from Section 3.2.1 and thus enable our model to capture non-linear performance influence:"
+    ],
+    "text": "πep(c) = ˆβ0 + βˆ1 · c(o1) +···+ˆβn · c(on )\n\n+ βˆn+1 · c(on+1) +···+ˆβn+\\|I\\| · c(on+\\|I\\|)\t(12) To infer the distribution of an option, we need to specify a prior distribution for the prob- ability vector βˆ . This distribution should be continuous (i.e., defined over all β ∈ R) and have non-zero mass for any β ∈ R, not to exclude certain values entirely. For performance modeling, we choose the normal distribution N (μ, σ ). It has a mode that, other than the uniform distribution, lets us encode an influence area of high probability. That is, an option’s or interaction’s influence has a normally distributed probability to fall into an interval to be inferred by probabilistic programming. Note that, even if a normal distribution is not the best fit for all random variables, Bayesian inference can adjust them. We describe how to determine the parameters for chosen prior distributions, such as the mean μ and the standard deviation σ for the normal distribution N (μ, σ ), in Section 3.3.\n\nAt this point, we have constructed πep, a model that incorporates epistemic uncertainty in βˆ. To account for aleatoric uncertainty (i.e., the uncertainty in the training set), we use two different models, one for homoscedastic (constant variance) and heteroscedastic (variance depending on true performance) aleatoric uncertainty. These models build on πep. We adopt the common prior of a normal distribution for both models.\n\nHomoscedastic Model If we assume that the variance of uncertainty is equal for all training set samples, we can complete our Bayesian model with a normal distribution around πep(c): πho(c) = N (πep(c), σ )\t(13) This normal distribution is modeled as an additional random variable, whose σ parameter captures the variance of absolute errors in training set samples.\n\nHeteroscedastic Model To account for errors in the training set that are relative to the training set sample performance, we introduce σrel, a random variable that captures uncer- tainty about the error ratio. As an error ratio is in R>0 (i.e., a continuous, positive variable), we choose the Gamma distribution as prior for σrel. The Gamma distribution with a shape parameter a and a spread parameter b can take a (possibly skewed) bell shape with non-negative values:\n\nσrel = G(a, b)\t(14) Similar to the homoscedastic model, we define the heteroscedastic model as a normal distribution around πep(c), but with the product of the epistemic performance prediction and the relative error ratio σrel as standard deviation:\n\nπhe(c) = N (πep(c), πep(c) · σrel)\t(15)",
+    "blockRange": [
+      130,
+      136
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Prior Estimation",
+    "blockRange": [
+      137,
+      137
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Prior Estimation"
+    ],
+    "text": "Regular Bayesian inference requires the user to estimate prior distributions for the model’s random variables from domain knowledge or personal experience. Distributions that are too uninformative (i.e., very wide) can lead to a hold of the inference, whereas distribu- tions that are too informative will also slow down inference if they are imprecise (Salvatier et al. 2016). Our approach automatically chooses which options and interactions are mod- eled as random variables, such that the user does not need to know which random variables need priors beforehand. For that reason, we employ an automatic prior estimation follow- ing the empirical Bayes approach (Robbins 1956), which differs from the regular Bayesian approach in that it estimates priors from the training data. As a result, every aspect of Bayesian modeling is automated for the user.\n\n33 Page 12 of 40\tEmpir Software Eng (2023) 28:33\n3.3.1 Epistemic Uncertainty Priors\nWe capture epistemic uncertainty in our Bayesian model in random variables for the\nbase influence and the influences for options and interactions, whose assumed normally\ndistributed priors rely on means μ and standard deviations σ .\nWe propose a prior estimation algorithm that uses the influence values of other additive models to estimate priors. As models, we use instances of Elastic Net (Zou and Hastie 2017)\nwith r evenly distributed ratios of l1 ∈ [0, 1]. For l1 = 1, Elastic Net behaves like Lasso,\nfor l1 = 0 it behaves like Ridge regression and it interpolates the error functions of both\napproaches for 0 < l1 < 1. We fit 50 Elastic Nets with evenly distributed l1 parameter\non the training set. This way, we obtain a set of 50 models M with different performance\ninfluences I ( · ) for the previously selected options and interactions. In initial experiments,\nincreasing the number of Elastic Nets did not improve accuracy of Bayesian models. Next, we determine the empirical distribution of influences for each option and interaction:\nIˆ M(vl ) = { Im (vl ) \\| ∀m ∈ M } (16)\nWe could use the mean and standard deviation of IˆM as prior μ and σ for each option\nand interaction. However, not all models in M will fit the training data well. To reduce\nthe influence for unfit models, we weigh each model according to its average error on the\ntraining set ¯ε( · ):\n{ }\n−¯ε(mi )\nw = ∑‖M‖ ∀mi ∈ M (17)\ni=1 −¯ε(mi )\nWe compute the weighted mean μw (t) and weighted standard deviation σw (t) for a\nspecific option or interaction t as follows:\n1 ∑ γ\nμw (t) = ∑‖w ‖ γ wi i (18)\ni=1 wi ∀i∈IˆM(t)\n√ √ √ 1 ∑ γ\nσ (t) = w ( μ (t) − i )2 (19)\nw √ ∑‖w‖ γ i w\ni=1 wi ∀i∈ ˆIM(t)\nWe added the tuning parameter γ to enable polynomial weighting. That is, the influence of\nmodels with the lowest average error ¯ε is increased for γ > 1. In a pre-study, we empirically\nevaluated different values for γ and found that γ = 3 yields accurate priors.\n3.3.2 Aleatoric Uncertainty Priors We model aleatoric uncertainty (i.e., uncertainty in each training set sample) as a normal distribution for the homoscedastic model uncertainty in the heteroscedastic model\tπ π\tho and as a gamma distribution as the relative he. We build the set of all absolute prediction\nerrors for all models m ∈ M over the samples in the training set and fit a normal distribution\nusing maximum likelihood estimation to estimate a prior for the aleatoric uncertainty in Likewise, we estimate a prior for the gamma distribution in prediction errors, instead, to model the error ratio (cf. (15)).\tπho, but we compute relative\tπho.\n\nEmpir Software Eng (2023) 28:33\n\nPage 13 of 40 33",
+    "blockRange": [
+      138,
+      141
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0048",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.4 Bayesian Inference and Prediction",
+    "blockRange": [
+      142,
+      142
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Bayesian Inference and Prediction"
+    ],
+    "text": "As discussed in Section 2.3, Bayesian inference uses prior assumptions on PDFs of random variables that form a generative model, called likelihood, to compute a posterior, that is, an updated belief about the random variable’s PDFs. Unfortunately, the posterior to many Bayesian inference problems cannot be computed directly, so recent research in this field has developed algorithms that can estimate the posterior approximately. Two notable classes of inference algorithms are variational inference and Markov chain Monte Carlo (Murphy 2012). Variational inference algorithms tune the prior distribution’s parameters without chang- ing the types of the distributions (i.e., a prior normal distribution stays a normal distribu- tion) (Roeder and Yuhuai 2017). This method is preferred for quick results that do not need to be precise.\n\nMarkov chain Monte Carlo (MCMC) algorithms draw samples from the posterior dis- tributions and are able to estimate arbitrary posterior distributions in theory (a prior normal distribution may by transformed to a skewed distribution). MCMC algorithms are considered more precise, but also slower than variational inference.\n\nWe follow a combined approach by first estimating an approximate solution with varia- tional inference (Roeder and Yuhuai 2017) and subsequently fine-tune with the No-U-Turn Sampler (NUTS) (Hoffman and Gelman 2014), an MCMC algorithm. We allow 200,000 iterations for variational inference, but abort on convergence. Initialized with the interme- diate result of variational inference, NUTS first draws 3,000 samples for initial tuning and then acquires 12,000 of each random variable’s posterior distribution. The number of pos- terior samples determines the granularity of subsequent analyses. For example, a number of 100 posterior samples bounds the granularity of computed confidence intervals to 1 %, at best. To facilitate fine-granular confidence intervals covering low-probability values for which MCMC draws fewer posterior samples, such as a 95 %-confidence interval, we need more posterior samples. While we acquire a large number 12,000 posterior samples, a lower number of MCMC samples in the order of 1000 may be a more economic choice.\n\nPrediction To predict the performance of a configuration c, we insert c’s option selec- tion values into o1(c), . . . , on (c) and determine active interactions according to (9). We can now draw a number of posterior samples to approximate the distribution for the predic- tion. Increasing the number of posterior samples makes the approximation more accurate, but also slows down prediction. We draw 1000 posterior samples to yield a good approx- imation. With this approximation, we can make different kinds of predictions, for which we introduce individual notations. The most informative kind of prediction is the sampled approximation itself (˜π). Using ˜π, we can compute a confidence interval for a desired confidence αci ∈ [0 %, 100 %] (π¯α ). This yields the interval around the mode of pre- diction over which the predicted distribution integrates to αci. We use π¯ to indicate the 95 %-confidence interval by default. The mode of the approximation also serves as a single-point estimate prediction (π˙ ).\n\nFigure 3 illustrates P4’s predictions process. For an APACHE configuration with seven active options, it shows that two options (ECDSA and TLS) have an individual influence in addition to the core influence, which is always present. One option (ComprLvl9) increases energy consumption when it interacts with the other two options (ECDSA and TLS). Each influence’s marginal posterior distribution propagates into a predictive distribution displaying a wide 95 %-confidence interval.\n\nFig. 3 Prediction of the performance of A PACHE with options ECDSA, TLS, and ComprLvl set to 9. The prob- ability distributions represent P4’s inferred influences for the chosen options and two interactions thereof. At the bottom, the prediction, as well as its shaded 95 %-confidence interval, are the result of propagating the individual influences’ uncertainties and considering the inferred absolute error (not shown here)",
+    "blockRange": [
+      143,
+      148
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0050",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Subject Systems",
+    "blockRange": [
+      149,
+      149
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "4 Subject Systems"
+    ],
+    "text": "For our experiments, we use 13 real-world configurable software systems that have been used in the literature, as presented in Table 1. We use measured execution time as perfor- mance for 10 subject systems from Kaltenecker et al. (2019). For VPXENC, LLVM, and X 264, we have additionally measured energy consumption with a different workload. A fur- ther description of the systems including the used benchmarks is given at our supplementary Web site2. In addition, we consider energy consumption for three further subject systems: APACHE, POSTGRESQL (short PSQL), and HSQLDB (Werner 2019). Following the state of the art (Kaltenecker et al. 2019), we measure each configuration’s performance five times. We repeat the measurement five more times if the coefficient of variation (i.e., the standard deviation divided by the mean) of the first 5 measurements was was above 10 %.\n\nWe adopt the procedure of extracting training and test sets from each system’s mea- surement data from Kaltenecker et al. (2019). That is, we apply t-wise sampling with t ∈ {1, 2, 3} to obtain three training test sets, T1, T2, T3, of different sizes. APACHE poses an exception as its T1 size of 2 configurations breaks P4’s inference. We therefore discard T1 for APACHE. Each system’s whole population (i.e., all measurements) form its test set. Table 1 lists the sizes of all training and test sets.",
+    "blockRange": [
+      150,
+      151
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0052",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Evaluation",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "5 Evaluation"
+    ],
+    "text": "To evaluate our approach, we state three research questions that are in line with related work and are also concerned with the new possibilities of obtaining a confidence interval for performance predictions. Specifically, we answer the following research questions:\n\n2[https://git.io/JUfjy or an archived version at https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d4](https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d48216ec8af4a117148f4857407c) [8216ec8af4a117148f4857407c](https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d48216ec8af4a117148f4857407c)\n\nEmpir Software Eng (2023) 28:33\n\nPage 15 of 40 33",
+    "blockRange": [
+      153,
+      156
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0054",
+    "type": "table",
+    "breadcrumb": [
+      "5 Evaluation"
+    ],
+    "text": "<table>\n<tr><th colspan=\"8\">Table 1 Overview of the subject systems with domain, number of valid configurations |C|, number of options |O|, the size of training sets T1, T2, T3 , and the performance metric</th></tr>\n<tr><td></td><td>Domain</td><td>|C|</td><td>|O|</td><td>|T1|</td><td>|T2|</td><td>|T3|</td><td>Performance metric</td></tr>\n<tr><td>7Z</td><td>File archive utility</td><td>68640</td><td>44</td><td>39</td><td>600</td><td>4091</td><td>Compression time</td></tr>\n<tr><td>APACHE</td><td>Web server</td><td>4033</td><td>28</td><td>2</td><td>33</td><td>220</td><td>Energy consumption</td></tr>\n<tr><td>BDB-C</td><td>Embedded database</td><td>2560</td><td>18</td><td>15</td><td>97</td><td>363</td><td>Response time</td></tr>\n<tr><td>DUNE</td><td>Multigrid solver</td><td>2304</td><td>32</td><td>25</td><td>265</td><td>1071</td><td>Solving time</td></tr>\n<tr><td>HIPAcc</td><td>Image processing</td><td>13485</td><td>54</td><td>50</td><td>843</td><td>4601</td><td>Solving time</td></tr>\n<tr><td>HSQLDB</td><td>Java-based database</td><td>864</td><td>21</td><td>13</td><td>73</td><td>235</td><td>Energy consumption</td></tr>\n<tr><td>JAVAGC</td><td>Garbage collector</td><td>193536</td><td>39</td><td>32</td><td>468</td><td>3504</td><td>Collection Time</td></tr>\n<tr><td>LLVM</td><td>Compiler infrastructure</td><td>1024</td><td>11</td><td>11</td><td>56</td><td>175</td><td>Compilation time &amp;</td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>energy consumption</td></tr>\n<tr><td>LRZIP</td><td>File archive utility</td><td>432</td><td>19</td><td>18</td><td>99</td><td>250</td><td>Compression time</td></tr>\n<tr><td>POLLY</td><td>Code optimizer</td><td>60000</td><td>40</td><td>28</td><td>345</td><td>2172</td><td>Execution time</td></tr>\n<tr><td>PSQL</td><td>C-based database</td><td>864</td><td>14</td><td>12</td><td>64</td><td>202</td><td>Energy consumption</td></tr>\n<tr><td>VP9</td><td>Video encoder</td><td>216000</td><td>42</td><td>31</td><td>483</td><td>3893</td><td>Encoding time &amp; energy</td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>consumption</td></tr>\n<tr><td>X264</td><td>Video encoder</td><td>1152</td><td>16</td><td>12</td><td>65</td><td>212</td><td>Encoding time &amp; energy</td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>consumption</td></tr>\n</table>",
+    "blockRange": [
+      157,
+      157
+    ],
+    "page": 15,
+    "table": {
+      "rows": 18,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "5 Evaluation"
+    ],
+    "text": "This research question places our approach in relation to a state-of-the-art approach that resorts only to a scalar value. Although this is not the main usage scenario, we evaluate whether our approach has a comparable accuracy.\n\nRQ2 refers to the ability that users can specify a confidence interval of predictions. This can substantially affect prediction accuracy and evaluates the strength of our approach.\n\nThe third research questions aims at providing a deeper understanding of confidence intervals and incorporated uncertainties in our approach. In contrast to RQ2, RQ3 is not concerned with prediction accuracy. Instead, we evaluate whether predicted intervals with higher confidence contain the correct value more often and, hence, truly capture the uncertainty in the predictions.\n\nIn addition to the research questions answered in this articles’ preceding conference paper (Dorn et al. 2020), we aim at explaining the occurrence of high prediction errors by studying the distribution of uncertainty within P4 models. To this end, we first analyze the nature of posterior influence distributions and then analyze the cause for inaccurate predictions, answering two further research questions:\n\nWith this research question, we study whether Gaussian prior distributions are the right choice to model option and interaction influences. Although our experiments in Section 5 use Gaussian priors, the inferred posteriors may be distributed differently. Changing the prior distribution is possible since we use the Markov chain Monte Carlo algorithm for inference.\n\nAs the lack of training data is one source of epistemic uncertainty, we expect that building P4 models on a larger portion of the configuration space will reduce epistemic uncertainty. However, since we compose the performance-influence model in step 2 in an automated way using Lasso regression, increasing the training data might automatically increase model complexity such that even more training data might be needed. With RQ5, we investigate which effect prevails for real-world software systems.\n\nRQ6 focuses on epistemic uncertainty, which captures the uncertainty of the individual option and interaction influences. For some software systems, all options and interaction influences may be similarly uncertain. However, P4 may reveal instances where uncertainty of a single or few unreliable options and interactions overshadows the rest, which can indi- cate an unbalanced training set or highly non-deterministic option behavior. As a result, predictions for configurations containing such an unreliable option or interaction will be substantially more uncertain. With RQ6, we answer if there are unreliable options and study their cause.",
+    "blockRange": [
+      158,
+      164
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 General Experiment Setup",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 General Experiment Setup"
+    ],
+    "text": "We implement our approach with the PyMC3 (Salvatier et al. 2016) framework. PyMC3 offers implementations for MCMC, variational inference, as well as confidence inter- val computation for model parameters β and predictions. For maximum likelihood prior estimations, we rely on SciPy (Virtanen et al. 2020).\n\nTo answer our research questions, we infer Bayesian models with absolute and relative error with P4 for the chosen subject systems using three training sets T1, T2, T3 on a clus- ter of machines with Intel Xeon E5-2690v2 CPU and 64GB memory. For the ten subject systems by Kaltenecker et al. (2019), we use the training sets provided at their supplemen- tary Web site. For the remaining subject systems, we sample new training sets with SPL CONQUEROR (Siegmund et al. 2012b).\n\nFor t = 1, t-wise sampling equals option-wise sampling, which yields n ≤ \\|O\\| sam- ples. Since we want to evaluate our approach also for learning interactions among options, creating n + \\|I\\| random variables leads to a modeling problem with more variables than observations. We avoid this situation by excluding interactions from our model for T1. This might affect prediction accuracy especially compared to other approaches that do not exclude interactions. We will discuss this in RQ1.\n\nTo account for stochastic elements in MCMC, we run the inference for each system’s training set with 5 repetitions for the purpose of our experiments. Nonetheless, these rep- etitions are not necessary to use P4 in practice, as an individual run already quantifies uncertainty based on the priors and the training data. The average fitting time over all exper- iments was 8 min. Although in the worst case, πhe needs 245.8 min to fit VP9’s T3 training set, overall, 80% of all models were fitted within 6 min. The models for the T1 and T2 training sets were fitted in only 3 min and 5 min on average. They also contained fewer options and interactions than the models for the T3 training sets. However, models with more options and interactions do not always require more fitting time as we observe only a moderate Kendall rank correlation (Kendall 1938) (τ = 0.52) between the number of options and interactions in a model and its fitting time. We detail the fitting times in our experiments on our supplementary website. As explained in Section 3.4, we recommend an order of magnitude less inference samples, which also aids the reduction of fitting time.",
+    "blockRange": [
+      166,
+      169
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 RQ1 : Accuracy of Scalar Predictions",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 RQ1 : Accuracy of Scalar Predictions"
+    ],
+    "text": "P4 is designed to both predict confidence intervals and point estimates. To assess the accu- racy of the point estimates, we compare P4 to state-of-the-art models, which can only predict point estimates. RQ1 is concerned with whether P4 is competitive even for point estimates and, thus, can replace traditional models. In this scenario, we neglect P4’s capability to pre- dict confidence intervals as P4 is, to the best of our knowledge, the first approach to model uncertainty of performance prediction. Hence, there is no baseline to compare to.",
+    "blockRange": [
+      171,
+      171
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0060",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2.1 Setup",
+    "blockRange": [
+      172,
+      172
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "5.2.1 Setup"
+    ],
+    "text": "We chose SPL CONQUEROR for comparison because it shares the additive model structure with our approach and is used as baseline in the literature (Kaltenecker et al. 2019; Oh et al. 2017). For comparison, we rely on accuracies of SPL CONQUEROR as reported by Kalte- necker et al. (2019). That is, we consider for RQ1 the ten subject systems that the original authors have used. Another benefit is that Kaltenecker et al. provided raw measurements of the whole population, so we have a reliable ground truth.\n\nWe use the inferred performance-influence models to predict the performance of the whole populations of our subject systems. We adopt the Mean Absolute Percentage Error (MAPE) from previous work (Kaltenecker et al. 2019) to quantify prediction accuracy. That is, we first compute the absolute percentage error (APE) for each configuration c ∈ C with the measured performance πtrue(c) and predicted scalar performance π(c)˙ for our models πho and πhe:\n\n\\|\t\\|\n\nAPE(c) =\t(20)\n\ntrue\n\nWe then compute the MAPE as the average over all APEs:\n\n∑\n\nc∈C APE(c)\n\nMAPE(C) =\t(21) \\|C\\|",
+    "blockRange": [
+      173,
+      181
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0062",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2.2 Results",
+    "blockRange": [
+      182,
+      182
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "5.2.2 Results"
+    ],
+    "text": "As Fig. 4 shows, P4 achieves MAPE scores comparable to SPL CONQUEROR . Table 2allows for a more fine-grained view. We see that the overall accuracy is higher when using SPL CONQUEROR , which is to be expected as only the mode is taken from the perfor- mance distribution provided as predictions by our approach. Nevertheless, we observe that, for many systems, especially when using πhe, the model with relative error, we obtain a similar or even better prediction indicated by underscored values. The mean error is, thus, distorted by some larger outliers, such as HIPAcc and VP9. These systems have many alter- native options such that there is a larger uncertainty involved and since we are not using the provided confidence interval, we deprive our approach of its strength.\n\n$\\frac{πtrue(c) − ˙π(c)}{π (c)}$\n\nInterestingly, compared to T1, for some subject systems P4 performs worse on T2. The reason is that the increased number of random variables in P4, due to the additional mod- eling of interactions, requires more measurements as provided by T2 to effectively infer performance distributions. Moreover, we see a clear trend that, with an increasing number of measurements, P4 closes the gap in prediction accuracy with SPL CONQUEROR and even outperforms it for T3 and πhe for 7 out of 10 systems.",
+    "blockRange": [
+      183,
+      185
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3 RQ2: Accuracy of Confidence Intervals",
+    "blockRange": [
+      186,
+      186
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 RQ2: Accuracy of Confidence Intervals"
+    ],
+    "text": "One of P4’s key novelties is the ability to predict confidence intervals. With RQ2, we ask how accurate P4’s predicted confidence intervals are. However, due to the lack of a baseline, we cannot compare P4 to any other approach. Instead, we adopt the error metric from RQ1 to confidence intervals instead of scalars.",
+    "blockRange": [
+      187,
+      187
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3.1 Setup",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "5.3.1 Setup"
+    ],
+    "text": "Confidence intervals with confidence αCI ∈ [0 %, 100 %] specify a range in which a given PDF integrates to αCI . For predictions, a 95 % confidence interval specifies a performance range for which the model is 95 % confident that it contains the true performance value of the corresponding configuration. Consequently, we can expect the true performance to lie outside the 95 % confidence interval in 5 % of predictions. Although we can expect to always capture the true performance with a 100 % confidence interval, such an interval will likely approach [−∞, +∞] for PDFs that are defined over R.\n\nSimilar to RQ1, we use a relative error metric to answer RQ2. However, for RQ2, we use P4 to predict confidence intervals as prediction, which is the actual strength and novel feature of our approach. Instead of using the APE of a scalar prediction, we compute the confidence interval’s APECI with relation to the closest endpoint of the confidence interval ¯ α for an outlying true performance; we define APECI = 0 for an α confidence interval that includes the measured performance:\n\n<u>min</u>\t∣∣<u>π</u> <u>(c) − π</u>∣∣\n\n<u>∀π∈ ¯πα (c)</u> <u>true</u>\n\nAPECI (c) =\t(22)\n\nπtrue(c)\n\nHence, the MAPE CI is the average over all APECI , similar to Equation 21. For our models πho and πhe, we report the MAPECI for predicted confidence intervals with αCI = 95 % for highly confident predictions and αCI = 50 % for less confident predictions, for which we expect a narrower interval and, consequently, a higher error.",
+    "blockRange": [
+      189,
+      195
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3.2 Results",
+    "blockRange": [
+      196,
+      196
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "5.3.2 Results"
+    ],
+    "text": "The dotted lines in Fig. 4 illustrate a substantial decrease in prediction error when using a confidence interval rather than a scalar prediction. Note that we report in Fig. 4 only MAPECI ’s for πhe; we provide similar results for πho at our supplementary Web site. Table 2 provides further data for πho. It reveals that the predicted confidence intervals for 7Z,",
+    "blockRange": [
+      197,
+      197
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0070",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Empir Software Eng (2023) 28:33",
+    "blockRange": [
+      198,
+      198
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0071",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Page 19 of 40 33",
+    "blockRange": [
+      199,
+      199
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0072",
+    "type": "text",
+    "breadcrumb": [
+      "Page 19 of 40 33"
+    ],
+    "text": "Fig. 4 Scalar Mean Absolute Percentage Error (MAPE) of SPL CONQUEROR compared to the MAPE and interval predictions MAPE (MAPECI ) for confidence levels 50 % and 95 % of P4 with relative error (πhe ) for t-wise sampled training sets. Vertical bars represent the standard deviation over experiment repetitions. For each subject system’s training set, we specify P4’s model size in terms of number modeled options (o) and interactions (i) below the system’s name",
+    "blockRange": [
+      200,
+      200
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0073",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 33 Page 20 of 40",
+    "blockRange": [
+      201,
+      201
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0074",
+    "type": "text",
+    "breadcrumb": [
+      "33 Page 20 of 40"
+    ],
+    "text": "CI\n\nCI\n\nMAPE\n\nπhe\n\nCI\n\nMAPE\n\nπho\n\nMAPE\n\n(short SPLC) compared to the MAPE and confidence interval predictions MAPE (MAPE he\n\nπ\n\nONQUEROR\n\n) for t-wise sampled training sets\n\nπhe\n\nMAPE\n\nπho\n\n) and relative error (\n\nπho\n\nScalar Mean Absolute Percentage Error (MAPE) of SPL C\n\nTable 295 %) of P4, with absolute error ( SPLC MAPE",
+    "blockRange": [
+      202,
+      220
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Empir Software Eng (2023) 28:33",
+    "blockRange": [
+      221,
+      221
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "Empir Software Eng (2023) 28:33"
+    ],
+    "text": ", best overall MAPE values are shaded\n\nBest scalar MAPE values for each training set are shaded\n\nEmpir Software Eng (2023) 28:33 Page 21 of 40 33\nBDB-C, LRZIP, and X264 contain all measured performance values when training the\nabsolute model πho on T3.\nWe illustrate how more training samples allow P4 to decrease uncertainty in internal\nparameters to achieve better prediction accuracy using the variance inflation factor (VIF).\nThe VIF is an indicator for multicollinearity, which can be computed for the activation values of an option oj in the training set R2. To determine R2 for an option whether oj is active in a configuration We compute the VIF as follows: T . It is based on the coefficient of determination oj , we fit a linear regression function fj to predict c \\ oj with the remaining options as predictors. 1\nVIFj = 2 (23)\n1 − Rj\n∑ (\t)2\nc(oj ) − ¯c(oj )\nR2j = 1 − ∑∀c∈T(\t)2 (24)\nc(oj ) − fj (c \\ oj )\n∀c∈T\nA VIF of 0 indicates an option with no multicollinearity in the training set, while higher values mark increasingly problematic multicollinearity. We adopt the thresholds of 5 and 10 (O’Brien 2007; Wooldridge 2012) to indicate moderate and highly problematic multicollinearity, respectively. Although we could use the VIF as a filter for feature selection (cf. Section 3.3) to remove options with high multicollinearity in the training set, the computational effort required to calculate all R2j makes it infeasible in practice. Hence, we compute the VIF only for the\n5 most uncertain options in T1 to analyze whether multicollinearity is a possible cause for\nuncertainty of options’ influences. To compute the uncertainty of an option influence use its confidence interval β¯j and point estimate influence scales between software systems, we determine the scaled confidence interval width as the ratio of the absolute confidence interval width\tβ˙j . To remove the influence of differing \\| ¯βj \\| and the point estimate:\tβ?j , we\n? <u>\\| ¯β<u>j</u> \\|</u>\nβj = (25)\nβ˙j\n\nTable 3 Five most uncertain features measured by the mean relative confidence interval β?j according to\n\n(25), of models trained on T1",
+    "blockRange": [
+      222,
+      226
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0077",
+    "type": "table",
+    "breadcrumb": [
+      "Empir Software Eng (2023) 28:33"
+    ],
+    "text": "|  |  |  | T1 |  | T3 |  |\n| --- | --- | --- | --- | --- | --- | --- |\n| System | Attribute | Option | β? | VIF | β? | VIF |\n| VP8 | Energy | threads 4 | 24.64 |  | 0.15 | 3.24 |\n| VP9 | Time | bitRate 1500 | 16.93 |  | 2.84 | 2.90 |\n| 7Z | Time | Files 30 | 11.86 | 7.13 | − | 1.67 |\n| 7Z | Time | BlockSize 1024 | 11.44 | 7.13 | − | 1.63 |\n| VP9 | Time | variableBitrate | 4.91 |  | 0.86 | 1.99 |",
+    "blockRange": [
+      227,
+      227
+    ],
+    "page": 21,
+    "table": {
+      "rows": 7,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0078",
+    "type": "text",
+    "breadcrumb": [
+      "Empir Software Eng (2023) 28:33"
+    ],
+    "text": "Values for the variance inflation factor (VIF) larger 10 are in dark gray (highly problematic) and values between 5 and 10 are in light gray (moderately problematic). Files 30 & BlockSize 1024 were removed from T3\n\nLooking at Table 3, we see that all five options exhibit either a moderate or even a high VIF for the training set T1. This points to a situation in which the learning procedure can- not safely assign a performance ratio to the specific option. Investigating this closer, four options are part of an alternative group despite our efforts to avoid multicollinearity by removing one alternative from each alternative group. For option threads 4, we found that it was active in almost every configuration (13 out of 16), reducing the contained information according to (7).\n\nTo further confirm our hypothesis that multicollinearity can be a possible cause, we show in Table 3 the uncertainty β?j and the VIF for these five options using the larger training set T3. We see a substantial reduction in uncertainty for three options in line with the reduction of the VIF. This strongly indicates that a reduced multicollinearity reduces also the uncer- tainty of an option’s influence on performance. Options Files 30 and BlockSize 1024 have no uncertainty as they were chosen by P4 to be removed from the alternative group in T3.\n\nOverall, πho yields better results than πhe in most cases, but both approaches always show substantially lower relative errors than scalar predictions. Of course, it would be easy for a model to predict all performance values correctly with a sufficiently large confi- dence interval. However, our findings for RQ3 demonstrate that P4’S prediction confidence intervals are reliable, as we will discuss in Section 5.4.",
+    "blockRange": [
+      228,
+      231
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0079",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.4 RQ3: Reliability of Prediction Confidence Intervals",
+    "blockRange": [
+      232,
+      232
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "5.4 RQ3: Reliability of Prediction Confidence Intervals"
+    ],
+    "text": "Contrary to RQ2, RQ3 is not concerned with the distance of predicted confidence intervals to the measured performance intervals. Instead, we are interested whether P4 judges the predicted uncertainty correctly and when predicted confidence intervals may be too wide or too narrow. If P4 finds the sweet spot between too wide and too narrow predictions, we call its prediction confidence intervals reliable.",
+    "blockRange": [
+      233,
+      233
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0081",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.4.1 Setup",
+    "blockRange": [
+      234,
+      234
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "5.4.1 Setup"
+    ],
+    "text": "As predictions, our approach can yield confidence intervals with any given confidence level αCI ∈ [0 %, 100 %]. We call a model’s predicted confidence intervals reliable if predictions with an αCI confidence interval contain the measured performance with a similar observed frequency αobs (i.e., αobs (αCI ) ≈ αCI ). To compute the observed frequency αobs(αCI ) for an αCI confidence interval, we first define the function within, which returns 1 if the measured performance πtrue(c) lies in a predicted confidence interval π(c)¯ , and 0, otherwise:\n\n{\n\n(\t) 1 πtrue(c) ∈ ¯π(c)\n\nwithin πtrue(c), π(c)¯ =\t(26) 0 else\n\nSecond, the observed frequency is computed as the average of within over all configurations of a subject system and their measured performance πtrue(c):\n\n∑\n\nc∈C within ( πtrue(c), π(c) )¯\n\nα obs (αCI ) =\t(27) \\|C\\|\n\nEmpir Software Eng (2023) 28:33\n\nPage 23 of 40 33\n\nIf αCI ≫ αobs (αCI ), the predicted confidence interval is inaccurate more often than we expect and should have been broader; conversely, the predicted confidence interval should be more narrow and thus more informative if αCI ≪ αobs (αCI ). Since using confidence intervals for performance predictions is novel, we have no baseline to which we can com- pare. Hence, we report the observed frequencies for confidence levels αCI from 5 % to 95 % in steps of 5 % as well as the average error in percentage to answer RQ3 . In addition, we report the MAPECI for all confidence intervals.",
+    "blockRange": [
+      235,
+      245
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0083",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.4.2 Results",
+    "blockRange": [
+      246,
+      246
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "5.4.2 Results"
+    ],
+    "text": "Figure 5 shows a calibration plot that compares αCI with αobs using dashed lines. A model with αCI = αobs for all αCI would yield values along the dashed gray diagonal. Values above the diagonal indicate too broad confidence intervals (i.e., our predictions are more accurate than they should be), values below it signal confidence intervals that are too narrow.\n\nThe solid lines in Fig. 5 show the mean MAPECI over all subject systems for both the relative and the absolute model. The shaded area around it constitutes a 95 % confidence interval.\n\nWhen analyzing the dashed lines, we see that using the absolute error πho yields inter- vals that are closer to the diagonal than when using the relative error πhe. Moreover, there is a clear trend that, when using more measurements, the intervals become either nearly perfectly aligned or are underestimating the models prediction accuracy. Hence, we see a picture that resembles the picture when using the mode for scalar performance prediction: The approach requires a certain number of measurements to become accurate, but then works robustly.\n\nWe can make a further interesting observation when comparing the confidence intervals (dashed lines) with the MAPECI (solid lines). First and most importantly, we see that using confidence intervals of varying sizes has a clear monotonic relationship with the predic- tion error. That is, increasing the interval decreases the error. Second, the errors fall rapidly, especially for T2 and T3, already when using a narrow interval, such as 25 %. This is good news as this clearly indicates that narrow confidence intervals yield accurate predictions. Third, we observe that (for the solid lines) the uncertainty is higher with fewer measure- ments, as indicated by the colored area. That is, the model is aware that the measurements are insufficient to actually make trustworthy predictions. This is a feature missing in all\n\nFig. 5 MAPECI depending on model confidence (solid) versus uncertainty calibration (dashed) for t-wise training set aggregated over all subject systems. Gray dashed line indicates ideal calibration\n\nscalar prediction approaches. For example, for SPL CONQUEROR, there is no way to deter- mine whether the model is confident with a certain prediction. With P4, we have a means to quantify this confidence.",
+    "blockRange": [
+      247,
+      252
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0085",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.5 RQ4: Distribution of P4’s Posteriors",
+    "blockRange": [
+      253,
+      253
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "5.5 RQ4: Distribution of P4’s Posteriors"
+    ],
+    "text": "P4 uses a normal distribution as the default prior distribution for term influences. Variational inference—the first step in P4’s inference—uses these priors as an initial guess. Hence, the priors naturally influence the outcome of the inference. Therefore, we are interested in whether the posteriors inferred with P4 in our experiments challenge our choice of the default prior.",
+    "blockRange": [
+      254,
+      254
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0087",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.5.1 Setup",
+    "blockRange": [
+      255,
+      255
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "5.5.1 Setup"
+    ],
+    "text": "As the result of MCMC sampling, the influence of each term is inferred as the marginal posterior π β , which is represented as a set of 12,000 MCMC samples.\n\nAcross the set of all models that were inferred in our previous experiments, including both πho and πhe, we first obtain the set of all marginal posteriors β :\n\n{\t}\n\nβ = πβ \\| ∀β ∈ π, ∀π ∈\t(28) To test for normality, we apply a Shapiro-Wilk (Shapiro and Wilk 1965) test and refute the h0 hypothesis of πβ being normally distributed for α < 0.05. For non-normal poste- rior distributions, we detect multi-modality with the dip test for uni-modality (Hartigan and Hartigan 1985). In addition, we compute the standardized skewness and the excess kurtosis (Zwillinger and Kokoska 1999) to quantify the effect size of non-normality for non-normal uni-modal posteriors. For skewness values outside [−0.5, 0.5], a distribution is considered skewed. In this case, the distribution has considerably more weight on one tail than the other. The excess kurtosis measures how the weight of a distribution’s tails deviates from those of a normal distribution. For positive excess kurtosis, the distribution has heavier tails than anticipated by the prior. Conversely, the distribution has thinner tails if the excess kurtosis is negative. Posterior distributions with heavy tails, such as the Cauchy distribution, may be problematic for the computation of confidence intervals because outliers of confident intervals approach ±∞ quickly. This property makes confidence intervals of heavy-tailed distributions less useful and can lead to wildly varying single-point predictions; neverthe- less, knowing the kurtosis can alarm a domain engineer, who would be otherwise ignorant of the inherent uncertainty given only a scalar influence of a traditional performance-influence model.\n\nTo evaluate the choice of normal-distributed marginal priors in an unbiased experiment setting, we replicate our previous experiments using flat marginal priors instead of normal-distributed ones. Flat priors have a probability of 0 for any possible influence. Thus, they avoid any bias through the choice of prior, but will result in more uncertainty in the marginal posteriors. We apply a Shapiro-Wilk test to determine the number of normal-distributed marginal posteriors after inference.\n\nEmpir Software Eng (2023) 28:33\n\nPage 25 of 40 33\n\nFig. 6 Ratio of normal-distributed influences per training set and marginal prior shape",
+    "blockRange": [
+      256,
+      263
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.5.2 Results",
+    "blockRange": [
+      264,
+      264
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "5.5.2 Results"
+    ],
+    "text": "When P4 uses flat priors instead of normal-distributed priors, 83 % of all inferred marginal posterior distributions are normal-distributed using the T1 training set. Because we do not consider interactions for T1, P4 has enough training data to change the shape of the influ- ence of the limited number of terms. Figure 6 shows that 48 % and 55 % of the flat priors are inferred normal-distributed with T2 and T3, even though the P4 models are more com- plex and require more training data to change the shape of the marginal priors. Our results indicate that, with enough training data, even flat priors are inferred normal-distributed.\n\nWhen P4 regularly uses normal-distributed priors, 82 % of all inferred posterior distri- butions are normal-distributed, confirming the appropriateness of the choice of a normal-distributed prior. Still, 18 % of posterior distributions are non-normal, for different reasons. Firstly, 35 % of non-normal distributions are multi-modal. That is, these influences have two or more distinct value ranges of high probability. For these influences, P4 allows us to consider more than one probable influence value, while traditional performance-influence models consider only one. Secondly, 15 % of non-normal distributions are skewed. This means that, for these distributions, P4’s scalar prediction will not be in the center of it’s con- fidence interval prediction. For skewed distributions, P4 therefore provides the information that, with respect to the most likely value, other likely values will be either higher or lower. Thirdly, we observe higher absolute kurtosis values for non-normal distributions, which is to be expected because normal distributions by definition have a excess kurtosis close to 0 whereas non-normal distributions may deviate. However, as Fig. 7 shows, there are distri- butions with kurtosis values as high as 160. This option Ref 9 of X 264, which is inferred with the maximum kurtosis for T1 training data, sets the number of reference video frames to 9. It is part of an alternative group of other reference frame numbers. Due to P4’s pre- processing, we avoid multicollinearity problems such that Ref 9 has an unproblematic VIF of only 1.6 in T1 despite its membership in an alternative group. Hence, we conjecture that T1 may be too small to allow inference with low uncertainty in this case.\n\nFig. 7 Comparison of the distribution of kurtosis values of inferred term influences. Normal-distributed influences (orange) are close to 0, while non-normal influences (blue) have a larger variance and reach values as large as 160\n\n\n![image](images/10.1007_s10664-022-10250-2.chunks/image_002.png)\n\nInterestingly, Fig. 6 reveals that there are fewer non-normal marginal posteriors with increasing training set size. Increasing the training set size from T1 and T2 allows P4 to learn interactions and produces the largest decrease of normal-distributed marginal posteri- ors. We argue therefore that non-normality among marginal posteriors is partly an artifact of an undersized training set and an under-complex model structure (e.g., when no interac- tions are modeled). For example, P4 infers a non-zero distribution for only a single option (and the base influence) with BDB-C’s T1 training set, which consequently is inferred as non-normal. By contrast, P4 infers eight influential terms using T2. Overall, our results emphasize the limitations of regular point-estimate models and show that P4 provides fine-grained information on option and interaction influences. Moreover, by explicitly modeling uncertainty, we can, for the first time, rationalize about the size of the training set and its implications on the suitable model complexity.",
+    "blockRange": [
+      265,
+      269
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0091",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.6 RQ5: The Effect of More Training Data on Uncertainty",
+    "blockRange": [
+      270,
+      270
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0092",
+    "type": "text",
+    "breadcrumb": [
+      "5.6 RQ5: The Effect of More Training Data on Uncertainty"
+    ],
+    "text": "In theory, increasing the training set size of a model should decrease its epistemic uncer- tainty. However, this expectation may hold only when we keep the model complexity (i.e., the number of terms) constant. We designed P4 such that, with more training data, P4 can build models with more terms. This way, the prediction uncertainty may increase despite lower uncertainty for individual terms, because adding up a large number of uncertainties may counteract that the uncertainties are smaller. Consequently, we take both the uncertainty within learned internal influences as well as the uncertainty in predictions into account. Studying this relationship of prediction uncertainty and uncertainty of model terms is of practical interest since increasing the complexity of the model with an increasing training set size is sensible (e.g., fitting a quadratic curve with a linear function will not work no matter how many training points we supply). So, there might be a fine line in the relation of the growth of the training set size and in the growth of model complexity. As mentioned in Section 3.2.1, we use Lasso to naturally limit the growth of the model complexity. RQ5 helps also answering whether Lasso is too restrictive or too lax in this sense.",
+    "blockRange": [
+      271,
+      271
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0093",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.6.1 Setup",
+    "blockRange": [
+      272,
+      272
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0094",
+    "type": "text",
+    "breadcrumb": [
+      "5.6.1 Setup"
+    ],
+    "text": "To study the effect of increasing the training data set size, we analyze P4 models trained on the T2 and T3 data sets. We exclude T1 data sets as P4 does not learn interaction influ- ences on them. We quantify the uncertainty of P4 with two metrics: mean term-influence uncertainty and mean prediction uncertainty.\n\nMean term-influence uncertainty The mean term-influence uncertainty ¯πβ¯ captures the\n\n95 %\n\nuncertainty within the inferred influences of P4 models. We compute it by averaging the",
+    "blockRange": [
+      273,
+      276
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0095",
+    "type": "table",
+    "breadcrumb": [
+      "5.6.1 Setup"
+    ],
+    "text": "| 95 %-confidence interval widths W (π¯ 95 %β ) of all terms β ∈ I inside a given model π: |  |  |\n| --- | --- | --- |\n| ∑ | β |  |\n| β¯ | W (π¯ | ) |\n|  | π¯ 95 % = $\\frac{β∈I 95 \\%}{\\|I\\|}$ | (29) |",
+    "blockRange": [
+      277,
+      277
+    ],
+    "page": 27,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0096",
+    "type": "text",
+    "breadcrumb": [
+      "5.6.1 Setup"
+    ],
+    "text": "Mean prediction uncertainty The mean prediction uncertainty π¯rel(c) captures the uncer- tainty in P4’s predictions. Similar to the MAPE, the mean prediction uncertainty is relative to the mode (i.e., the most likely value) of the prediction. However, instead of computing a prediction error in an evaluation setting where the target value is known, the mean prediction uncertainty relies solely on the predicted uncertainty. It is based on the scaled confidence interval width π¯rel(c) for a given configuration c ∈ C, which we compute by dividing the 95 %-confidence interval width W ( π¯95 %(c) ) by the prediction’s mode ˙π(c):",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0097",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## <u>W ( π¯</u><u>95 %</u><u>(c) )</u>",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0098",
+    "type": "text",
+    "breadcrumb": [
+      "<u>W ( π¯</u><u>95 %</u><u>(c) )</u>"
+    ],
+    "text": "π¯rel(c) =\t(30) ˙π(c)\n\nConsequently, the mean prediction uncertainty π¯rel is the average across the π¯rel of all valid configurations:\n\n∑\n\nc∈C π¯rel(c)\n\nπ¯rel =\t(31) \\|C\\|\n\nAggregation For a given software system, attribute, training set, and model type (πho and πhe), there are 5 models corresponding to the 5 repetitions we perform in our experiments. To report a difference between T2 and T3, we take the median of a metric for the P4 models resulting from the 5 repetitions. We choose the median because it is more robust against outlier repetitions compared to the mean.",
+    "blockRange": [
+      280,
+      285
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0099",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.6.2 Results",
+    "blockRange": [
+      286,
+      286
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0100",
+    "type": "text",
+    "breadcrumb": [
+      "5.6.2 Results"
+    ],
+    "text": "Mean term-influence uncertainty The median differences in uncertainty of using T2 ver- sus T3 are detailed in Fig. 8 for all subject systems and attributes. Here, each bar shows the\n\nFig. 8 Median term-influence uncertainty difference of T2 versus T3 per software system and per attribute\n\nFig. 9 Term influence and prediction confidence interval width comparison for T2 versus T3. Each bar rep- resents the width of the confidence interval for a single term (on the left) of a single prediction (on the right). Matching terms are aligned for comparison. We sort all bars in descending order according to the largest interval width of T3 from left to right. Terms that were present only in T3 models are shown gray in the T2 row and vice versa\n\ndifference between the median ¯πrel of the 5 repetitions for T2 versus T3. Across all sub- ject systems and attributes, we observe that P4 infers less uncertain influences using T3 with the notable exception of X 264 (Energy) with πhe. In this instance, the median term-influence uncertainty increases by over 100 % using T3 compared to T2. Moreover, one of the two inference failures in our experiments occurred for a repetition of the experiment using T3, while the other occurred for a repetition of the corresponding experiment using T2. We discuss possible reasons for this effect in Section 5.7. Excluding the πho result for X 264 (Energy) with T3, the remaining term influence confidence intervals are 34 % smaller in πho models and 45 % smaller in πhe models trained on T3 in comparison to T2.\n\nWe present a more detailed view of individual term-influence uncertainty difference for two experiments3 on the left of Fig. 9. Here, each column color-encodes a term influence confidence interval width for P4 trained on T2 (upper row) and T3 (lower row), sorted in descending order for T3 . Figure 9a shows that, for LLVM (Energy), influences inferred with T2 become less uncertain (less saturated) when using T3. P4 adds new terms with T3, which all are less uncertain than the most uncertain terms of T2.\n\nHowever, this observation is not consistent across all experiments. For example, we see in Fig. 9 that not all π¯ β become smaller for BERKELEY DBC (Time). We observe that\n\n95 %\n\nmost options that were more uncertain with T2 remain more uncertain with T3. The inter- action between HAVE CRYPTO and PS32K, the most uncertain term with T2, becomes considerably less uncertain with T2 , whereas HAVE CRYPTO, the most uncertain term with T3, was far less uncertain with T2. In this case, P4 selects too many interactions con- taining HAVE CRYPTO, including the second-most uncertain term. We conjecture that T3 does not contain enough data to sufficiently differentiate between the influence of option HAVE CRYPTO and its interactions. Next, we study whether additional interactions may lead to more uncertain predictions using the mean prediction uncertainty.\n\n3All comparison plots can be viewed on our supplementary website.\n\n\n![image](images/10.1007_s10664-022-10250-2.chunks/image_003.png)\n\nEmpir Software Eng (2023) 28:33\n\nPage 29 of 40 33\n\nFig. 10 Median prediction uncertainty difference of T2 versus T3 per software system and per attribute\n\nMean prediction uncertainty P4 achieves decreased mean prediction uncertainty π¯rel(c) for 4 out of 16 inference settings (software system & attribute) using πho and for 10 out of 16 inference settings using πhe. However, this improvement stays behind the reduction in term-influence uncertainty. The highly uncertain term influences of X264 (Energy) with πhe result in the highest increase of mean prediction uncertainty with factor 3870. This increase exceeds the mean term-influence uncertainty because the individual term-influence uncer- tainties accumulate for all the terms that are active in a predicted configuration. Excluding this inference setting, the mean prediction uncertainty using T3, on average, increases by 37 % for πho and decreases by 4 % for πhe in comparison to T2. Figure 10 visualizes the difference in mean prediction uncertainty of T3 versus T2 and illustrates that πhe performs better than πho overall. In particular, we present the prediction uncertainties of two infer- ence settings on the right in Fig. 9. Figure 9b illustrates that πhe consistently increases its energy prediction uncertainty for LLVM configurations using T3. The uniformly distributed values for T3 stem from the uniformly distributed term influences uncertainties displayed in Fig. 9a. Moreover, we show πho time predictions for B ERKELEYDBC in Fig. 9d. Similar to LLVM, the distribution of prediction uncertainties follows the distribution of its term-influence uncertainties in Fig. 9c. That is, as HAVE CRYPTO’s uncertainty increases but the uncertainty of the interaction between HAVE CRYPTO and PS32K decreases with T3, one subset of the most uncertain predictions with T2 becomes less uncertain while the another subset remains among the most uncertain predictions with T2.\n\nAlthough the mean prediction uncertainty does not improve for a number of systems and attributes, P4 still improves prediction accuracy in terms of MAPE and MAPECI as displayed in Fig. 4. That is, although the 95 %-confidence interval width of predicted prob- ability distributions does not become more narrow with T3 in general, its mode is still accurate enough to match the state of the art. Moreover, the uncertainty calibration in Fig. 5 shows that, with T2, both πho and πhe were overconfident in their 95 %-confidence interval. This means that the correct value was not inside this interval for 95 % of all predictions, but in only less than 70 % of the cases. P4 improved its calibration with T3, which can be due to improved accuracy or adjusted confidence intervals. Our results contain both effects: P4 became more accurate as measured by the MAPECI and it increased predicted confidence interval widths. Moreover, Fig. 5 shows that πho becomes under-confident with T3, which means that it predicts confidence intervals that are wider than necessary. This is explainable by the mean prediction uncertainty of πho, which increases more than πhe. As both models incorporate the same terms and only differ in the ability to model a relative error, we con- jecture that the relative error in πhe can model prediction error more accurately than πho given enough training data.",
+    "blockRange": [
+      287,
+      301
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0101",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.7 RQ6: Unreliable Options and Their Cause",
+    "blockRange": [
+      302,
+      302
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0102",
+    "type": "text",
+    "breadcrumb": [
+      "5.7 RQ6: Unreliable Options and Their Cause"
+    ],
+    "text": "Evaluation of frequentist point-estimate models on a test set cannot provide information about the cause of inaccurate predictions. By contrast, P4 provides a degree of uncertainty for each option and interaction involved in a prediction. This way, we can identify individual options and interactions that are responsible for uncertain predictions. We refer to these terms in a model as unreliable terms. Unreliable terms empower developers to identify code regions associated to these options that may exhibit large variations of performance or are uncertain by nature (e.g., due to non-determinism). Knowing unreliable terms also allows us to improve the composition of a training set by acquiring more samples that add information on the corresponding configuration options or interactions.",
+    "blockRange": [
+      303,
+      303
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0103",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.7.1 Setup",
+    "blockRange": [
+      304,
+      304
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0104",
+    "type": "text",
+    "breadcrumb": [
+      "5.7.1 Setup"
+    ],
+    "text": "During prediction, P4 performs a convolution on the posteriors of the terms that are active in the given configuration. Hence, extraordinarily uncertain predictions must involve unre- liable terms. We call a term unreliable if its influence’s confidence interval is substantially wider than the confidence intervals of the model’s remaining options and interactions. We quantify this property using the scaled confidence interval width Wrel(¯πβ ), which specifies the degree of uncertainty relative to the mean within a model. It results from dividing a term’s 95 %-confidence interval width W (π¯ β95 %) by the average 95 %-confidence interval width of the model:\n\nβ\tW (π¯ β95 %)\n\nWrel(π¯ ) = 1 ∑\tβ .\t(32)\n\n\\|I\\| β∈I W (¯π95 %)\n\nTo answer RQ6, we concentrate on the top 5 % terms with the largest scaled confidence interval widths. In what follows, we present the distribution of unreliable terms as well as a qualitative root-cause analysis on the 8 most unreliable terms across all experiments.",
+    "blockRange": [
+      305,
+      309
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0105",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.7.2 Results",
+    "blockRange": [
+      310,
+      310
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "5.7.2 Results"
+    ],
+    "text": "Throughout all experiments, P4 identifies a similar number of unreliable options with both the πho (i.e., modeling an absolute error) and πhe (i.e., modeling a relative error) model: 541 unreliable terms using πho and 491 using πhe. In Fig. 11, we show the number of\n\nEmpir Software Eng (2023) 28:33\n\nPage 31 of 40 33\n\nFig. 11 Number of unreliable options for P4 trained on T1 , T2 , and T3 training sets of different subject systems and attributes\n\nunreliable terms per subject system and model. Each row depicts the number of unreliable terms in the respective model. With both approaches, BERKELEY DBC, LLVM, PSQLDB, VP9 (Energy), and X 264 have less than 30 unreliable terms across all training sets. More- over, using πhe, P4 infers no unreliable terms for PSQLDB, VP9 (Energy), and X 264 (Time). By contrast, using either πho or πhe, JAVAGC and HIPACC have over 60 unreliable terms. This shows that unreliable options are not common for all subject systems and attributes. We see that P4 finds the highest number of unreliable terms for the execution time of JAVAGC using πho and for the execution time of VP9 using πhe. Both models yield a high number of unreliable terms for HIPACC . At the same time, P4 identifies the highest number of terms for JAVAGC, VP9, and HIPACC , as Fig. 4 illustrates.\n\nA possible explanation could be that the absolute number of terms for these systems is high, but the relative number of uncertain terms remains moderate. To examine if P4 gen- erally identifies more unreliable options for subject models with more terms, we compute Pearson’s correlation coefficient for the number of unreliable terms and the total number of terms inferred for each model in our experiments. The moderate correlation of r = 0.47 indicates that P4 models with more terms also tend to contain more unreliable terms. Fur- thermore, we color-coded the training sizes to compare the absolute number of unreliable terms per subject system. Figure 11 shows that many subject systems have fewer unreliable terms using T1 compared to T2 and T3, such as JAVAGC and HIPACC . By contrast, we find numerous unreliable terms using T1 for X 264 (Time), PSQLDB (Energy), and 7Z (Time). For these systems, P4 infers a similar number of terms for T1 and T3. This is in line with previous observations that more unreliable terms occur with more terms in a model.\n\nWe list the 8 terms with the highest scaled confidence interval width Wrel(π¯ β ) in Table 4. Out of these 8 most unreliable terms, the most common subject systems are X264, JAVAGC, and VP9. In what follows, we therefore concentrate on these systems.\n\nX264 Compared to the other subject systems, X264 (Energy) has few inferred terms using T3. Although X 264 (Energy) matches the previously described trend of higher numbers of unreliable terms with a larger number of terms in a model, it has Ref 9 as the term with the highest overall Wrel(¯πβ ) using πho. Ref 9 is part of an alternative group. Its 95 %-confidence interval is 14 times as wide as the mean of all intervals in the inferred model and",
+    "blockRange": [
+      311,
+      318
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0107",
+    "type": "table",
+    "breadcrumb": [
+      "5.7.2 Results"
+    ],
+    "text": "<table>\n<tr><th>Table 4</th><th colspan=\"5\">Most uncertain influences measured by the scaled confidence interval width</th><th>Wrel(π¯ β )</th><th></th><th></th></tr>\n<tr><td>System</td><td>T</td><td>Attribute</td><td>π</td><td>Term</td><td>W (π¯ β )</td><td>VIF</td><td>MM</td><td>N</td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td><td>rel</td><td></td><td></td><td></td></tr>\n<tr><td>X264</td><td>3</td><td>Energy</td><td>πhe</td><td>Ref 9</td><td>14.11</td><td>23.69</td><td>✓</td><td></td></tr>\n<tr><td>JAVAGC</td><td>2</td><td>Time</td><td>πho</td><td>NewRatio 16 × ASP</td><td>11.52</td><td>1.61</td><td></td><td>✓</td></tr>\n<tr><td>X264</td><td>3</td><td>Energy</td><td>πhe</td><td>Base</td><td>11.04</td><td>—</td><td>✓</td><td></td></tr>\n<tr><td>JAVAGC</td><td>2</td><td>Time</td><td>πhe</td><td>NewRatio 32 × ASP</td><td>10.27</td><td>7.36</td><td></td><td></td></tr>\n<tr><td>VP9</td><td>3</td><td>Encoding time</td><td>πhe</td><td>cpuUsed 4</td><td>9.45</td><td>25.87</td><td>✓</td><td></td></tr>\n<tr><td>HIPACC</td><td>2</td><td>Solving time</td><td>πhe</td><td>Array2D × LocalMemory</td><td>9.30</td><td>3.93</td><td></td><td></td></tr>\n<tr><td>X264</td><td>3</td><td>Energy</td><td>πhe</td><td>Ref 5</td><td>9.30</td><td>14.29</td><td>✓</td><td></td></tr>\n<tr><td>VP9</td><td>3</td><td>Encoding time</td><td>πhe</td><td>Base</td><td>9.07</td><td>—</td><td>✓</td><td></td></tr>\n</table>",
+    "blockRange": [
+      319,
+      319
+    ],
+    "page": 32,
+    "table": {
+      "rows": 11,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0108",
+    "type": "text",
+    "breadcrumb": [
+      "5.7.2 Results"
+    ],
+    "text": "Interactions are shown with a ×-sign linking their options, for example between NewRatio 16 and UseAdap- tiveSizePolicy (ASP). For each term, we also list the variance inflation factor (VIF) inside the respective training set (T ) and denote whether the term influence πβ is multimodal (MM) or normal-distributed (N)\n\nwill drastically increase the uncertainty of predictions in which the option is active. In fact, we observed and discussed these highly uncertain predictions in RQ5. Despite our efforts, the T3 training data still has a highly problematic VIF of over 10 for this option, as well as for Ref 5 (the 7th-most unreliable term). This reduces the amount of information for these options that is present in the training data. As a result, the πho model cannot differentiate between the two alternative group options and the base influence (the third-most unreliable term) such that all three are unreliable. In addition, the influences of all three terms are multi-modal. Looking at Ref 9’s marginal posterior distribution in Fig. 12, we can clearly identify three modes at 1.1 kJ, 1.5 kJ, and 2.4 kJ. Thus, P4 has identified several probable value ranges due to remaining multicollinearity and the epistemic uncertainty due to the πho model structure. These observations result in an important insight: Alternative options may need individually more measurements to account for the inherent multicollinearity than other options. We are not aware of any existing sampling approach that adds to this insight.\n\nJAVAGC Among the most unreliable terms, we find two pairwise interactions for JAVAGC between UseAdaptiveSizePolicy and options of the NewRatio alternative group. The two NewRatio options set the maximum ratio of the young versus the tenured generation in the Java heap to 1:16 (using πho) and 1:32 (using πhe), respectively. As the default NewRatio is 2, these values are comparably high and will lead to a small young generation and cause more frequent minor garbage collections. The UseAdaptiveSizePolicy option on its own will automatically adjust the young and the tenured generation size over time. However, activat- ing both options is discouraged and will lead to unexpected program behavior. Figure 13\n\nFig. 12 Multi-modal, non-normal marginal posterior distribution with the highest Wrel(¯π β ) reported in Table 4\n\nEmpir Software Eng (2023) 28:33\n\nPage 33 of 40 33\n\nFig. 13 Uni-modal, normal marginal posterior distribution of NewRatio 16 × UseAdaptiveSizePolicy with the second highest Wrel(¯π β ) reported in Table 4 and UseAdaptiveSizePolicy’s (AS) influence with less uncertainty\n\ndisplays the marginal posterior distribution of the interaction between NewRatio 16 and UseAdaptiveSizePolicy in blue. In comparison to the marginal posterior histogram of the option UseAdaptiveSizePolicy from the same model shown in red, we see that, although both are normal-distributed, the influence of NewRatio 16 is more uncertain by a large mar- gin. Again, this observation produces an insight not seen in related work: Uncertainties of interactions may be traced to external factors, and, henceforth, cannot be reduced by more measurements or a more complex model. P4 is a valuable detector of such scenarios.\n\nVP9 VP9’s option cpuUsed 4 is over nine times more uncertain than the other influences in the πhe model trained on T3. This is due to the distance between its two modes at −22 s and −5 s, which are shown in Fig. 14. Similarly to X 264’s option Ref 9, we find a highly problematic VIF of 23.7 in the training data for this option, explaining why cpuUsed 4 is unreliable. Interestingly, cpuUsed 4’s uncertainty is tied to the uncertainty of the base influ- ence, which is multi-modal and has a Wrel(π¯ β ) of over 9. In this instance, we did not entirely avoid the multicollinearity of the cpuUsed alternative group which allowed cpuUsed 4’s influence to be partly assigned to the base influence. Therefore, both become uncertain. However, despite sharing the same training data T3, the option cpuUsed 4 is never inferred unreliable in any πho model. To investigate this discrepancy, we display the base influence and cpuUsed 4’s influence for both a πho and a πhe model in Fig. 14. It shows that the πho influences for both terms are inferred uni-modal with the same spread as the individ- ual modes. While the uni-modality of the πho model influences provide smaller confidence interval widths, it pushes the influence to more extreme values, which is an undesirable effect of multicollinearity. This effect is not limited to the aforementioned influences, but is present throughout all inferred influences of πho. Figure 15 visualizes all inferred influ- ences of πho and πhe and shows that the modes of πho’s influences go beyond ±40 s with absolute confidence interval widths below 4 s. These data do not hint at issues in the train- ing data, whereas πhe’s influences of ±20 s with absolute confidence interval widths of\n\nFig. 14 Bi-modal, non-normal marginal posterior distributions of πhe (in saturated color) next to normal- shaped distributions of πho (in unsaturated color) for cpuUsed 4, the term with the third highest Wrel(¯πβ ) reported in Table 4. The respective base influence takes a similar shape as cpuUsed 4, but mirrored along the y-axis\n\nFig. 15 Comparison of term confidence interval widths and modes\n\nup to 18 s certainly do. This indicates that the πhe model is able to signal the uncertainty owing to multi-modality by inferring multiple modes. We therefore recommend πhe when multicollinearity cannot be ruled out entirely.",
+    "blockRange": [
+      320,
+      331
+    ],
+    "page": 32
+  },
+  {
+    "id": "c0109",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Threats to Validity",
+    "blockRange": [
+      332,
+      332
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0110",
+    "type": "text",
+    "breadcrumb": [
+      "6 Threats to Validity"
+    ],
+    "text": "Threats to internal validity arise from measurement bias. We reuse a measurement set from a recent paper whose authors controlled for this bias by repeating the measurements sev- eral times (Kaltenecker et al. 2019). A threat to construct validity may arise from the model construction process in PyMC3. To this end, we selected probability distributions for the random variables based on typical least squares error distributions and best practices for regression modeling in probabilistic programming. However, since we limit the degree of modeled interactions, our analyzes are limited to the same interaction degree. External valid- ity refers to the generalizability of our approach. Our data set comprises 13 different subject systems of varying domains and sizes. Moreover, we assessed different properties, such as energy consumption and response time. We made similar observations for all systems such that we are convinced that our approach works on a large and practically relevant class of configurable software systems.",
+    "blockRange": [
+      333,
+      333
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0111",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Related Work",
+    "blockRange": [
+      334,
+      334
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0112",
+    "type": "text",
+    "breadcrumb": [
+      "7 Related Work"
+    ],
+    "text": "There are numerous approaches to model the performance of configurable software sys- tems. Black-box models only require performance observations of a configurable software system under varying configurations. The modeling task, hence, becomes a regression prob- lem. For example, SPL C ONQUEROR applies multiple linear regression with forward feature selection (Siegmund et al. 2015). Nair et al. achieve accurate ranking of configurations according to their performance to facilitate optimization by training inaccurate models that are inexpensive to fit (Nair et al. 2017b). CART (Guo et al. 2013) and its improved version\n\n\n![image](images/10.1007_s10664-022-10250-2.chunks/image_004.png)\n\nEmpir Software Eng (2023) 28:33\n\nPage 35 of 40 33\n\nDECART (Guo et al. 2018) use rule-based models to accurately learn performance mod- els with a small number of samples. FLASH (Nair et al. 2020) is a sequential model-based method that relies on active learning to fit CART (Guo et al. 2013) models more efficiently. A strength of these CART-based approaches is their interpretability as rules for performance behavior are explicit through branches in the decision tree. On the other hand, more com- plex models can improve accuracy at the cost of interpretability. As such, DEEP PERF (Ha and Zhang 2019a) is a deep learning-based approach which uses sparse neural networks for performance estimation (Ha and Zhang 2019a). HINNPerf constructs a hierarchical ensem- ble of artificial neural networks to infer interactions (Cheng et al. 2022). This approach provides interpretability of their artificial neural networks by adopting the Integrated Gra- dients method. Zhang et al. (2015) propose a framework to model performance influence with Fourier approximation, whereas Nair et al. employ spectral learning with dimension- ality reduction (Nair et al. 2017a). P4 also classifies as a black-box performance model. In contrast, none of the other proposed approaches considers uncertainty in predictions and in the internal representation of influences, producing only scalar estimates.\n\nWhite-box approaches also consider source code in addition to performance observa- tions. To this end, Velez et al. propose Comprex, an approach that leverages taint analysis to segment the source code by configuration options (Velez et al. 2021). This allows Com- prex to learn small models with few samples for each code segment and overall reduce the number of required measurements. ConfigCrusher first conducts a data-flow analy- sis to determine influential options (Velez et al. 2020). Then, ConfigCrusher measures configurations based on only these influential options to improve data-efficiency. Sim- ilarly, Weber et al. propose an approach that uses a coarse-grained profiler to infer a performance-influence model for each method (Weber et al. 2021). Then, they conduct more fine-grained measurements using a fine-grained profiler to improve the worst mod- els, providing a method-level understanding of the configuration influence on performance. Although white-box models can pin-point performance-influences to individual source code regions, these influences currently are still scalar and cannot express uncertainty.\n\nWhile typical regression models only provide correlative information, recent work has studied causality between performance and environmental variables, such as software con- figuration. Dubslaff et al. (2022) investigate causality in configurable software systems with counterfactual reasoning (Dubslaff et al. 2022). This way, they find defect causes, estimate option influences and identify interactions thereof. UNICORN builds a causal performance model with causal reasoning (Iqbal et al. 2022). Contrary to Dubslaff et al. (2022), UNI- CORN also considers intermediate causal mechanisms in addition to software options in order to provide results that are more robust against environmental changes. Causal rea- soning has the potential to provide even more useful insights into performance-influences of options than white-box models, but the current methods cannot express how certain the causal relations are.\n\nNotably, the need for incorporating uncertainty in performance modeling of configurable software systems has been argued before by Trubiani and Apel (2019). While there are already considerations in other fields for both epistemic and aleatoric uncertainty, such as for computer vision (Kendall and Gal 2017), for software engineering, there are only approaches that model some kind of epistemic uncertainty. Antonelli et al. have incorpo- rated uncertainty by allowing two parameters of a performance index for cloud computing systems to be uncertain and thus adapt to changing hardware (Antonelli et al. 2020). Another approach by Arcaini et al. transforms a feature model into two Queuing Networks—one each for the two variants with minimal and maximal performance—and thereby represents uncertainty in performance (Arcaini et al. 2020). To the best of our knowledge, we are the first to follow Trubiani and Apel’s call to incorporate both epistemic and aleatoric uncer- tainty in performance modeling of configurable software systems. However, probabilistic methods have been applied in software engineering on different problems. Elbaum and Rosenblum (2014) discuss the role of aleatoric and epistemic uncertainty in testing. Horcas et al. (2021) use a Monte Carlo tree search to perform automated analyses, such as localiz- ing defective configurations. Mandrioli and Maggio (2021) combine Monte Carlo sampling and extreme value theory as part of scenario theory to provide lower and upper bounds for performance estimations. In contrast to our work, they do not infer probability distributions for individual options and interactions. CON EX employs a Monte Carlo Markov Chain to optimize performance in vast configuration spaces with over 900 options (Krishna et al. 2020). However, it does not yield insights into influences of options and interactions as it does not build a model.",
+    "blockRange": [
+      335,
+      342
+    ],
+    "page": 34
+  },
+  {
+    "id": "c0113",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8 Summary",
+    "blockRange": [
+      343,
+      343
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0114",
+    "type": "text",
+    "breadcrumb": [
+      "8 Summary"
+    ],
+    "text": "Existing approaches for performance-influence modeling provide only scalar predictions based on modeling influences of options and interactions with scalar values. We argue that these approaches neglect uncertainty arising from the modeling and measurement process. We propose a novel performance-influence modeling approach that incorporates uncertainty explicitly and yields confidence intervals alongside scalar point-estimate predictions. This way, we provide not only a singular number as a performance estimate, but also a poste- rior distribution and a confidence in which range a performance value lies. Our experiments with 13 real-world software systems show that our implementation, P4, yields scalar pre- diction accuracies that match the state of the art when provided with a sufficient number of measurements. Further evaluation shows that the confidence intervals provided are reliable and, when used for prediction, achieve competitive accuracies.\n\nThe analysis of our trained models indicates that options that are selected in almost every configuration can reduce the amount of information contained in a training set, render- ing the option’s influence uncertain. This observation calls for a shift in current sampling strategies by taking the information gain more into account, as compared to coverage or uni- formness. P4 showed its potential especially with pairwise and triple-wise sampled training sets. Improving P4 for small training sets, hence, remains an open issue. A possible rem- edy are P4’s option influence uncertainties, which may be facilitated in an active learning setup to learn more efficiently. In addition to our original findings, we report in this arti- cle that a normal distribution is a reasonable choice for P4’s priors as most posteriors are normal-distributed in our experiments. Nevertheless, P4 can also detect multi-modal influ- ences, indicating issues in the training data, such as multicollinearity. In most cases, we find a reduction of uncertainty given more training data for both modeled influence uncertainty as well as prediction uncertainty. For some predictions, however, prediction uncertainty does not decrease as expected. We show that, using P4, it is possible to identify individ- ual unreliable options and interactions thereof that cause particularly uncertain predictions. A qualitative study on the most unreliable options and interactions shows multicollinear- ity and interactions leading to non-defined program behavior as reasons for unreliability. It motivates research into active sampling using P4 as a driving source.\n\nAcknowledgements Siegmund’s and Apel’s work has been funded by the German Research Foundation (SI 2171/3-1, SI 2171/2, and AP 206/11-1, as well as Grant 389792660 as part of TRR 248 – CPEC) and the German Federal Ministry of Education and Research (Agile-AI: 01IS19059A and 01IS18026B) by funding the competence center for Big Data and AI “ScaDS.AI Dresden/Leipzig”.\n\nFunding Open Access funding enabled and organized by Projekt DEAL.\n\nData Availability The data that support the findings of this study are available from Github: https://git.io/[JUfjy An archived version exists at https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d48216ec8a](https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d48216ec8af4a117148f4857407c) [f4a117148f4857407c.](https://archive.softwareheritage.org/swh:1:dir:e15e09dd53c9d48216ec8af4a117148f4857407c)\n\nDeclarations\n\nConflict of Interests/Competing Interests The authors have no competing interests to declare that are relevant to the content of this article.\n\nOpen Access This article is licensed under a Creative Commons Attribution 4.0 International License, which permits use, sharing, adaptation, distribution and reproduction in any medium or format, as long as you give appropriate credit to the original author(s) and the source, provide a link to the Creative Commons licence, and indicate if changes were made. The images or other third party material in this article are included in the article’s Creative Commons licence, unless indicated otherwise in a credit line to the material. If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder. [To view a copy of this licence, visit http://creativecommons.org/licenses/by/4.0/.](http://creativecommons.org/licenses/by/4.0/)",
+    "blockRange": [
+      344,
+      351
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0115",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      352,
+      352
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0116",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "Aken DanaVan, Pavlo Andrew, Gordon GeoffreyJ, Zhang Bohan (2017) Automatic database man- agement system tuning through large-scale machine learning. In: Proceedings of the international conference on management of data (SIGMOD). ACM, pp 1009–1024. ISBN 978-1-4503-4197-4. [https://doi.org/10.1145/3035918.3064029](https://doi.org/10.1145/3035918.3064029)\n\nAlan M (2002) Subset selection in regression. CRC Press, https://doi.org/10.1201/9781420035933\n\nAntonelli F, Cortellessa V, Gribaudo M, Pinciroli R, Trivedi KS, Trubiani C (2020) Analytical modeling of performance indices under epistemic uncertainty applied to cloud computing systems. Future Gener Comput Syst 102:746–761. ISSN 0167-739X. https://doi.org/10.1016/j.future.2019.09.006\n\nArcaini Paolo, Inverso Omar, Trubiani Catia (2020) Automated model-based performance analysis of soft- ware product lines under uncertainty. J Inform Software Technol (IST) 127:106371. ISSN 0950-5849. [https://doi.org/10.1016/j.infsof.2020.106371](https://doi.org/10.1016/j.infsof.2020.106371)\n\nBergstra J, Bardenet R, Bengio Y, K´egl B (2011) Algorithms for hyper-parameter optimization. In: Shawe- Taylor J, Zemel R, Bartlett P, Pereira F, Weinberger KQ (eds) Advances in neural information processing systems, volume 24. Curran Associates, Inc\n\nCheng J, Gao C, Zheng Z (2022) HINNPerf: Hierarchical Interaction Neural Network for Performance Prediction of Configurable Systems. ACM Transactions on Software Engineering and Methodology\n\nDorn J, Apel S, Siegmund N (2020) Mastering Uncertainty in Performance Estimations of Con- figurable Software Systems. In: ASE’20. Association for Computing Machinery, New York, [https://doi.org/10.1145/3324884.3416620](https://doi.org/10.1145/3324884.3416620)\n\nDubslaff C, Weis K, Baier C, Apel S (2022) Causality in Configurable Software Systems, p 13\n\nElbaum S, Rosenblum DS (2014) Known Unknowns: Testing in the Presence of Uncertainty. In: Proceedings of the 22nd ACM SIGSOFT international symposium on foundations of software engineering, FSE 2014. Association for Computing Machinery, New York, pp 833–836, https://doi.org/10.1145/2635868.2666 [608](https://doi.org/10.1145/2635868.2666608)\n\nFarrar DE, Glauber RR (1967) Multicollinearity in Regression Analysis: The Problem Revisited. Rev Econ [Stat 49:92–107. https://doi.org/10.2307/1937887](https://doi.org/10.2307/1937887)\n\nGareth J, Witten D, Hastie T, Tibshirani R (2013) An introduction to statistical learning. Springer texts in statistics. Springer. ISBN 978-1-4614-7137-0 978-1-4614-7138-7. https://doi.org/10.1007/978-1-4614-[7138-7](https://doi.org/10.1007/978-1-4614-7138-7)\n\nGogate V, Dechter R (2006) A New Algorithm for Sampling CSP Solutions Uniformly at Random. In: Princi- ples and Practice of Constraint Programming - CP 2006, Springer, pp 711–715, https://doi.org/10.1007/[1188920556](https://doi.org/10.1007/11889205_56)\n\nGuo J, Czarnecki K, Apel S, Siegmund N, Wasowski A (2013) Variability-Aware Performance Prediction: A Statistical Learning Approach. In: Proceedings of the International Conference on Automated Software [Engineering (ASE), IEEE, pp 301–311, https://doi.org/10.1109/ASE.2013.6693089](https://doi.org/10.1109/ASE.2013.6693089)\n\nGuo J, Yang D, Siegmund N, Apel S, Sarkar A, Valov P, Czarnecki K, Wasowski A, Yu H (2018) Data- Efficient Performance Learning for Configurable Systems. Empir Softw Eng 23:1826–1867\n\nHa H, Zhang H (2019a) DeepPerf: Performance Prediction for Configurable Software with Deep Sparse Neu- ral Network. In: Proceedings of the International Conference on Software Engineering (ICSE), IEEE, [pp 1095–1106, https://doi.org/10.1109/ICSE.2019.00113](https://doi.org/10.1109/ICSE.2019.00113)\n\nHa H, Zhang H (2019b) Performance- Influence Model for Highly Configurable Software with Fourier Learning and Lasso Regression. In: Proceedings of the International Conference on Software Mainte- nance and Evolution (ICSME), IEEE, pp 470–480, https://doi.org/10.1109/ICSME.2019.00080\n\nHartigan JA, Hartigan PM (1985) The Dip Test of Unimodality. Annal Stat 13(1):70–84\n\nHenard C, Papadakis M, Harman M, Traon LE (2015) Combining Multi- Objective Search and Constraint Solving for Configuring Large Software Product Lines. In: Proceedings of the International Conference on Software Engineering (ICSE), IEEE/ACM, pp 517–528, https://doi.org/10.1109/ICSE.2015.69\n\nHerodotou H, Lim H, Luo G, Borisov N, Dong L, Cetin FB, Babu S (2011) Starfish: a self-tuning system for big data analytics. In: Proceedings of the Conference on Innovative Data Systems Research (CIDR), [pp 261–272. www.cidrdb.org](http://www.cidrdb.org/)\n\nHill RC, Adkins LC (2007) Collinearity. In: A Companion to Theoretical Econometrics, chapter 12, Wiley, [pp 256–278, https://doi.org/10.1002/9780470996249.ch13](https://doi.org/10.1002/9780470996249.ch13)\n\nHoerl AE, Kennard RW (1970) Ridge Regression: Biased Estimation for Nonorthogonal Problems. Techno- [metrics 12:55–67. https://doi.org/10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634)\n\nHoffman MD, Gelman A (2014) The No- U- Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo. J Mach Learn Res 15:1593–1623\n\nHorcas J-M, Galindo JA, Heradio R, Fernandez-Amoros D, Benavides D (2021) Monte Carlo Tree Search for Feature Model Analyses: A General Framework for Decision-Making. In: Proceedings of the 25th ACM international systems and software product line conference- Volume A, SPLC’21. Association for Computing Machinery, pp 190–201, New York, https://doi.org/10.1145/3461001.3471146\n\nIqbal MdS, Krishna R, Javidian MA, Ray B, Jamshidi P (2022) Unicorn: reasoning about configurable sys- tem performance through the lens of causality. In: Proceedings of the seventeenth european conference on computer systems, EuroSys ’22. Association for Computing Machinery, pp 199–217, New York, [https://doi.org/10.1145/3492321.3519575](https://doi.org/10.1145/3492321.3519575)\n\nJamshidi P, Casale G (2016) An uncertainty-aware approach to optimal configuration of stream process- ing systems. In: Proceedings of the international symposium on modeling, analysis and simulation of computer and telecommunication systems (MASCOTS). IEEE, pp 39–48, https://doi.org/10.1109/ [MASCOTS.2016.17](https://doi.org/10.1109/MASCOTS.2016.17)\n\nJohansen MF, Haugen Ø, Fleurey F (2012) An algorithm for generating T-wise covering arrays from large feature models. In: Proceedings of the international software product line conference (SPLC). ACM, [p 46, https://doi.org/10.1145/2362536.2362547](https://doi.org/10.1145/2362536.2362547)\n\nKaltenecker Christian, Grebhahn Alexander, Siegmund Norbert, Apel Sven (2020) The interplay of sampling and machine learning for software performance prediction. IEEE Softw 37(4):58–66. ISSN 0740-7459, [1937-4194. https://doi.org/10.1109/MS.2020.2987024](https://doi.org/10.1109/MS.2020.2987024)\n\nKaltenecker C, Grebhahn A, Siegmund N, Guo J, Apel S (2019) Distance-based sampling of software con- figuration spaces. In: Proceedings of the international conference on software engineering (ICSE). IEEE, [pp 1084–1094, https://doi.org/10.1109/ICSE.2019.00112](https://doi.org/10.1109/ICSE.2019.00112)\n\nKendall MG (1938) A new measure of rank correlation. Biometrika 30(1-2):81–93. ISSN 0006-3444. [https://doi.org/10.1093/biomet/30.1-2.81](https://doi.org/10.1093/biomet/30.1-2.81)\n\nKendall Alex, Gal Yarin (2017) What uncertainties do we need in Bayesian deep learning for computer vision? In: Proceedings of the international conference on neural information processing systems (NIPS). Curran Associates Inc., pp 5580–5590\n\nKiureghian AD, Ditlevsen O (2008) Aleatory or Epistemic? Does It Matter? Structural Safety, 31:105–112, 2009. ISSN 01674730. 10.1016/j.strusafe. 06:020\n\nKolesnikov S, Siegmund N, K¨astner C., Apel S (2019) On the relation of control-flow and performance feature interactions: a case study. Empirical Software Eng (EMSE) 24(4):2410–2437\n\nKrishna Rahul, Tang Chong, Sullivan Kevin, Ray Baishakhi (2020) Conex: efficient exploration of big-data system configurations for better performance. IEEE Trans Software Eng, pp 1–1. https://doi.org/10.1109/ [TSE.2020.3007560](https://doi.org/10.1109/TSE.2020.3007560)\n\nMaaten LVD, Postma E, den Herik JV (2009) Dimensionality reduction: a comparative review. J Mach Learn Res, pp 10",
+    "blockRange": [
+      353,
+      386
+    ],
+    "page": 37
+  },
+  {
+    "id": "c0117",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Empir Software Eng (2023) 28:33",
+    "blockRange": [
+      387,
+      387
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0118",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Page 39 of 40 33",
+    "blockRange": [
+      388,
+      388
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0119",
+    "type": "text",
+    "breadcrumb": [
+      "Page 39 of 40 33"
+    ],
+    "text": "Mandrioli C, Maggio M (2021) Testing self- adaptive software with probabilistic guarantees on performance metrics: extended and comparative results. IEEE Trans Software Eng, pp 1–1, https://doi.org/10.1109/ TSE.2021.3101130. ISSN 0098-5589, 1939-3520, 2326-3881\n\nMurphy KP (2012) Machine learning: a probabilistic perspective. Adaptive computation and machine learning series. MIT Press. ISBN 978-0-262-01802-9\n\nNair Vivek, Menzies Tim, Siegmund Norbert, Apel Sven (2017a) Faster discovery of faster system configura- tions with spectral learning. Autom Softw Eng 25:247–277. https://doi.org/10.1007/s10515-017-0225-2 Nair Vivek, Menzies Tim, Siegmund Norbert, Apel Sven (2017b) Using bad learners to find good configura- tions. In: Proceedings of the 2017 11th joint meeting on foundations of software engineering, ESEC/FSE 2017. ACM, pp 257–267. ISBN 9781450351058\n\nNair V, Zhe Yu, Menzies T, Siegmund N, Apel S (2020) Finding faster configurations using FLASH. Trans Software Eng 46:794–811\n\nNeal RM (1993) Probabilistic inference using markov chain monte carlo methods. Department Of Computer Science University Of Toronto\n\nWerner N (2019) Energy and performance evolution of configurable systems case studies and experiments. Master thesis, University of Passau\n\nO’Brien RM (2007) A caution regarding rules of thumb for variance inflation factors. Quality Quantity [41:673–690. ISSN 0033-5177. https://doi.org/10.1007/s11135-006-9018-6](https://doi.org/10.1007/s11135-006-9018-6)\n\nOh J, Batory D, Myers M, Siegmund N (2017) Finding near-optimal configurations in product lines by random sampling. In: Proceedings of the joint meeting of the European software engineering conference and the ACM SIGSOFT symposium on the foundations of software engineering (ESEC/FSE). ACM, [pp 61–71. ISBN 978-1-4503-5105-8. https://doi.org/10.1145/3106237.3106273](https://doi.org/10.1145/3106237.3106273)\n\nRice JR (1976) The algorithm selection problem. volume 15 of Advances in Computers, pages 65–118. [Elsevier, https://doi.org/10.1016/S0065-2458(08)60520-3](https://doi.org/10.1016/S0065-2458%2808%2960520-3)\n\nRobbins HE (1956) An empirical bayes approach to statistics. In: Proceedings of the third berkeley sym- posium on mathematical statistics and probability, Vol 1: contributions to the theory of statistics. The [Regents of the University of California, https://doi.org/10.1007/978-1-4612-0919-5 26](https://doi.org/10.1007/978-1-4612-0919-5_26)\n\nRoeder G, Yuhuai W (2017) David k duvenaud. Sticking the landing simple, lower- variance gradient esti- mators for variational inference. In: Proceedings of the international conference on neural information processing systems (NIPS). Curran Associates Inc., pp 6928–6937\n\nSalvatier J, Wiecki TV, Fonnesbeck C (2016) Probabilistic programming in Python using PyMC3. PeerJ computer science, 2:e55. ISSN 2376-5992. 10.7717/peerj-cs.55\n\nShannon CE (1948) A mathematical theory of communication. Bell Syst Tech J 27:379–423. ISSN 0005-[8580. https://doi.org/10.1002/j.1538-7305.1948.tb01338.x](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x)\n\nShapiro SS, Wilk MB (1965) An analysis of variance test for normality (complete samples)†. Biometrika [52(3-4):591–611. ISSN 0006-3444. https://doi.org/10.1093/biomet/52.3-4.591](https://doi.org/10.1093/biomet/52.3-4.591)\n\nSiegmund Norbert, Grebhahn Alexander, Apel Sven, K¨astner Christian (2015) Performance- influence mod- els for highly configurable systems. In: Proceedings of the joint meeting of the european software engineering conference and the ACM SIGSOFT symposium on the foundations of software engineering (ESEC/FSE). ACM, pp 284–294. ISBN 978-1-4503-3675-8. https://doi.org/10.1145/2786805.2786845\n\nSiegmund Norbert, Kolesnikov SergiyS, Kastner Christian, Apel Sven, Batory Don, Rosenmuller Marko, Saake Gunter (2012a) Predicting performance via automated feature-interaction detection. In: Pro- ceedings of the international conference on software engineering (ICSE). IEEE, pp 167–177. ISBN [978-1-4673-1066-6 978-1-4673-1067-3. https://doi.org/10.1109/ICSE.2012.6227196](https://doi.org/10.1109/ICSE.2012.6227196)\n\nSiegmund Norbert, Rosenm¨uller M, Kuhlemann Martin, K¨astner C, Apel Sven, Saake Gunter (2012b) SPL conqueror: toward optimization of non-functional properties in software product lines. Software Qual J [20:487–517. ISSN 0963-9314, 1573-1367. https://doi.org/10.1007/s11219-011-9152-9](https://doi.org/10.1007/s11219-011-9152-9)\n\nSmith R (2013) Uncertainty quantification: theory, implementation, and applications. Soc Indust Appl Math. ISBN 978-1-61197-321-1\n\nTaylor JR (1997) An introduction to error analysis: the study of uncertainties in physical measurements University Science Books, 2nd edn. https://doi.org/10.1063/1.882103\n\nTibshirani R (1996) Regression Shrinkage and selection via the lasso. J Royal Stat Soc . Series B (Methodol) 58:267–288. ISSN 0035-9246\n\nTrubiani Catia, Apel Sven (2019) PLUS: performance learning for uncertainty of software. In: Proceedings of the international conference on software engineering: new ideas and emerging results. IEEE, pp 77–80, [https://doi.org/10.1109/ICSE-NIER.2019.00028](https://doi.org/10.1109/ICSE-NIER.2019.00028)\n\nVelez M, Jamshidi P, Sattler F, Siegmund N, Apel S, Christian K¨astner (2020) Configcrusher: towards white-box performance analysis for configurable systems. Autom Softw Eng 27(3):265–300\n\nVelez Miguel, Jamshidi Pooyan, Siegmund Norbert, Apel Sven, K¨astner C (2021) White-box analysis over machine learning: modeling performance of configurable systems. In: 2021 IEEE/ACM 43rd interna- tional conference on software engineering (ICSE), pp 1072–1084. https://doi.org/10.1109/ICSE43902. [2021.00100](https://doi.org/10.1109/ICSE43902.2021.00100)\n\nVirtanen P, Gommers R, Oliphant TE, Haberland M, Reddy T, Cournapeau D, Burovski E, Peterson P, Weckesser W, Bright J, Walt SJ, Brett M, Wilson J, Millman JK, Mayorov N, Nelson ARJ, Jones E, Kern R, Larson E, Carey CJ, Polat I, Feng Yu, Moore EW, erPlas JV, Laxalde D, Perktold J, Cimrman R, Henriksen I, Quintero EA, Harris CR, Archibald AM, Ribeiro AH, Pedregosa F, Mulbregt Pv (2020) Scipy 1. 0 Contributors. SciPy 1.0: fundamental algorithms for scientific computing in python. Nat Methods 17:261–272\n\nWeber Max, Apel Sven, Siegmund Norbert (2021) White-box performance-influence models: a profiling and learning approach. In: 2021 IEEE/ACM 43rd international conference on software engineering (ICSE), [pp-1059–1071. https://doi.org/10.1109/ICSE43902.2021.00099](https://doi.org/10.1109/ICSE43902.2021.00099)\n\nWooldridge Jeffrey (2012) Introductory econometrics: a modern approach. South-Western College Pub, 5 edn. ISBN 978-1-111-53104-1\n\nXu Tianyin, Jin Long, Fan Xuepeng, Zhou Yuanyuan, Pasupathy Shankar, Talwadker Rukma (2015) Hey, You Have given Me Too Many Knobs!: understanding and dealing with over-designed configuration in system software. In: Proceedings of the joint meeting of the european software engineering conference and the ACM SIGSOFT symposium on the foundations of software engineering (ESEC/FSE). ACM, [pp 307–319. ISBN 978-1-4503-3675-8. https://doi.org/10.1145/2786805.2786852](https://doi.org/10.1145/2786805.2786852)\n\nZhang Yi, Guo Jianmei, Blais Eric, Czarnecki Krzysztof (2015) Performance prediction of configurable soft- ware systems by fourier learning. In: Proceedings of the international conference on automated software engineering (ASE). IEEE, pp 365–373, https://doi.org/10.1109/ASE.2015.15\n\nZhu Y, Liu J, Guo M, Bao Y, Ma W, Liu Z, Song K, Yang Y (2017) BestConfig: tap- ping the performance potential of systems via automatic configuration tuning. In: Proceedings of the symposium on cloud computing (SoCC). ACM, pp 338–350. ISBN 9781450350280. [https://doi.org/10.1145/3127479.3128605](https://doi.org/10.1145/3127479.3128605)\n\nZou H, Hastie T (2017) Regularization and variable selection via the elastic net. J Royal Stat Soc: Series B [(Stat Method) 67:301–320. ISSN 1369-7412. https://doi.org/10.1111/j.1467-9868.2005.00503.x](https://doi.org/10.1111/j.1467-9868.2005.00503.x)\n\nZwillinger D, Kokoska S (1999) CRC standard probability and statistics tables and formulae CRC Press\n\nPublisher’s note Springer Nature remains neutral with regard to jurisdictional claims in published maps and institutional affiliations.",
+    "blockRange": [
+      389,
+      420
+    ],
+    "page": 39
+  }
+]

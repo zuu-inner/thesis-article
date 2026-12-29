@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0.0",
   "kind": "bibliography_snapshot_verification",
-  "source_commit": "5f2043a426e52ee5af193920bccaafcbb2dc1aab",
+  "source_commit": "1fbdbd434c95cd66d75c33f4606f27ce071c189d",
   "counts": {
-    "canonical_entries": 68,
+    "canonical_entries": 86,
     "selected_entries": 42,
-    "excluded_entries": 26,
+    "excluded_entries": 44,
     "selected_dois": 41,
-    "registry_results": 66,
+    "registry_results": 83,
     "manuscript_references": 42
   },
   "missing_registry_dois": [],

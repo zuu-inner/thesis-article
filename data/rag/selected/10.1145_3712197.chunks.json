@@ -1,0 +1,881 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## WebAssembly for Container Runtime: Are We There Yet?",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly for Container Runtime: Are We There Yet?"
+    ],
+    "text": "[MUGENG LIU,](https://orcid.org/0009-0002-7625-8721) Key Laboratory of High Confidence Software Technologies, Ministry of Education, Beijing, China and School of Computer Science, Peking University, Beijing, China\n\n[HAIYANG SHEN,](https://orcid.org/0009-0000-4599-3198) Institute for Artificial Intelligence, Peking University, Beijing, China\n\n[YIXUAN ZHANG and HONG MEI,](https://orcid.org/0000-0003-3466-0165) Key Laboratory of High Confidence Software Technologies,\n\nMinistry of Education, Beijing, China and School of Computer Science, Peking University, Beijing, China [YUN MA,](https://orcid.org/0000-0001-7866-4075) Institute for Artificial Intelligence, Peking University, Beijing, China\n\nTo pursue more efficient software deployment with containers, WebAssembly (abbreviated as Wasm) has long been regarded as a promising alternative to native container runtime (such as Docker container) due to its features of secure memory sandbox, lightweight isolation, portability, and multi-language support. However, it remains unknown whether and how much Wasm indeed brings benefits for containerized software applications. To fill the knowledge gap, this paper presents the first measurement study on Wasm-based container runtime (i.e., Wasm container) by comparison with the Docker container and native standalone Wasm runtime for execution performance in terms of the startup, computation, system interface access, and resource consumption. Surprisingly, we find that the Wasm container does not achieve better performance versus the Docker container as expected and introduces significant overhead compared to the standalone Wasm runtime. Through comparison, we identify the main causes of performance degradation for Wasm containers. Some stem from the heavy containerization overhead similar to Docker containers, while others are inherently caused by Wasm VMs and the WASI interface. Our findings can help software developers, Wasm container developers and the Wasm community improve the efficiency of utilizing Wasm-based container runtime, ultimately optimizing software performance.\n\nCCS Concepts: • General and reference → Measurement; • Software and its engineering → Software performance;\n\nAdditional Key Words and Phrases: Container, WebAssembly, WebAssembly runtime, Docker",
+    "blockRange": [
+      1,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference format:",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference format:"
+    ],
+    "text": "Mugeng Liu, Haiyang Shen, Yixuan Zhang, Hong Mei, and Yun Ma. 2025. WebAssembly for Container Runtime: Are We There Yet?ACM Trans. Softw. Eng. Methodol. 34, 6, Article 174 (July 2025), 22 pages.\n\n[https://doi.org/10.1145/3712197](https://doi.org/10.1145/3712197)\n\nThis work was supported by the National Natural Science Foundation of China under the grant number 62102009, and Center for Data Space Technology and Systems, Peking University. We sincerely thank the editors and referees for their valuable comments and suggestions, which greatly enhanced the quality of our paper.\n\nAuthors’ Contact Information: Mugeng Liu, Key Laboratory of High Confidence Software Technologies, Min- istry of Education, Beijing, China and School of Computer Science, Peking University, Beijing, China; e-mail: lmg@pku.edu.cn; Haiyang Shen, Institute for Artificial Intelligence, Peking University, Beijing, China; e-mail: hyshen@stu.pku.edu.cn; Yixuan Zhang, Key Laboratory of High Confidence Software Technologies, Ministry of Education, Beijing, China and School of Computer Science, Peking University, Beijing, China; e-mail: zhangyixuan.6290@pku.edu.cn; Hong Mei, Key Laboratory of High Confidence Software Technologies, Ministry of Education, Beijing, China and School of Computer Science, Peking University, Beijing, China; e-mail: meih@pku.edu.cn; Yun Ma (corresponding author), Institute for Artificial Intelligence, Peking University, Beijing, China; e-mail: mayun@pku.edu.cn.\n\nPermission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee provided that copies are not made or distributed for profit or commercial advantage and that copies bear this notice and the full citation on the first page. Copyrights for components of this work owned by others than the author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or republish, to post on servers or to redistribute to lists, requires prior specific permission and/or a fee. Request permissions from permissions@acm.org.\n\n© 2025 Copyright held by the owner/author(s). Publication rights licensed to ACM.\n\nACM 1557-7392/2025/7-ART174\n\n[https://doi.org/10.1145/3712197](https://doi.org/10.1145/3712197)",
+    "blockRange": [
+      9,
+      16
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      17,
+      17
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "Container [36] has become a fundamental building block for software development, testing, and deployment in the modern era [29, 37, 50, 54]. By allowing software applications to be packaged with all their dependencies and configurations, the container model enables a more streamlined and consistent development workflow. Applications built with containers can run reliably regardless of the underlying infrastructure, from a developer’s local machine to testing environments and ultimately production. Moreover, containers promote independence and separation for applications, as they isolate applications from one another and the underlying infrastructure. Such efficient, portable, and secure abstract packaging applications make containers increasingly especially vital for service-oriented scenarios, including serverless computing [30, 34, 38, 44] and microservices [13, 32].\n\nWebAssembly (Wasm) is a binary instruction format proposed in 2015 [11] and has grown in popularity due to its efficiency, secure memory sandbox, lightweight isolation, portability, and multi-language support. Wasm can run in both web and non-web environments and has been applied to more and more scenarios beyond the web [14, 24, 26, 53] because the Wasm System Interface (WASI) [7] expands Wasm’s capabilities of system interface access.\n\nOne of the most important and promising scenarios of standalone Wasm is to be used as a lightweight container environment [27, 38, 48]. Container platforms have made significant efforts to integrate Wasm. In November 2022, Docker introduced Docker + Wasm integration [3] as an experimental feature, allowing Wasm applications to be containerized as Docker images and used as a new kind of container alongside the existing containers. The integration aims to provide a Wasm-based container runtime (i.e., Wasm container) to leverage faster startup, improved compute efficiency, and lightweight isolation for containerized applications.\n\nAlthough the Wasm container claims to be a notable advancement for deploying applications utilizing Wasm, the extent to which the Wasm container enhances containerized applications’ performance remains unknown. Haas et al. [20] have compared the execution of Wasm and native code and found a competitive performance of Wasm. Gadeplli et al. [18] have utilized Wasm as a lightweight isolation abstract in edge serverless computing and witnessed a 𝜇-second level startup time and KB-level memory footprint, much better than containers. In contrast, Jangda et al. [22] have found Wasm “not so fast.” They have compiled substantial applications into Wasm and shown a substantial performance degradation of Wasm. Yan et al. [51] have also reported that Wasm uses significantly more memory than its JavaScript counterparts. The ongoing research has revealed varying performance characteristics of Wasm in different application scenarios, making the performance benefits that Wasm brings to container runtime more confusing. Further measurement is necessary to determine the potential benefits and limitations of the Wasm container.\n\nTo this end, this paper presents the first measurement study on Wasm container, especially focusing on its execution performance. We utilize computational benchmark suit, realistic Wasm applications, and bespoke scripts to measure the performance of applications deployed in the Wasm container, Docker’s Linux-based container1 (abbreviated as Docker container for simplicity), and native standalone Wasm runtime (denoted as Wasm Virtual Machine (VM) for simplicity), respectively. Specifically, we consider the performance regarding startup, computation, system interface access, and resource consumption. We aim to reveal the performance gains of the Wasm container compared with the Docker container and the overhead of the Wasm container over the Wasm VM.\n\n1While Docker supports various container types such as Docker’s Windows-based container, we mainly focus on the most widely used kind, Docker’s Linux-based container.\n\nBased on our measurement findings, we make the following major observations that can benefit various stakeholders, including software application developers, Wasm container developers and the Wasm community:\n\n(1) Wasm containers achieve no improvement over Docker containers in startup time and memory usage, showing around a 51% slower startup time and similar memory consumption. Wasm containers fail to deliver the expected performance benefits associated with Wasm’s lightweight nature. Therefore, substantial optimization is essential for Wasm containers to gain broader adoption.\n\n(2) Wasm containers introduce significant (143×) startup overhead over Wasm VMs due to the standard container startup process. Starting a Wasm container involves additional steps over a Wasm VM, including resource allocation, container creation, and image loading. The heavyweight containerization environment similar to Docker containers can significantly impact the performance of Wasm containers. Since Wasm VMs provide inherent memory safety, containerization overhead could be further optimized to better balance isolation requirements with startup efficiency.\n\n(3) System interface access in Wasm containers incurs notable fixed overhead versus Docker containers. This system access overhead in Wasm containers stems inherently from the abstraction layers introduced by the WASI specification, rather than from the containerization environment. Therefore, Wasm containers are less suitable than Docker containers for applications with intensive system access requirements.\n\n(4) Wasm containers offer around 75× reduced image size versus Docker containers, which benefits the deployment of Wasm containers in resource-constrained environments. This notable reduction in image size benefits from Wasm’s compact code format, lightweight isolation sandbox, and the fact that Wasm containers contain less operating system support. In summary, this paper makes the following contributions2:",
+    "blockRange": [
+      18,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction",
+      "(4) Wasm containers offer around 75× reduced image size versus Docker containers, which benefits the deployment of Wasm containers in resource-constrained environments. This notable reduction in image size benefits from Wasm’s compact code format, lightweight isolation sandbox, and the fact that Wasm containers contain less operating system support. In summary, this paper makes the following contributions2:"
+    ],
+    "text": "— To the best of our knowledge, we perform the first large-scale measurement study on the Wasm container using over 400 benchmarks, offering insights into the feasibility and future development of the Wasm container.\n\n— We compare Wasm and Docker containers, highlighting the benefits and limitations of Wasm containers to guide container selection for specific application scenarios.\n\n— We explore the containerization overhead of Wasm containers over Wasm VMs, revealing potential optimization opportunities for Wasm containers.\n\nThe rest of this paper is organized as follows: Section 2 introduces background. Section 3 outlines Research Questions (RQs), benchmarks, and experimental settings. Section 4 presents results and findings. Section 5 draws implications. Section 6 discusses threats to validity. Section 7 reviews related work. Section 8 concludes the paper.",
+    "blockRange": [
+      29,
+      32
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 Background",
+    "blockRange": [
+      33,
+      33
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "2 Background"
+    ],
+    "text": "This section introduces the background knowledge of Wasm-related concepts and discusses differ- ent kinds of container runtime implementation as well as factors that could cause performance differences between them.\n\n2[The code and measurement results are open-sourced at https://github.com/morgen52/measurement_of_wasm_container.git.](https://github.com/morgen52/measurement_of_wasm_container.git)",
+    "blockRange": [
+      34,
+      35
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 Wasm Relevant Concepts",
+    "blockRange": [
+      36,
+      36
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Wasm Relevant Concepts"
+    ],
+    "text": "Wasm Binary. Wasm binary is a low-level bytecode that can be compiled from over 40 languages [3] and executed on a stack-based VM. About 47% and 14% of real-world Wasm binaries [21] originate from C/C++ and Rust. Wasm binary has a compact format that enables smaller sizes and can run in web and non-web environments.\n\nWASI. WASI is a set of standard APIs that enable interactions between Wasm applications and the host environment. WASI allows Wasm applications to access essential system resources and perform operations like file system I/O.\n\nWasm Runtime. Wasm runtime is a software environment that executes Wasm binary across various platforms, including browsers, servers, and IoT devices. Various Wasm runtimes exist tailored for specific use cases. For web applications, Wasm binaries can execute and access system resources via JavaScript glue code in the browser engine (such as V8 [6] in Chrome). For applications outside the web, Wasm runtimes (such as Wasmer [9] and Wasmtime [10]) can execute Wasm binaries in the standalone mode without JavaScript glue code. There are over 30 open-source Wasm runtimes available on GitHub currently [1]. In this article, we refer to the Wasm runtime’s native standalone execution of a Wasm binary as a Wasm VM.\n\nWasm runtimes provide a sandboxed execution environment for executing Wasm binaries safely and support capacity-based WASI for accessing system resources. However, Wasm runtimes lack advanced resource management features like the cgroup and namespace mechanisms that are supported by container runtimes.\n\nWasm Container. Docker released Docker+Wasm integration as an experimental feature in No- vember 2022, which first integrated Wasm into the containerized environment. Docker+Wasm integration provides the capability to build Wasm binaries into OCI images [4] and a container runtime that integrates Wasm runtimes (including Wasmer, Wasmtime, and WasmEdge [8]). Cur- rently, the Docker+Wasm integration is a beta feature of Docker [3]. While Docker is working on integrating more Wasm runtimes, it only supports a limited number of Wasm runtimes at present. In this article, we refer to the Wasm-based container runtime provided by Docker+Wasm integration as the Wasm container.\n\nIntegrating Wasm runtimes with containerization could enable fine-grained resource partitioning for Wasm applications, achieving better isolation and security.",
+    "blockRange": [
+      37,
+      42
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0012",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 Container Runtime",
+    "blockRange": [
+      43,
+      43
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Container Runtime"
+    ],
+    "text": "Figure 1 illustrates the workflow of Docker containers and Wasm containers. To run as containers, both ×86 binaries and Wasm binaries must be packaged into images at first. At the execution phase, the Docker Engine and Containerd serve as high-level container runtimes that handle image management and container orchestration for various containers. Below the high-level container runtime is the low-level container runtime. The high-level runtime communicates with the low-level runtime via a “shim” process to manage container processes. The low-level container runtime is responsible for creating and running individual containers and configuring the resources. It handles the low-level mechanics of containerization so that each containerized process is properly isolated and can access necessary host resources. For instance, the Wasm runtime shim extracts the Wasm binary from the OCI image [4] passed by high-level container runtimes and starts the Wasm VM by running the Wasm binary with the Wasm runtime. Correspondingly, the containerd shim calls the runc to start a Docker container process. The system resources that a container can use are controlled and isolated by the cgroup and namespace mechanism provided by the entire container runtime.\n\nFig. 1. Typical workflow of Wasm VMs, Docker containers, and Wasm containers.\n\nIn fact, Docker+Wasm integration implements Wasm containers by replacing containerd shim/runc with runwasi, which unifies the workflow of Docker and Wasm containers. Runwasi provides a set of shim processes for creating and running containerized Wasm workloads, including the Wasm runtime shim similar to the container shim. Thus, performance differences between Docker and Wasm containers mainly stem from the different low-level container runtimes and executable binaries. Qualitatively, Wasm containers and Docker containers can differ in performance due to several factors:\n\n(1) Image size. Due to Wasm’s highly compact binary format, Wasm containers could enable faster load time and less memory consumption than Docker containers, which may reduce startup time.\n\n(2) Runtime. Because Wasm runtimes only support limited operating system features, without overloaded networking capabilities, Wasm containers have the potential to demonstrate lower initialization time, execution time, and memory usage compared to Docker containers.\n\n(3) System interface access. The WASI could introduce additional latency for system access in Wasm containers.\n\n(4) Memory model. Wasm’s sandbox enforces strict memory safety through verification of operations, introducing additional overhead. Besides, Wasm does not reclaim allocated memory, potentially consuming more memory over time.",
+    "blockRange": [
+      44,
+      50
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Container Runtime",
+      "(4) Memory model. Wasm’s sandbox enforces strict memory safety through verification of operations, introducing additional overhead. Besides, Wasm does not reclaim allocated memory, potentially consuming more memory over time."
+    ],
+    "text": "For the comparison between the Wasm container and the Wasm VM, a Wasm container can be considered as wrapping a Wasm VM within a containerization environment. In a native environ- ment, A Wasm VM requires only the Wasm runtime to run the Wasm binary and access system resources by WASI interfaces, bypassing the overhead of the container runtime process. Thus, Wasm VMs incur less overhead but provide lower isolation and security than Wasm containers.",
+    "blockRange": [
+      51,
+      51
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 Methodology",
+    "blockRange": [
+      52,
+      52
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "3 Methodology"
+    ],
+    "text": "The goal of this paper is to figure out the performance benefits and limitations of Wasm containers versus Docker containers and the containerization overhead of Wasm containers over Wasm VMs.\n\n\n![image](images/10.1145_3712197.chunks/image_001.png)\n\nFig. 2. Overview of our methodology.\n\nSpecifically, in service applications, performance is closely associated with four metrics [17, 25, 49]: startup, computation, system access, and resource consumption. Therefore, we raise four RQs based on these metrics, with the rationale for their selection outlined below.\n\n—RQ1 (Startup): The startup is believed to be faster for Wasm VMs versus Docker containers [18, 42], so RQ1 examines whether Wasm containers maintain the advantage.\n\n—RQ2 (Computation): A key design goal of Wasm is to execute at native speed for computational tasks [12, 20], making computational efficiency crucial for Wasm applications. Therefore, RQ2 investigates Wasm containers’ computing performance.\n\n—RQ3 (System Access): Wasm containers rely on WASI for system access [7], but the overhead of integrating WASI in a container environment remains unclear. Comparing the system access performance of Wasm containers to Docker containers sheds light on Wasm containers’suitability for real-world applications involving varied system access operations.\n\n—RQ4 (Resource Consumption): Wasm aims for efficient memory use and compact size [12, 42], so RQ4 verifies whether Wasm containers maintain these benefits at the container level.\n\nFigure 2 provides an overview of our methodology. Specifically, we compile the carefully selected benchmarks and build them into container images, followed by performance measurements using corresponding metrics. Each step is detailed as follows.",
+    "blockRange": [
+      53,
+      61
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Benchmarks",
+    "blockRange": [
+      62,
+      62
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Benchmarks"
+    ],
+    "text": "We carefully selected 416 benchmarks (Table 1) to ensure the reliability of our measurement.\n\nTo measure the computing performance of Wasm/Docker containers, we select the Polybench/C [35] benchmark suite, which is widely used to assess the computational capabilities of Wasm runtime by previous studies [46, 51]. This choice aims to offer valuable insights into the performance of Wasm containers on compute-intensive tasks, where Wasm is expected to perform well. The Polybench/C benchmark suite contains 30 diverse computational benchmarks spanning application domains including data mining, linear algebra, image processing, graph algorithm, computational physics, and dynamic programming. We further classify the benchmarks based on their functionality as either WebAssembly for Container Runtime: Are We There Yet?\n\n\n![image](images/10.1145_3712197.chunks/image_002.png)\n\nTable 1. Measurement Workloads\n\n174:7",
+    "blockRange": [
+      63,
+      67
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0019",
+    "type": "table",
+    "breadcrumb": [
+      "3.1 Benchmarks"
+    ],
+    "text": "| Benchmark suite | Contents | \\# | RQs | Package |\n| --- | --- | --- | --- | --- |\n| Polybench/C | Scientific computing | 30 | 1,2 | WI, LI |\n| WasmBench | Real Wasm applications | 382 | 1,3,4 | WI, LI, WB |\n| Custom scripts | System interface access | 4 | 3 | WI, LI |",
+    "blockRange": [
+      68,
+      68
+    ],
+    "page": 7,
+    "table": {
+      "rows": 4,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Benchmarks"
+    ],
+    "text": "The Package column shows the packaging form of benchmarks, where WB, WI, and LI represent “Wasm Binary,” “Wasm Image,” and “Docker Linux Image,” respectively.",
+    "blockRange": [
+      69,
+      69
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "3.1 Benchmarks"
+    ],
+    "text": "**Table 2. Benchmark Details for Polybench/C**\n\n| No. | Name | Domain | Description | Category |\n| --- | --- | --- | --- | --- |\n| 1 | correlation | Data mining | Correlation computation. | Memory-intensive |\n| 2 | covariance | Data mining | Covariance computation. | Memory-intensive |\n| 3 | 2 mm | Linear algebra | Two matrix multiplication. | Compute-intensive |\n| 4 | 3 mm | Linear algebra | Three matrix multiplications. | Compute-intensive |\n| 5 | atax | Linear algebra | Matrix transpose and vector multiplication. | Compute-intensive |\n| 6 | bicg | Linear algebra | BiCG sub kernel of BiCGStab linear solver. | Compute-intensive |\n| 7 | doitgen | Linear algebra | Multi-resolution analysis kernel. | Compute-intensive |\n| 8 | mvt | Linear algebra | Matrix vector product and transpose. | Compute-intensive |\n| 9 | gemm | Linear algebra | Matrix multiplication. | Compute-intensive |\n| 10 | gemver | Linear algebra | Vector multiplication and matrix addition. | Compute-intensive |\n| 11 | gesummv | Linear algebra | Scalar, vector and matrix multiplication. | Compute-intensive |\n| 12 | symm | Linear algebra | Symmetric matrix multiplication. | Compute-intensive |\n| 13 | syr2k | Linear algebra | Symmetric rank-2k operations. | Compute-intensive |\n| 14 | syrk | Linear algebra | Symmetric rank-k operations. | Compute-intensive |\n| 15 | trmm | Linear algebra | Triangular matrix multiplication. | Compute-intensive |\n| 16 | cholesky | Linear algebra | Cholesky decomposition. | Compute-intensive |\n| 17 | durbin | Linear algebra | Toeplitz system solver. | Compute-intensive |\n| 18 | gramschmidt | Linear algebra | Gram-Schmidt decomposition. | Compute-intensive |\n| 19 | Lu | Linear algebra | LU decomposition. | Compute-intensive |\n| 20 | ludcmp | Linear algebra | LU decomposition followed by forward substitution. | Compute-intensive |\n| 21 | trisolv | Linear algebra | Triangular solver. | Compute-intensive |\n| 22 | deriche | Image processing | Edge detection filter. | Memory-intensive |\n| 23 | floyd-warshall | Graph algorithms | Compute shortest paths in a graph. | Memory-intensive |\n| 24 | nussinov | Dynamic programming | Dynamic programming algorithm for sequence alignment. | Memory-intensive |\n| 25 | adi | Linear algebra | Alternating direction implicit solver. | Compute-intensive |\n| 26 | fdtd-2d | Computational physics | 2-D finite-difference time-domain kernel. | Memory-intensive |\n| 27 | heat-3d | Computational physics | Heat equation over 3D data domain. | Memory-intensive |\n| 28 | jacobi-1d | Linear algebra | 1-D jacobi stencil computation. | Compute-intensive |\n| 29 | jacobi-2d | Linear algebra | 2-D jacobi stencil computation. | Compute-intensive |\n| 30 | seidel-2d | Linear algebra | 2-D seidel stencil computation. | Compute-intensive |",
+    "blockRange": [
+      70,
+      70
+    ],
+    "page": 7,
+    "table": {
+      "rows": 31,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Benchmarks"
+    ],
+    "text": "compute-intensive or memory-intensive. Specifically, benchmarks related to linear algebra involve extensive matrix computations, making them compute-intensive. Other benchmarks, including those for data mining, primarily involve large data reads and writes with limited computation, making them memory-intensive. Benchmark details and their categories are shown in Table 2. For simplicity, we identify each benchmark by its index number in the subsequent sections.\n\nTo measure the performance of Wasm containers in practical scenarios, we utilize WasmBench [21] because it is a large-scale benchmark containing many real-world Wasm applications with a wide range of computational and system access operations. WasmBench reflects real-world Wasm usage patterns [21, 31], making it well-suited for assessing Wasm runtime in practical settings. To deploy WasmBench into Wasm containers, we filter out JavaScript-dependent binaries that cannot run without JavaScript glue code, resulting in 1,034 standalone Wasm binaries. We exclude 174:8",
+    "blockRange": [
+      71,
+      72
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## M. Liu et al.",
+    "blockRange": [
+      73,
+      73
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0024",
+    "type": "table",
+    "breadcrumb": [
+      "M. Liu et al."
+    ],
+    "text": "**Table 3. Benchmark Details for Custom System Interface Access Scripts**\n\n| No. | Name | Domain | Description | Category |\n| --- | --- | --- | --- | --- |\n| 1 | stdout | System access | Access standard output buffer over 10,000 loops. | I/O-intensive |\n| 2 | time | System access | Access system time over 10,000 loops. | I/O-intensive |\n| 3 | rand | System access | Generate random numbers over 10,000 loops. | I/O-intensive |\n| 4 | file | File system access | Perform read, write, and delete operations on a file. | I/O-intensive |",
+    "blockRange": [
+      74,
+      74
+    ],
+    "page": 8,
+    "table": {
+      "rows": 5,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "M. Liu et al."
+    ],
+    "text": "programs without available source code to compile them to native code for comparison, resulting in 420 programs for analysis. We also exclude programs that required inputs during execution, because the input time could introduce biases in our measurement results. Then, we compile the source codes and build container images. Finally, we generated 382 pairs of Wasm and Docker containers.\n\nTo evaluate the performance of system access, we develop custom scripts to benchmark various system interface operations. There is no standard benchmark for measuring individual system call operations. In this case, the custom scripts fill the gap in assessing specific system call performance within Wasm containers. Specifically, for those commonly used system operations with relatively tiny time costs, we choose three functions to measure, including accessing the output buffer, retrieving system time, and generating random numbers. These functions are selected because they are fundamental operations frequently invoked in various applications. For file system access, we measure the overhead of read, write, and delete operations, as they are essential for real-world applications. All system access scripts are I/O-intensive because they involve frequent system calls and extensive interaction with the operating system. Details of our system access scripts are shown in Table 3.",
+    "blockRange": [
+      75,
+      76
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Experimental Setup",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Experimental Setup"
+    ],
+    "text": "Wasm Runtime Selection. We focus on standalone runtimes specifically designed for WASI-compatible Wasm modules. At present, Docker only supports three runtimes that meet this criterion, including Wasmer [9], Wasmtime [10], and WasmEdge [8]. We execute our benchmarks on all three run- times. However, WasmEdge-based containers encounter out-of-memory errors in nearly 90% of the benchmarks. Therefore, we prioritize Wasmtime and Wasmer in our experiments.\n\nExperiment Environment. We compile native and Wasm binaries from source codes at the same optimization level. We conduct experiments using the latest Docker Desktop’s Docker+Wasm integration (4.28.0) [3]. We employ the same version of Wasmer (v4.1.2) and Wasmtime (v17.0) integrated with Docker for native Wasm execution. Wasm binaries run in the just-in-time mode for Wasmtime-based and Wasmer-based environments. Measurements are taken on a machine with an Intel Core i5-13400F processor (13th generation) and 32 GB memory, running Ubuntu 22.04.",
+    "blockRange": [
+      78,
+      79
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Metrics",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Metrics"
+    ],
+    "text": "We answer each RQ using different metrics.\n\nFor RQ1 on startup performance, we instrument each benchmark to record a timestamp indicating when the runtime and Wasm VM environment have initialized. We measure the startup time because it is a key metric for various Wasm container applications, such as serverless scenarios [18, 42]. We record the timestamp just before running the “docker run” or “wasm run” command, labeled as 𝑇𝑠𝑡𝑎𝑟𝑡 𝑟𝑢𝑛𝑡𝑖𝑚𝑒 . With the timestamp recorded after environment initialization, labeled as 𝑇𝑠𝑡𝑎𝑟𝑡 𝑒𝑥𝑒𝑐𝑢𝑡𝑖𝑜𝑛 , we compute the difference between these timestamps as startup time (𝑡𝑠𝑡𝑎𝑟𝑡𝑢𝑝 ), as shown in Equation (1).\n\n𝑡𝑠𝑡𝑎𝑟𝑡𝑢𝑝 = 𝑇𝑠𝑡𝑎𝑟𝑡 𝑒𝑥𝑒𝑐𝑢𝑡𝑖𝑜𝑛 − 𝑇𝑠𝑡𝑎𝑟𝑡 𝑟𝑢𝑛𝑡𝑖𝑚𝑒 .\t(1)\n\nFor RQ2 on computation performance, we utilize the computation time as a metric. The com- putation time is a widely used metric in previous work [45, 51] and can well demonstrate the computational capabilities of Wasm containers in compute-intensive tasks. Specifically, we instru- ment each benchmark and record a timestamp marking when all computations finish, labeled as 𝑇𝑒𝑛𝑑 . For computation workloads like Polybench, the computation time (𝑡𝑐𝑜𝑚𝑝𝑢𝑡𝑒 ) can be computed by Equation (2).\n\n𝑡𝑐𝑜𝑚𝑝𝑢𝑡𝑒 = 𝑇𝑒𝑛𝑑 − 𝑇𝑠𝑡𝑎𝑟𝑡 𝑒𝑥𝑒𝑐𝑢𝑡𝑖𝑜𝑛 .\t(2)\n\nFor RQ3 on system access operations, we measure the execution time of individual operations (𝑡𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛 ) by instrumenting before (𝑇𝑏𝑒 𝑓 𝑜𝑟𝑒 𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛 ) and after (𝑇𝑎𝑓 𝑡𝑒𝑟 𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛) each operation and recording the timestamp difference as Equation (3) shows.\n\n𝑡𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛 = 𝑇𝑎𝑓 𝑡𝑒𝑟 𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛 − 𝑇𝑏𝑒 𝑓 𝑜𝑟𝑒 𝑜𝑝𝑒𝑟𝑎𝑡𝑖𝑜𝑛 .\t(3)\n\nThis metric indicates the performance impact of Wasm containers on system-level interactions. Although each system access operation has a relatively small performance impact, their cumulative effect can degrade overall performance. To capture the precise execution time of tiny time-cost operations, including accessing output buffers, getting the system time, and generating random numbers, we execute each operation 10,000 times in a loop and measure the total time for the iterations by recording timestamps before and after the loop. Additionally, file access time is measured by instrumenting before and after each read, write, or delete operation and calculate the timestamp difference.\n\nFor the real applications in WasmBench, we employ the end-to-end time (𝑡𝑒2𝑒 ) as the primary performance metric, which is the sum of the startup time and computation time as shown in Equation (4). The end-to-end time indicates the overall latency of Wasm container execution in real applications, which is widely used in previous studies [18, 42].\n\n𝑡𝑒2𝑒 = 𝑡𝑠𝑡𝑎𝑟𝑡𝑢𝑝 + 𝑡𝑐𝑜𝑚𝑝𝑢𝑡𝑒 .\t(4)\n\nThe measurement of startup and computation time follows the same method described in RQ1 and RQ2. The main difference is that the measured computation time for WasmBench includes not only computation time but also time for system access operations.\n\nFor RQ4, we measure the memory and storage consumption of Wasm containers to assess if they retain Wasm’s memory efficiency and compact format [12, 42] at the container level. We run ten identical containers concurrently for each application to minimize measurement error. Running multiple containers helps mitigate variations caused by random system noise during memory measurements. We then measure system memory usage before and during execution, calculating memory overhead as the difference between these two values. Moreover, we obtain the storage footprint through the image size shown by Docker.",
+    "blockRange": [
+      81,
+      92
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Results",
+    "blockRange": [
+      93,
+      93
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "4 Results"
+    ],
+    "text": "In this section, we tackle the RQs using our benchmarks. For each RQ, we expound our measurement experiments, present results, and analyze the underlying causes.\n\nFig. 3. Startup time of Polybench/C (a) and WasmBench (b).",
+    "blockRange": [
+      94,
+      95
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 RQ1: Startup",
+    "blockRange": [
+      96,
+      96
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 RQ1: Startup"
+    ],
+    "text": "To answer RQ1 regarding startup performance, we measure the average startup time for 30 Poly- bench/C benchmarks across 20 runs of Wasm/Docker containers (Figure 3(a)) and generate Cumu- lative Distribution Function (CDF) of startup time for 382 WasmBench benchmarks for Wasm containers, Docker containers, and Wasm VMs.\n\nContrary to our assumption, as shown in Figure 3(a), Wasm containers consistently start 65–325 ms slower than Docker containers for all 30 Polybench/C benchmarks. This indicates that all the Wasm containers require the same containerization environment startup overhead as Docker containers and an additional fixed overhead for Wasm runtime initialization. The additional fixed overhead varies across different Wasm runtimes. Although Wasmtime takes less initialization time than Wasmer inside Wasm containers, Wasmtime-based containers start up 1.52(±0.15) times slower than Docker containers on average.\n\nWe also measure the startup performance of 382 real-world benchmarks of WasmBench, as shown in Figure 3(b). Due to function complexity, real Wasm applications need more startup time for containers than Polybench/C benchmarks, ranging from 300 ms to 2,500 ms. For real benchmarks, Wasm containers also do not show a startup advantage over Docker containers. This implies that the main factor contributing to startup time is the common overhead of initializing the containerization environment in both Wasm and Docker containers. The additional initialization time for the Wasm runtime inside Wasm containers is minimal and remains constant, making it Fig. 4. Relative computing time and startup time (Wasm containers v.s. Docker containers).\n\n\n![image](images/10.1145_3712197.chunks/image_003.png)\n\nnegligible for complex containerized applications. Consistently, Wasmer-based containers show more initialization overhead than Wasmtime-based containers.\n\nFor Wasmtime-based VMs, the startup times for all 382 functions are under 40 milliseconds regardless of the function complexity, demonstrating the massive benefits Wasm VMs provide over Docker containers. Wasmer-based VMs take longer for initialization. For half the WasmBench applications, Wasmtime-based containers exhibit at least 143× longer startup time than Wasmtime-based VMs. Particularly, startup for a Wasm VM only requires initializing the lightweight memory sandbox for Wasm, without initializing operating system features that containers support. This further demonstrates that the overhead of initializing the Wasm runtime inside Wasm containers is minimal. However, the memory sandbox of Wasm is insufficient. OS-level resource isolation is required for service applications to gain better security and fault isolation.\n\nFinding 1.\n\n(i) Contrary to expectations, the startup speed of Wasm containers is 65–325 ms slower than Docker containers.\n\n(ii) The primary startup overhead for Wasm containers mainly stems from the container launch process, rather than the Wasm VM initialization.\n\n(iii) Wasmer takes more time to start up than Wasmtime.",
+    "blockRange": [
+      97,
+      106
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 RQ2: Computation",
+    "blockRange": [
+      107,
+      107
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 RQ2: Computation"
+    ],
+    "text": "To evaluate the computation performance, we execute 30 Polybench/C benchmarks 20 times in Wasm/Docker containers, obtaining their average computing time.\n\nIn both Wasmer-based and Wasmtime-based containers, 12 out of 30 benchmarks outperform Docker containers in terms of computing time, indicating similar computation efficiency between Wasm containers and Docker containers. Wasmtime-based and Wasmer-based containers exhibit a median computational slowdown of 8% and 19% than Docker containers, respectively, which is consistent with a previous study [18] that reported an approximately 10% slower computing speed for Wasm binaries compared to native executable binaries. This illustrates that the container environment imposes the same computing overhead for both Wasm and native executable binaries. Figure 4 exhibits that the relative computing time between Wasm and Docker containers varies greatly from 58% to 504%, while the relative startup time remains within a narrower range of 124% to 247%. Wasm containers show a higher computing speed decline in gemm(9), syrk(14), durbin(17), and jacobi-1d(28), which require minimal absolute computing time.\n\n\n![image](images/10.1145_3712197.chunks/image_004.png)\n\nWe further explore the factors affecting the computing performance differences between Wasm and Docker containers. Specifically, We analyze the correlation between the computational time ratio of Wasm containers to Docker containers and three potential metrics during native execution of benchmarks, including Instructions Per Cycle (IPC), memory access operations, and system access time related to I/O. We utilize the Spearman rank correlation analysis method [52], which is suitable for non-normally distributed data to assess a nonlinear monotonic relationship between variables. We find that IPC shows a significant correlation with the computing time ratio, with a correlation of 0.64 and a P-value of 0.0001 (less than 0.05), while the other two metrics show no significant relationship.\n\nThe results indicate that low IPC may lead to advantages of Wasm containers on computing time. The reason may be that low IPC often indicates inefficiencies in native execution, like memory stalls or the use of complex mixed instructions, where Wasm could perform better due to its compact memory and simple instructions. In contrast, higher IPC reflects efficient hardware utilization, but Wasm’s generic design limits the optimization, resulting in weaker performance.\n\nStudying the computation time ratio of compute-intensive and memory-intensive tasks in Wasm and Docker containers, we find that all the benchmarks where Wasm outperforms Docker by over 10% are compute-intensive rather than memory-intensive, indicating a lack of performance superiority in memory-heavy tasks for Wasm containers. This is likely due to Wasm’s lack of memory operations optimizations, which causes a performance disadvantage when frequent mem- ory access is required. We also notice that Wasm containers have a higher performance variance in compute-intensive tasks compared to memory-intensive ones, indicating more variability in compute-heavy scenarios. This may be due to Wasm’s lack of hardware-specific optimizations for computation. Wasm’s simple instruction set tends to perform well when IPC values are low, such as when native optimizations fail.\n\nGenerally, the computation time is comparable for most benchmarks between Docker containers and Wasm containers, which is satisfying because Wasm binaries are just-in-time compiled and executed, and have less system-level speedup optimizations than Docker containers. As reported, Docker containers may benefit from higher cache hit rates compared to Wasm containers [46].\n\nFinding 2.\n\n(i) Containers introduce similar computing overhead to Wasm and native binaries.\n\n(ii) Wasm containers compute slightly slower than Docker containers.\n\n(iii) The relative computing performance of Wasm and Docker containers varies across different applications.\n\n(iv) For applications with short computing time, Wasm containers can show significant speed slowdowns.\n\n(v) Wasm containers are more likely to outperform Docker containers in computational tasks with lower IPC values.",
+    "blockRange": [
+      108,
+      120
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 RQ3: System Access",
+    "blockRange": [
+      121,
+      121
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 RQ3: System Access"
+    ],
+    "text": "Wasm VMs can only access the system interface through WASI due to security and portability considerations, so as Wasm containers. While WASI provides a standardized interface for Wasm applications to interact with the host system, without requiring any platform-specific code, the additional layer of abstraction could incur performance overhead. RQ3 investigates the performance of the system interface capabilities between Wasm and Docker containers.\n\nFig. 5. Impact of file size on read performance (Wasmer).\n\n4.3.1 File System Access. WASI’s file system access approach prioritizes security through capability-based methods. WASI APIs are passed a directory handle and a path, and the path is looked up relative to the given handle and sandboxed to be resolved within that directory.\n\nHowever, the enhancement of security comes at the expense of performance. We measure the average read, write, and delete operation time for 1-byte files by iterating 100 times in Wasm and Docker containers. In Wasmtime-based (Wasmer-based) containers, these operations take 4.98 (10.79), 2.23 (2.79), and 2.78 (2.37) times longer than in Docker containers, respectively. Because the file is only one byte, the additional time taken by Wasm containers can be fully attributed to the overhead of the capability-based file system defined by the WASI specification. Besides, the overhead of WASI takes 8–44 microseconds for the three operations. This overhead should not significantly increase with file size, because the directory handler management and safety checks performed by WASI are independent of file size.\n\nTo confirm whether the file system access overhead of WASI is fixed, we further investigate how WASI’s overhead changes with file size by performing 100 read/write operations for different file sizes and measuring their average time. For read operations in Wasmer-based containers, there exists a threshold file size (215 bytes in Figure 5) below which file operation time remains constant. Below the threshold, Wasmer-based containers take 17.0(±6.2) times longer than Docker containers on average for read operations due to the additional overhead of WASI. Once file size exceeds the threshold, operation overhead increases linearly with file size, and the fixed WASI overhead’s impact disappears gradually. The overhead of write operations in Wasmer-based containers follows a similar pattern and has the same threshold. Wasmtime-based containers also exhibit similar behavior. This illustrates that the WASI file access overhead of Wasm containers remains fixed.\n\nBesides, considering the impact of containerization environments, there is also a threshold file size. Below the threshold, Wasmer-based/Docker containers take 1.58(±0.54)/1.29(±0.94) times longer than Wasm/native binaries for read operations. As the file size grows beyond the threshold, the additional overhead reduces, indicating the containerization overhead compared to the native environment for file operations also remains fixed.\n\nFinding 3.\n\n(i) WASI’s capability-based file operation approach comes at the cost of fixed performance overhead, which is significant (2.23×–10.79×) for small files.\n\n(ii) Wasm/Docker containers introduce the same overhead over native environments for file operations.\n\n\n![image](images/10.1145_3712197.chunks/image_005.png)\n\nFig. 6. End-to-end time of 382 WasmBench benchmarks.\n\n4.3.2 Other System Access Functions. We also measure three other commonly used system access functions, including printing to output (stdout), getting the system time (time), and generating random numbers (rand). Because of the low overhead nature of these functions, we gain the total time for 10,000 loops of these operations in Wasm/Docker containers to reduce experimental errors. As a result, Wasmtime-based (Wasmer-based) containers take 2.9 (33.6), 9.3 (5.9), and 1.5 (15.2) times longer than Docker containers for these operations, respectively. Besides, the execution time for these operations using Wasmer VMs is over 7 times longer than Wasmtime VMs. The relative execution time of these operations varies greatly, suggesting the additional overhead of WASI is inconsistent across different functions and can specifically be related to the implementation of Wasm runtimes.\n\nIn short, to ensure security and portability, Wasm containers face additional WASI overhead during OS interactions, resulting in poor performance for I/O-intensive tasks, with the impact varying by operation.\n\nFinding 4.\n\n(i) For system access operations with tiny time costs, Wasm containers introduce significant overhead over Docker containers.\n\n(ii) WASI slows different system operations of Wasm containers to varying degrees.\n\n(iii) Different Wasm runtimes have varying degrees of system access overhead.\n\n4.3.3 Real Applications. All our selected WasmBench workloads use WASI, so we utilize the end-to-end time to demonstrate the performance of Wasm containers and Docker containers.\n\nAs shown in Figure 6, the CDF of the end-to-end time for Wasmtime-based containers and Docker containers are nearly identical. This indicates that for real-world applications, Wasm containers have comparable performance to Docker containers. Compared with Figure 3(b), the container startup time dominates the overall end-to-end time. Wasmtime-based containers are 0.3% (6.9 ms) slower than Docker containers in median end-to-end time, while Wasmer-based containers are 11.5% (223 ms) slower.\n\nMoreover, the median ratio of execution time for Wasmtime-based (Wasmer-based) containers to Wasmtime-based (Wasmer-based) VMs is 161× (8×), indicating substantial overhead from the containerization environment of Wasm. While Wasm VMs and WASI already provide memory sandboxing and a system access abstraction to ensure safety, a full containerization layer as heavy as Docker containers may be not necessary for Wasm containers. The containerization of Wasm could be further optimized based on specific use cases, to balance isolation requirements with efficiency.\n\n\n![image](images/10.1145_3712197.chunks/image_006.png)\n\nFig. 7. Memory overhead of 382 WasmBench benchmarks (Wasmtime).\n\nFinding 5.\n\n(i) Wasm containers do not currently realize the same end-to-end advantages seen in Wasm VMs over Docker containers as expected.\n\n(ii) Wasm containers introduce significant end-to-end overhead compared to Wasm VMs.",
+    "blockRange": [
+      122,
+      146
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 RQ4: Resource Consumption",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 RQ4: Resource Consumption"
+    ],
+    "text": "Wasm containers are designed to be a lightweight alternative to Docker containers. RQ4 compares the memory and storage footprints of Wasm containers to Docker containers, to demonstrate whether Wasm containers preserve the lightweight nature of Wasm VMs.\n\n4.4.1 Memory Footprint. We employed WasmBench workloads to evaluate the memory con- sumption of Wasm containers and Docker containers. To minimize memory measurement error, we concurrently run ten identical containers for each application in each measurement and record the system memory used before and during the execution. We measure the container memory overhead as the increase in system memory from before to during execution for each measurement. We employ Wasmtime for memory measurement as it outperforms Wasmer in prior experiments. Prior work [42] has shown that the memory consumption of Wasm VMs is at the KiB level, while Docker containers consume megabytes. However, in our experiments, Wasm containers do not retain this lightweight advantage.\n\nFigure 7 exhibits that the CDF of memory overhead for Wasm containers is similar to Docker containers, indicating comparable memory usage for real-world applications between the two container types. This is because the containerized isolation of Wasm containers imposes as much overhead as Docker containers, consuming significantly more memory than the Wasm VM alone.\n\nFinding 6. Wasm containers do not provide meaningful reductions in memory footprint versus Docker containers, contrary to community expectations.\n\n4.4.2 Storage Footprint. In real application scenarios, the storage footprint of container images is an important metric to consider, as large images can pose challenges in terms of sharing, downloading, and local storage. Therefore, we evaluate the storage size of Wasm images and Docker Linux images for WasmBench benchmarks.\n\nFigure 8 shows that Wasm images are kilobytes in size while Docker Linux images are megabytes in WasmBench. After optimizing Docker Linux image sizes using the minimal base Docker Linux image and multi-stage builds strategy [2], 91% of Docker Linux images are 70 to 80 times larger than Fig. 8. Image size of Wasm containers (in KiB) and corresponding Docker containers (in MiB) compiled from the same benchmark.\n\n\n![image](images/10.1145_3712197.chunks/image_007.png)\n\ntheir corresponding Wasm images. These results indicate that Wasm containers have significant advantages in lower image sizes compared to Docker containers.\n\nFinding 7. Wasm images offer a significantly reduced size compared to Docker Linux images, enabling faster transmission and lower disk usage that make Wasm images especially suited for resource-constrained environments.",
+    "blockRange": [
+      148,
+      156
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Implication",
+    "blockRange": [
+      157,
+      157
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "5 Implication"
+    ],
+    "text": "Based on our experiments and findings, we derive several implications for various stakeholders, including software application developers, Wasm container developers, and the Wasm community.",
+    "blockRange": [
+      158,
+      158
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 For Software Application Developers",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 For Software Application Developers"
+    ],
+    "text": "(1) Wasm containers are good at compute-intensive tasks. Finding 2 indicates that Wasm con- tainers can deliver comparable performance to Docker containers for compute-intensive applications. Therefore, Wasm containers are well-suited for compute-intensive services, providing enhanced security and verifiability with negligible performance loss.\n\n(2) Wasm containers are suitable for resource-constrained environments. Finding 7 suggests that Wasm containers show minimal image sizes, which are suitable for resource-constrained environments. The compact size of Wasm containers leads to reduced bandwidth and storage costs, providing advantages in transmission and multi-device deployment.\n\n(3) Minimize system operations in Wasm containers. Findings 3 and 4 show that WASI incurs notable fixed overhead for system access operations, greatly impacting functions with short computing time. Software developers should minimize system operations in Wasm containers for efficiency.\n\n(4) Conduct application-specific benchmarking and performance tuning to maximize the benefits of Wasm containers for your workload. Findings 2 and 4 indicate that the performance gap between Wasm and Docker containers depends on applications and Wasm runtime imple- mentation. Software developers should benchmark their applications to assess the potential performance gains offered by Wasm containers and to determine the most suitable Wasm runtime. Relevant benchmarking and performance tuning may be necessary to fully leverage Wasm containers’ performance potential.",
+    "blockRange": [
+      160,
+      163
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 For Wasm Container Developers",
+    "blockRange": [
+      164,
+      164
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 For Wasm Container Developers"
+    ],
+    "text": "(1) Wasm containers require continued performance optimizations to compete with Docker con- tainers. Findings 1–6 imply that Wasm containers fail to realize anticipated performance advantages as Wasm VMs do over Docker containers, in terms of startup time, computation, system interface access, and memory consumption. Therefore, to compete with Docker containers, ongoing performance optimization remains essential as more capabilities are added for Wasm containers.",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 For Wasm Container Developers",
+      "(1) Wasm containers require continued performance optimizations to compete with Docker con- tainers. Findings 1–6 imply that Wasm containers fail to realize anticipated performance advantages as Wasm VMs do over Docker containers, in terms of startup time, computation, system interface access, and memory consumption. Therefore, to compete with Docker containers, ongoing performance optimization remains essential as more capabilities are added for Wasm containers."
+    ],
+    "text": "![image](images/10.1145_3712197.chunks/image_008.png)\n\nGiven Wasm containers currently support fewer features than Docker containers due to Wasm limitations, similar performance would undermine their use cases. Developers should design customized containerization environments for Wasm that leverage its safe-by-design and lightweight nature, rather than simply replicating the heavyweight isolation model of Docker containers. A more tailored container specification for Wasm can better facilitate its role as a lighter-weight alternative for containerized application workloads.",
+    "blockRange": [
+      166,
+      167
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 For Wasm Container Developers"
+    ],
+    "text": "(2) Wasm containers must balance isolation and performance by reducing containerization overhead. Findings 1.(ii) and 5.(ii) show that Wasm containers lose the gains of Wasm VMs due to high containerization overhead. While Wasm containers achieve better resource isolation and fault tolerance than Wasm VMs, excessive performance loss hampers their practical adoption. Wasm containers must reduce the overhead to balance isolation and performance.\n\n(3) Wasm containers do not achieve an improvement in startup time and memory consumption. Findings 1 and 6 reveal that Wasm containers fall short on two critical performance metrics where Wasm’s lightweight advantages are expected to shine: startup time and memory usage. For startup time, as Wasm focuses primarily on small, modular functions whose per- formance is greatly influenced by startup time, joint optimization of Wasm runtime and container runtime is critical to reduce startup overhead. Furthermore, this joint optimization is feasible because the sandbox mechanism provided by Wasm VMs realizes software fault isolation, allowing for simplification of the container runtime’s isolation mechanisms.",
+    "blockRange": [
+      168,
+      169
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 For Wasm Container Developers",
+      "(3) Wasm containers do not achieve an improvement in startup time and memory consumption. Findings 1 and 6 reveal that Wasm containers fall short on two critical performance metrics where Wasm’s lightweight advantages are expected to shine: startup time and memory usage. For startup time, as Wasm focuses primarily on small, modular functions whose per- formance is greatly influenced by startup time, joint optimization of Wasm runtime and container runtime is critical to reduce startup overhead. Furthermore, this joint optimization is feasible because the sandbox mechanism provided by Wasm VMs realizes software fault isolation, allowing for simplification of the container runtime’s isolation mechanisms."
+    ],
+    "text": "For memory consumption, prior work shows [42] Wasm VMs use much less memory than Docker containers (KiB v.s MiB). However, Finding 6 shows that Wasm containers have similar MiB-level memory usage to Docker containers, likely due to the Wasm runtime embedded in containers not being memory-optimized. Lower memory usage is crucial to unlocking Wasm containers’ lightweight potential.",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 For Wasm Container Developers"
+    ],
+    "text": "(4) Jointly optimize the container runtime and Wasm runtime for better system access performance. Findings 3 and 4 suggest that WASI incurs fixed overhead in Wasm containers. Optimizing the resource management and system access mechanisms jointly between the Wasm runtime and container runtime could help reduce latency and provide more stable performance for system access operations.",
+    "blockRange": [
+      171,
+      171
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0050",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3 For Wasm Community",
+    "blockRange": [
+      172,
+      172
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 For Wasm Community"
+    ],
+    "text": "(1) Optimize computing performance for Wasm by optimizing compilers and leveraging high- performance CPU instructions. Finding 2.(i) shows that Wasm containers’ computing overhead comes from the Wasm VM, not just the container environment. Execution of native binaries tends to be faster than Wasm because compilers and systems apply more optimizations to native code. Therefore, Wasm compilers can implement more aggressive optimization strategies, such as leveraging more SIMD instructions. The Wasm specification could also prioritize proposals that accelerate computing through multi-threading [16].\n\n(2) Streamline system access interfaces. Findings 3 and 4.(ii) indicate that different system access operations degrade performance to varying degrees, some due to WASI interface implemen- tation. Wasm runtimes should perform fine-grained optimizations for each unique system access operation while maintaining the WASI specification.\n\n(3) Design a container-specific Wasm runtime. Findings 2 and 5 show that Wasm containers have huge performance degradation over Wasm VMs, probably because the existing Wasm runtime is not optimized for containers. A Wasm runtime designed specifically for Wasm containers can minimize system access performance impacts and streamline interactions between the Wasm runtime and the container environment.\n\n(4) Consider performance impacts when implementing new capabilities. Findings 2, 3, and 4 show that Wasm combined with WASI has enabled many capabilities, though performance varies. As the Wasm community pursues expanded functionality, they must prioritize performance optimizations to preserve Wasm’s lightweight and efficient nature. Maintaining a focus on performance will help Wasm reach its potential as an agile and portable deployment target.",
+    "blockRange": [
+      173,
+      176
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0052",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Threats to Validity",
+    "blockRange": [
+      177,
+      177
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "6 Threats to Validity"
+    ],
+    "text": "In this section, we outline potential threats to the validity of our measurement.",
+    "blockRange": [
+      178,
+      178
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0054",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1 Wasm Container Platform Maturity",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Wasm Container Platform Maturity"
+    ],
+    "text": "Because Wasm container technology remains an emerging area, the specific Docker+Wasm inte- gration used for this article currently lacks full management capabilities and demonstrates unstable performance at times. As the first released Wasm-based container runtime, the Docker+Wasm inte- gration represents the cutting edge of Wasm container development. However, immature platform features could still skew measurement results. Nonetheless, profiling Docker+Wasm integration provides valuable insights at this early stage of the Wasm containers to guide further development and adoption. As the platform matures, continued evaluations may reveal more stable and optimized behavior.",
+    "blockRange": [
+      180,
+      180
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.2 Wasm Runtime Selection",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "6.2 Wasm Runtime Selection"
+    ],
+    "text": "Different Wasm runtimes may have varying performance, which could skew measurement results. Due to the limited support for Wasm runtimes in the current Docker, our experiments primarily focus on Wasmtime and Wasmer. These two measured runtimes are highly popular and widely adopted, with over 10k GitHub stars, making them representative choices for experiments. Regard- less, with broader Docker support for more Wasm runtimes in the future, further measurements of these runtimes may yield more reliable findings.",
+    "blockRange": [
+      182,
+      182
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.3 Workload Diversity",
+    "blockRange": [
+      183,
+      183
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "6.3 Workload Diversity"
+    ],
+    "text": "Given the vast number of potential applications that can be executed as Wasm, it is impossible to test every possible function. However, different Wasm workloads may produce different performance results when running in Wasm containers. To mitigate this threat, we evaluate Wasm container performance using a total of 416 benchmarks, including scientific computing, system access, and real-world applications.",
+    "blockRange": [
+      184,
+      184
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0060",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Related Work",
+    "blockRange": [
+      185,
+      185
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "7 Related Work"
+    ],
+    "text": "In this section, we discuss related work on the Wasm-based container runtime, including Wasm as a container, lightweight container, and empirical study of Wasm.",
+    "blockRange": [
+      186,
+      186
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0062",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.1 Wasm as a Container",
+    "blockRange": [
+      187,
+      187
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "7.1 Wasm as a Container"
+    ],
+    "text": "Wasm VMs have been proposed as lightweight memory container environments for containerized applications such as serverless applications, microservices, and edge computing services. Gadepalli et al. [18] have proposed a Wasm-based edge serverless framework, namely Sledge, aimed at reducing real-time data processing latency. Sledge uses Wasm as a lightweight isolation mecha- nism compared to containers and VMs, enabling faster startup, memory safety, and less resource consumption. Shillaker et al. [42] have proposed Faaslets, a new lightweight isolation abstraction based on Wasm, as an alternative to containers for efficient stateful serverless computing. Faaslets utilizes Wasm for the low overhead of software-based isolation while offering strong isolation of resources through the use of Linux cgroups, network namespaces, etc. Wen and Weber [48] have proposed Wasmachine, an OS that uses Wasm as a container to efficiently and securely execute Wasm applications in IoT and Fog devices with constrained resources. Mäkitalo et al. [33] have proposed using Wasm to implement lightweight containers and deliver the required portability, offering seamless use of multiple IoT devices. OpenFunction [5], an open-source serverless platform for cloud-native applications, treats Wasm as an isolated abstraction like containers and supports Wasm serverless functions using WasmEdge.\n\nHowever, these works predominantly focus on employing Wasm runtimes tailored for specific scenarios directly instead of the integration of Wasm and existing container technologies that this paper focuses on.",
+    "blockRange": [
+      188,
+      189
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.2 Lightweight Container",
+    "blockRange": [
+      190,
+      190
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "7.2 Lightweight Container"
+    ],
+    "text": "Containers [15, 19, 28, 40, 41, 43, 47] provide a standard way of packaging application code while offering isolation and security guarantees for application execution. Our work is related to light- weight containers, which improve efficiency for container-based applications. Prior works have proposed various lightweight container designs. Li et al. [28] have found that the entire software stacks, containing the cgroups in the host operating system, the guest operating system, and the container rootfs for the function workload, together result in low deployment density and slow startup performance at high-concurrency. They have proposed and implemented a lightweight secure container runtime called RunD to achieve high-density deployment and high-concurrency startup of containers for serverless computing. Chen et al. [15] have proposed and developed BIG-C, a container-based resource management framework for data-intensive cluster computing. The key design is to leverage the lightweight virtualization of containers to enable preemptive and low-latency scheduling in data centers. Wang et al. [47] have clarified that lightweight vir- tualization technology is the future research direction. They have proposed an ultra-lightweight container design that minimizes the container runtime environment to maximize memory sharing for cloud services and implement an ultra-lightweight container management engine, Reg. Thalheim et al. [43] have expounded that deployed containers frequently include a wide range of tools (e.g., debuggers) that are not required for applications in the common use case, but they are included for rare occasions such as in-production debugging. They have proposed Cntr, which allows users to efficiently deploy a container without unnecessary tools and dynamically expend it as needed. Sheoran et al. [41] have quantitatively compared the virtualized network function performance and infrastructure resource usage of the bare metal, VM, and container. They have reported that lightweight containers incur lower resource usage and have shorter boot time.\n\nSince Wasm VMs, although not sufficiently isolated, have lightweight advantages over Docker containers, this paper focuses on utilizing Wasm for container runtime to evaluate whether current Wasm containers could be a lightweight alternative to Docker containers.",
+    "blockRange": [
+      191,
+      192
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7.3 Empirical Study of Wasm",
+    "blockRange": [
+      193,
+      193
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "7.3 Empirical Study of Wasm"
+    ],
+    "text": "Our work is closely related to the empirical studies of Wasm [18, 20, 22, 39, 45, 46, 51]. Prior studies [18, 20] have compared the performance of Wasm code and native code using Polybench/C benchmarks and consistently found that Wasm code executes slightly slower (approximately from 1.1× to 2.5×) than native code. Jangda et al. [22] have focused on the performance comparison of Wasm inside browsers and native C programs. They have reported that applications compiled to Wasm run slower by an average of 45% (Firefox) to 55% (Chrome) compared to native code. Yan et al. [51] have compared Wasm and JavaScript applications across compiler-generated programs and discovered that the optimization targeting LLVM limits performance improvements for Wasm. They have also found that Wasm does not necessarily outperform JavaScript. Wang et al. [46] have examined the performance of five Wasm runtimes, revealing an average of 1.59×–9.57× performance slowdown for these runtimes over native execution. Among them, Wasmtime is one of the most popular runtimes with better performance (1.67× slowdown). Jiang et al. [23] have stated that Wasm provides a safer, faster, and more portable alternative to Linux containers for server-side applications. They utilized differential testing in five server-side Wasm runtimes to identify the performance issue.\n\nThese studies focus on Wasm VMs, neglecting Wasm containers. Since containerization envi- ronments improve the usability and security of Wasm VMs, it remains uncertain how they impact Wasm’s performance.",
+    "blockRange": [
+      194,
+      195
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8 Conclusion",
+    "blockRange": [
+      196,
+      196
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "8 Conclusion"
+    ],
+    "text": "This paper presents the first measurement study on Wasm containers, shedding light on the feasi- bility and challenges of Wasm-based container runtime. Our findings reveal that Wasm containers are currently not mature enough to realize the significant performance advantages expected from Wasm’s lightweight nature. However, Wasm containers exhibit benefits like smaller image sizes and competitive computing performance versus Docker containers. We also identify the causes of the performance degradation of Wasm containers by comparing them with Wasm VMs, some of which are due to the same heavy containerization environment as Docker containers, while others are performance penalties inherent to Wasm VMs and WASI interfaces. Through comparisons, we highlight limitations and optimization opportunities for Wasm containers. We hope our work can guide future research and development efforts to optimize Wasm containers and facilitate their broader adoption for software development and deployment.",
+    "blockRange": [
+      197,
+      197
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0070",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      198,
+      198
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "[1] GitHub. 2024. Awesome WebAssembly Runtimes. Retrieved March 27, 2024 from https://github.com/appcypher/[awesome-wasm-runtimes](https://github.com/appcypher/awesome-wasm-runtimes)\n\n[2] Get Docker. 2024. Docker: Multi-stage Builds. Retrieved March 27, 2024 from https://docs.docker.com/build/building/ [multi-stage](https://docs.docker.com/build/building/multi-stage)\n\n[3] Docker Docs. 2024. Docker+Wasm (Beta). Retrieved March 27, 2024 from https://docs.docker.com/desktop/wasm\n\n[4] The LINUX Foundation. 2024. Open Container Initiative. Retrieved March 27, 2024 from https://opencontainers.org\n\n[5] Openfunction. 2024. Openfunction: A Cloud-Native Open-Source FaaS Platform. Retrieved March 27, 2024 from [https://openfunction.dev](https://openfunction.dev/)\n\n[6] V8. 2024. v8. Retrieved March 27, 2024 from https://v8.dev\n\n[7] WASI. 2024. WASI: The WebAssembly System Interface. Retrieved March 27, 2024 from https://wasi.dev\n\n[8] WasmEdge. 2024. WasmEdge: A Lightweight, High-Performance, and Extensible WebAssembly Runtime. Retrieved [March 27, 2024 from https://github.com/WasmEdge/WasmEdge](https://github.com/WasmEdge/WasmEdge)\n\n[9] Wasmer. 2024. Wasmer: The Leading Wasm Runtime Supporting WASIX, WASI and Emscripten. Retrieved March 27, [2024 from https://github.com/wasmerio/wasmer](https://github.com/wasmerio/wasmer)\n\n[10] Wasmtime. 2024. Wasmtime: A Fast and Secure Runtime for WebAssembly. Retrieved March 27, 2024 from https: [//wasmtime.dev/](https://wasmtime.dev/)\n\n[11] Wikipedia. 2024. WebAssembly. Retrieved March 27, 2024 from https://en.wikipedia.org/wiki/WebAssembly\n\n[12] Webassembly. 2024. WebAssembly (Abbreviated as Wasm). Retrieved March 27, 2024 from https://webassembly.org [13] Muhammad Abdullah, Waheed Iqbal, Josep Lluis Berral, Jorda Polo, and David Carrera. 2022. Burst-aware predictive autoscaling for containerized microservices. IEEE Transactions on Services Computing (IEEE Trans. Serv. Comput.) 15,3 (2022), 1448–1460. DOI: [https://doi.org/10.1109/TSC.2020.2995937](https://doi.org/10.1109/TSC.2020.2995937)\n\n[14] Mohak Chadha, Nils Krueger, Jophin John, Anshul Jindal, Michael Gerndt, and Shajulin Benedict. 2023. Exploring the use of WebAssembly in HPC. In Proceedings of the 28th ACM SIGPLAN Annual Symposium on Principles and Practice of Parallel Programming (PPoPP ‘23), 92–106. DOI: [https://doi.org/10.1145/3572848.3577436](https://doi.org/10.1145/3572848.3577436)\n\n[15] Wei Chen, Xiaobo Zhou, and Jia Rao. 2019. Preemptive and low latency datacenter scheduling via lightweight containers. IEEE Transactions on Parallel and Distributed Systems (IEEE Trans. Parallel Distrib. Syst.) 31,12(2019), 2749–2762. DOI: [https://doi.org/10.1109/TPDS.2019.2957754](https://doi.org/10.1109/TPDS.2019.2957754)\n\n[16] Bruno Couriol. 2024. Boosting WebAssembly Performance with SIMD and Multi-Threading. Retrieved March 27, 2024 [from https://www.infoq.com/articles/webassembly-simd-multithreading-performance-gains/](https://www.infoq.com/articles/webassembly-simd-multithreading-performance-gains/)\n\n[17] Simon Eismann, Diego Elias Costa, Lizhi Liao, Cor-Paul Bezemer, Weiyi Shang, André van Hoorn, and Samuel Kounev. 2022. A case study on the stability of performance tests for serverless applications. Journal of Systems and Software (JSS) 189(2022),111294.\n\n[18] Phani Kishore Gadepalli, Sean McBride, Gregor Peach, Ludmila Cherkasova, and Gabriel Parmer. 2020. Sledge: A serverless-first, light-weight Wasm runtime for the edge. In Proceedings of the 21st International Middleware Conference (Middleware ‘20), 265–279.\n\n[19] Fan Guo, Yongkun Li, Min Lv, Yinlong Xu, and John C. S. Lui. 2019. HP-mapper: A high performance storage driver for docker containers. In Proceedings of the ACM Symposium on Cloud Computing (SoCC ‘19), 325–336.\n\n[20] Andreas Haas, Andreas Rossberg, Derek L Schuff, Ben L Titzer, Michael Holman, Dan Gohman, Luke Wagner, Alon Zakai, and JF Bastien. 2017. Bringing the web up to speed with WebAssembly. In Proceedings of the 38th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI ‘17), 185–200. DOI: [https:](https://doi.org/10.1145/3062341.3062363) [//doi.org/10.1145/3062341.3062363](https://doi.org/10.1145/3062341.3062363)\n\n[21] Aaron Hilbig, Daniel Lehmann, and Michael Pradel. 2021. An empirical study of real-world WebAssembly binaries: Security, languages, use cases. In Proceedings of the Web Conference (WWW ‘21), 2696–2708.\n\n[22] Abhinav Jangda, Bobby Powers, Emery D. Berger, and Arjun Guha. 2019. Not So Fast: Analyzing the performance of WebAssembly vs. native code. In Proceedings of the 2019 USENIX Annual Technical Conference (ATC ‘19), 107–120.\n\n[23] Shuyao Jiang, Ruiying Zeng, Zihao Rao, Jiazhen Gu, Yangfan Zhou, and Michael R. Lyu. 2023. Revealing performance issues in server-side WebAssembly runtimes via differential testing. In Proceedings of the 38th IEEE/ACM International Conference on Automated Software Engineering (ASE ‘23), 661–672.\n\n[24] Sangeeta Kakati and Mats Brorsson. 2023. WebAssembly beyond the web: A review for the edge-cloud continuum. In Proceedings of the 2023 3rd International Conference on Intelligent Technologies (CONIT ‘23), 1–8.\n\n[25] Hyungro Lee, Kumar Satyam, and Geoffrey C. Fox. 2018. Evaluation of Production Serverless Computing Environments. In Proceedings of the 11th IEEE International Conference on Cloud Computing (CLOUD ’18), 442–450.\n\n[26] Borui Li, Wei Dong, and Yi Gao. 2021. Wiprog: A WebAssembly-based approach to integrated IoT programming. In Proceedings of the IEEE INFOCOM 2021-IEEE Conference on Computer Communications (INFOCOM ‘21), 1–10.s\n\n[27] Borui Li, Hongchang Fan, Yi Gao, and Wei Dong. 2022. Bringing webassembly to resource-constrained IoT devices for seamless device-cloud integration. In Proceedings of the 20th Annual International Conference on Mobile Systems, Applications and Services (MobiSys ‘22), 261–272.\n\n[28] Zijun Li, Jiagan Cheng, Quan Chen, Eryu Guan, Zizheng Bian, Yi Tao, Bin Zha, Qiang Wang, Weidong Han, and Minyi Guo. 2022. RunD: A lightweight secure container runtime for high-density deployment and high-concurrency startup in serverless computing. In Proceedings of the USENIX Annual Technical Conference (ATC ‘22), 53–68.\n\n[29] Xuanzhe Liu, Jinfeng Wen, Zhenpeng Chen, Ding Li, Junkai Chen, Yi Liu, Haoyu Wang, and Xin Jin. 2023. FaaSLight: General application-level cold-start latency optimization for function-as-a-service in serverless computing. ACM Trans. Softw. Eng. Methodol. (TOSEM) 32 (2023), 119:1–119:29.\n\n[30] Yunzhuo Liu, Bo Jiang, Tian Guo, Zimeng Huang, Wenhao Ma, Xinbing Wang, and Chenghu Zhou. 2023. FuncPipe: A pipelined serverless framework for fast and cost-efficient training of deep learning models. In Proceedings of the ACM on Measurement and Analysis of Computing Systems (SIGMETRICS ‘23), 1–30.\n\n[31] Zhibo Liu, Dongwei Xiao, Zongjie Li, Shuai Wang, and Wei Meng. 2023. Exploring missed optimizations in webassembly optimizers. In Proceedings of the 32nd ACM SIGSOFT International Symposium on Software Testing and Analysis (ISSTA ‘23), 436–448. DOI: [https://doi.org/10.1145/3597926.3598068](https://doi.org/10.1145/3597926.3598068)\n\n[32] Xiaohui Luo, Fengyuan Ren, and Tong Zhang. 2018. High performance userspace networking for containerized microservices. In Proceedings of the 16th International Conference on Service-Oriented Computing (ICSOC ‘18), 57–72. [33] Niko Mäkitalo, Tommi Mikkonen, Cesare Pautasso, Victor Bankowski, Paulius Daubaris, Risto Mikkola, and Oleg Beletski. 2021. WebAssembly modules as lightweight containers for liquid IoT applications. In Proceedings of the International Conference on Web Engineering (ICWE ’21), 328–336.\n\n[34] Alfonso Pérez, Germán Moltó, Miguel Caballer, and Amanda Calatrava. 2018. Serverless computing for container-based architectures. Future Generation Computer Systems (Future Gener. Comput. Syst.) 83 (2018), 50–59.\n\n[35] Louis-Noel Pouchet and Tomofumi Yuki. 2024. Polybench/C. Retrieved March 27, 2024 from https://github.com/ [MatthiasJReisinger/PolyBenchC-4.2.1](https://github.com/MatthiasJReisinger/PolyBenchC-4.2.1)\n\n[36] Babak Bashari Rad, Harrison John Bhatti, and Mohammad Ahmadi. 2017. An introduction to docker and analysis of its performance. International Journal of Computer Science and Network Security (IJCSNS) 17 (2017),228.\n\n[37] Akond Rahman, Shazibul Islam Shamim, Dibyendu Brinto Bose, and Rahul Pandita. 2023. Security misconfigurations in open source Kubernetes manifests: An empirical study. ACM Transactions on Software Engineering and Methodology (TOSEM) 32 (2023), 1–36.\n\n[38] Thomas Rausch, Alexander Rashed, and Schahram Dustdar. 2021. Optimized container scheduling for data-intensive serverless edge computing. Future Generation Computer Systems (Future Gener. Comput. Syst.) 114 (2021), 259–271.\n\n[39] Alan Romano, Xinyue Liu, Yonghwi Kwon, and Weihang Wang. 2021. An empirical study of bugs in WebAssembly compilers. In Proceedings of the 2021 36th IEEE/ACM International Conference on Automated Software Engineering (ASE ’21), 42–54.\n\n[40] Kai Shen, Arrvindh Shriraman, Sandhya Dwarkadas, and Xiao Zhang. 2012. Power and energy containers for multicore servers. In Proceedings of the ACM SIGMETRICS/PERFORMANCE Joint International Conference on Measurement and Modeling of Computer Systems, (SIGMETRICS ’12), 403–404.\n\n[41] Amit Sheoran, Xiangyu Bu, Lianjie Cao, Puneet Sharma, and Sonia Fahmy. 2016. An empirical case for container-driven fine-grained VNF resource flexing. In Proceedings of the 2016 IEEE Conference on Network Function Virtualization and Software Defined Networks (NFV-SDN ’16), 121–127.\n\n[42] Simon Shillaker and Peter R. Pietzuch. 2020. Faasm: Lightweight Isolation for Efficient Stateful Serverless Computing. In Proceedings of the 2020 USENIX Annual Technical Conference (ATC ’20), 419–433.\n\n[43] Jörg Thalheim, Pramod Bhatotia, Pedro Fonseca, and Baris Kasikci. 2018. Cntr: Lightweight {OS} containers. In Proceedings of the 2018 USENIX Annual Technical Conference (ATC ’18), 199–212.\n\n[44] Ao Wang, Shuai Chang, Huangshi Tian, Hongqi Wang, Haoran Yang, Huiba Li, Rui Du, and Yue Cheng. 2021. FaaSNet: Scalable and fast provisioning of custom serverless container runtimes at Alibaba cloud function compute. In Proceedings of the 2021 USENIX Annual Technical Conference (ATC ’21), 443–457.\n\n[45] Weihang Wang. 2021. Empowering web applications with WebAssembly: Are we there yet?. In Proceedings of the 2021 36th IEEE/ACM International Conference on Automated Software Engineering (ASE ’21), 1301–1305.\n\n[46] Wenwen Wang. 2022. How far we’ve come—A characterization study of standalone WebAssembly Runtimes. In Proceedings of the IEEE International Symposium on Workload Characterization (IISWC ’22), 228–241.\n\n[47] Wei Wang, Liqing Zhang, Dong Guo, Shaoling Wu, Haibo Cui, and Fenglin Bi. 2019. Reg: An ultra-lightweight container that maximizes memory sharing and minimizes the runtime environment. In Proceedings of the 2019 IEEE International Conference on Web Services (ICWS ’19), 76–82.\n\n[48] Elliott Wen and Gerald Weber. 2020. Wasmachine: Bring the edge up to speed with a WebAssembly OS. In Proceedings of the 13th IEEE International Conference on Cloud Computing (CLOUD ’20), 353–360.\n\n[49] Jinfeng Wen, Zhenpeng Chen, Xin Jin, and Xuanzhe Liu. 2023. Rise of the planet of serverless computing: A systematic review. ACM Transactions on Software Engineering and Methodology (TOSEM) 32, 5 (2023), 131:1–131:61. DOI: [https:](https://doi.org/10.1145/3579643) [//doi.org/10.1145/3579643](https://doi.org/10.1145/3579643)\n\n[50] Tianyin Xu and Darko Marinov. 2018. Mining container image repositories for software configuration and beyond. In Proceedings of the 40th International Conference on Software Engineering: New Ideas and Emerging Results, 49–52. DOI: [https://doi.org/10.1145/3183399.3183403](https://doi.org/10.1145/3183399.3183403)\n\n[51] Yutian Yan, Tengfei Tu, Lijian Zhao, Yuchen Zhou, and Weihang Wang. 2021. Understanding the performance of WebAssembly applications. In Proceedings of the Internet Measurement Conference (IMC ’21), 533–549. DOI: [https://doi.org/10.1145/3487552.3487827](https://doi.org/10.1145/3487552.3487827)\n\n[52] Jerrold H. Zar. 2005. Spearman rank correlation. Encyclopedia of Biostatistics 7(2005).\n\n[53] Jianwei Zheng, Zhenhua Li, Yuanhui Qiu, Hao Lin, He Xiao, Yang Li, and Yunhao Liu. 2022. WebAssembly-based delta sync for cloud storage services. ACM Transactions on Storage (TOS) 18, 3 (2022), 1–31. DOI: [https://doi.org/10.](https://doi.org/10.1145/3502847) [1145/3502847](https://doi.org/10.1145/3502847)\n\n[54] Naweiluo Zhou, Huan Zhou, and Dennis Hoppe. 2022. Containerization for high performance computing systems: Survey and prospects. IEEE Transactions on Software Engineering (TSE) 49 (2022), 2722–2740. DOI: [https://doi.org/10.](https://doi.org/10.1109/TSE.2022.3229221) [1109/TSE.2022.3229221](https://doi.org/10.1109/TSE.2022.3229221)\n\nReceived 20 June 2024; revised 4 November 2024; accepted 10 December 2024",
+    "blockRange": [
+      199,
+      251
+    ],
+    "page": 20
+  }
+]

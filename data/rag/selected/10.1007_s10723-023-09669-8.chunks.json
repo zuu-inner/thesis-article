@@ -1,0 +1,753 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "https://doi.org/10.1007/s10723-023-09669-8\n\nRESEARCH",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# WebAssembly as an Enabler for Next Generation Serverless Computing",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "Vojdan Kjorveziroski · Sonja Filiposka\n\nReceived: 23 November 2022 / Accepted: 27 April 2023 / Published online: 26 June 2023 © The Author(s), under exclusive licence to Springer Nature B.V. 2023\n\nAbstract WebAssembly is a new binary instruc- tion format and runtime environment capable of exe- cuting both client side and server side workloads. With its numerous advantages, including drastically reduced cold start times, efficiency, easy portability, and compatibility with the most popular programming languages today, it has the potential to revolution- ize serverless computing. We evaluate the impact of WebAssembly in terms of serverless computing, build- ing on top of existing research related to WebAssem- bmly in cloud and edge environments. To this end, we introduce a novel benchmarking suite comprised of 13 different functions, compatible with WebAssem- bly, and focusing on both microbenchmarking and real-world workloads. We also discuss possibilities of integrating WebAssembly runtimes with the applica- tion programming interfaces and command line inter- faces of popular container runtimes, representing an initial step towards potential reuse of existing orches- tration engines in the future, thus solving the open issue of WebAssembly workload scheduling. We eval-\n\nSonja Filiposka contributed equally to this work.\n\nV. Kjorveziroski (B) · S. Filiposka\n\nFaculty of Computer Science and Engineering, Ss. Cyril\n\nand Methodius University, Rudzer Boshkovikj 16, Skopje 1000, North Macedonia\n\nV. Kjorveziroski\n\ne-mail: vojdan.kjorveziroski@finki.ukim.mk\n\nS. Filiposka\n\ne-mail: sonja.filiposka@finki.ukim.mk\n\nuate the performance of such an integration by com- paring the cold start delays and total execution times of three WebAssembly runtimes: WasmEdge, Wasmer, and Wasmtime to the performance of the containerd container runtime, using distroless and distro-oriented container images. Results show that WebAssembly runtimes show better results in 10 out of 13 tests, with Wasmtime being the fastest WebAssembly run- time among those evaluated. Container runtimes still offer better compute performance for complex work- loads requiring larger execution times, in cases where cold start times are negligible compared to the total execution time.",
+    "blockRange": [
+      3,
+      14
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## Keywords Serverless computing · WebAssembly ·",
+    "blockRange": [
+      15,
+      15
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "Keywords Serverless computing · WebAssembly ·"
+    ],
+    "text": "Function as a service · Internet of things · Performance evaluation · Benchmarks",
+    "blockRange": [
+      16,
+      16
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      17,
+      17
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "1 Introduction"
+    ],
+    "text": "The introduction of cloud computing [1] and the emer- gence of the associated as a service products later offered by infrastructure providers have forever revolu- tionized the computing landscape. The elasticity, ease of use, pervasiveness, and cost efficiency of the cloud have given rise to three fundamental pillars, Infrastruc- ture as a Service (IaaS), Platform as a Service (PaaS), and Software as a Service (SaaS), each offering various abstraction layers to the end-users, with the end-goal of simplifying deployments and management of com- plex infrastructures [2]. Recently, a number of new \\* as a service products have emerged [3], either trying to replace the already established ones, or gradually refin- ing them, further improving the experience of end-users and developers alike. Function as a Service or more general, serverless computing [4] is one such offering whose aim is to build on top of the success of cloud computing and in some cases even extend its core con- cepts.\n\nThe term serverless computing encompasses both Function as a Service (FaaS) and Backend as a Service (BaaS) [5], allowing developers to focus exclusively on the business logic of their code, while disregard- ing many aspects such as: scalability, server configu- ration, application deployment, or infrastructure main- tenance. Of course, servers are still necessary for the workload execution, but all details in regards to con- figuration and management are abstracted away by the serverless platform. The benefits of this approach have proven so popular among developers that the majority of cloud providers today offer their own serverless com- puting products [6], in addition to many open-source and self-hostable solutions [7,8]. Serverless comput- ing is applicable to many different areas, ranging from web workers [9], to event-driven workloads [10,11], to augmented reality and virtual reality [12].\n\nServerless computing together with its associated benefits also has a large potential to impact the Internet of Things (IoT) [13] landscape. The virtually unlimited scalability of serverless functions, coupled with effi- cient use of resources together with flexible and granu- lar billing policies are well-suited for the event-driven nature of IoT workloads, and the enormous amount of existing and future IoT devices. However, before realiz- ing the true potential of serverless computing in regards to IoT and adjacent fields, there are a number of open issues which need to be resolved [14,15]. Many IoT workloads are time-sensitive which makes the deploy- ment of serverless functions to the cloud unfeasible as a result of the increased network latency. A poten- tial solution to this problem is to move the serverless infrastructure closer to the data source, thus reducing the network latency, while allowing the response to be delivered faster due to the initial preprocessing of the data done at the edge of the network. Furthermore, exe- cution performance both in the cloud and at the edge also plays an important role in the total response time, especially when taking into account additional secu- rity measures whose aim is to improve function iso-\n\nlation in multi-tenant environments [16]. The choice of the runtime environment where the serverless func- tion is executed plays an important role in its execu- tion performance. Today, the most popular execution environments for serverless functions are micro virtual machines and containers. While they offer favorable performance in terms of execution speed once started, they both suffer from large delays during their initial startup, a delay also popularly known as the cold start time [17].\n\nNumerous approaches for dealing with the unfavor- able cold start times have been proposed both from academia and industry, such as keeping a pool of pre-warmed function instances running and ready to serve incoming requests [18], or employing intelligent scheduling algorithms that can predict spikes in incom- ing requests and preemptively increase the number of function instances [19]. While these solutions alleviate the cold start problem to some extent, they disregard the main benefits of serverless computing while doing so - scalability to zero replicas and billing only for the active instead of idling resources.\n\nOne potential solution to the pervasive problem of large cold start times in serverless computing is the introduction of more lightweight runtime environ- ments, compared to the existing ones being employed today [5]. WebAssembly (WASM) is one such novel runtime environment, which if employed for the exe- cution of serverless functions, has the potential to dras- tically reduce the impact of cold start times [20]. The reduction of the start up delay would also enable each runtime environment to be used only once, for the dura- tion of a single function execution, further improving security and isolation, aspects of paramount impor- tance in multi-tenant cloud and edge environments [21].\n\nThe goal of this paper is to explore ways in which WebAssembly can be integrated with existing and more mature runtime technologies for the execution of serverless functions, and to compare the cold start performance results of various WebAssembly runtimes between themselves, as well as with existing container runtimes.\n\nThe main contributions of this work are:\n\n• Describe a strategy for integrating WebAssembly runtimes with container runtimes, allowing server- less functions to be executed in the most appropriate runtime environment depending on their require- ments.\n\n• Create and open-source a suite of WebAssembly serverless benchmarking functions comprised of micro benchmarks and real-world workloads with the aim of evaluating the execution and cold start performance of existing and future WebAssembly runtimes.\n\n• Compare how cold start times impact execution per- formance of identical workloads when they are run in a WebAssembly environment integrated with the command line interface of an existing container runtime versus natively executed in a container without employing WebAssembly. To the best of our knowledge, this is the first time that the exe- cution performance of WebAssembly runtimes has been evaluated in regards to their integration with existing container runtimes which act as wrappers around their application programming interfaces (APIs).\n\n• Make all results publicly available, facilitating future reuse or extension.",
+    "blockRange": [
+      18,
+      29
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "1 Introduction",
+      "• Make all results publicly available, facilitating future reuse or extension."
+    ],
+    "text": "The rest of this paper is organized as follows: in Section 2, we present background information on WebAssembly and its possibilities for server side exe- cution, as well as discuss existing related work to the topic of serverless functions execution in WebAssem- bly runtimes. In Section 3, we describe in details the employed testing methodology, including possibili- ties for integrating WebAssembly with existing con- tainer runtimes, and the process used for deriving the WebAssembly benchmarking suite. We then proceed with Section 4, where we present the obtained perfor- mance results for each of the 3 tested WebAssembly runtimes, as well as the two different strategies for execution in a traditional containerized environment. Section 5 offers a comparative analysis of the results and the different execution strategies, reflecting on the statistical significance of the associated differences in execution performance. We conclude the paper with Section 6, summarizing the work, outlining remaining issues and future plans.",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 2 Background Information and Related Work",
+    "blockRange": [
+      31,
+      31
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "2 Background Information and Related Work"
+    ],
+    "text": "WebAssembly is an emerging runtime environment which only recently started being applied to the area of\n\nserver side workload execution. To get a better under- standing of the underlying technology and its benefits, we provide a brief explanation of the most important concepts in Section 2.1, before continuing with the dis- cussion of the state of the art literature related to the problem of WebAssembly performance evaluation and its applicability to serverless computing in Section 2.2.\n\n2.1 WebAssembly as a Viable Server Side Technology\n\nWebAssembly, at its core, is a binary instruction format which can be executed in a stack-based virtual machine. Since the completion of the WASM minimum viable product (MVP) in 2017 it has attracted a noticeable interest from a number of popular companies which contribute to its code-base to this day. At present, the standard is governed by the World Wide Web Consor- tium (W3C) [22].\n\nMany high-level programming languages already support WebAssembly as their compilation target, including: C, C++, Rust, Go, and others [23]. This abil- ity to compile arbitrary code to WASM and run it in an isolated environment is a major factor behind the pop- ularity of WebAssembly. The most widely used inter- net browsers today also support WebAssembly, allow- ing them to execute legacy software and software that was not initially written for the web in a sandbox, at the client side, providing integration options with other modern client side technologies [24,25].\n\nStandalone WebAssembly runtimes, decoupled from web browsers, have also been introduced by the wider community, transforming WASM from a client side technology, to a server side technology as well [26]. The main benefits of using this new instruction format for independent workload execution in multi-tenant envi- ronments are numerous, including: near native exe- cuting speed while providing sandboxing and isola- tion, support for multiple high-level programming lan- guages, wide ranging cross platform hardware compat- ibility, modest binary file sizes [27].\n\nEven though, theoretically, it should be possible to compile any software written in a programming lan- guage whose toolchain supports WebAssembly, in real- ity that is not always the case. Since the WebAssem- bly stack based virtual machine adds an additional abstraction layer between the operating system and the code being executed, many operations which are taken for granted in high-level programming languages need explicit support from the underlying runtime, such as file input/output (I/O) operations [28], access to the network [29], and threading [30]. To alleviate these problems and to provide a framework for implementing future platform specific constructs, the WebAssembly System Interface (WASI) was introduced [31], which provides a POSIX like interface for interaction with the resources of the underlying operating system. As a result of the work done on WASI so far, support for the previously mentioned features is already standardized across all runtimes which support the system interface, or is in the process of standardization.\n\nTaking into consideration all of the current bene- fits of WebAssembly, especially those centered around code portability and isolation, is what makes WASM a viable choice for execution of serverless functions at different locations in the network, both in the cloud and at the edge [32,33]. The continued development and introduction of new features which are of direct benefit to serverless computing is also encouraging. One such feature is the WebAssembly component model [34], allowing commonly used components to be shared across different WASM modules, instead of reimplementing and duplicating the common function- ality across all of them. This is especially beneficial to serverless functions, since it allows the functions to be further slimmed down both in terms of code com- plexity and file size, externalizing common boilerplate code and providing standardized modules for inter- acting with other systems, such as handling inbound requests or communicating with a third-party backend. WebAssembly today can certainly be used for server side execution of workloads, but a crucial piece of the puzzle is missing, workload orchestration. The ques- tion of workload orchestration for WebAssembly mod- ules is an open research question today. In our vision for serverless computing, WebAssembly plays an impor- tant role, but it should not completely replace the exist- ing serverless runtime environments widely used today. Instead, effort should be made to provide a seamless integration between both WebAssembly, containeriza- tion, and virtualization, leveraging the best of each solution depending on the nature of the function being executed. By providing a common interface for deploy- ment of WebAssembly modules, containers, and micro virtual machines, it would also be possible to reuse the existing orchestration tools which are already tried and tested, instead of implementing new ones from scratch, specific only to WebAssembly.\n\n2.2 Related Work\n\nThe cold start problem has been identified as a potential issue for serverless workloads early in the development of this new paradigm [4]. To overcome it, a number of solutions have been proposed and evaluated, such as prematurely starting a serverless function shortly before a request is even received, keeping a pool of serverless function instances ready at all times antici- pating any new incoming requests, temporarily pausing the execution environment instead of completely tear- ing it down after each execution, or reusing the same runtime environment for execution of unrelated subse- quent function executions.\n\nThe first strategy of premature function scheduling is practiced by both [18,19], leveraging machine learn- ing to implement intelligent scheduling algorithms, with the aim of eliminating the cold start latencies in two popular open-source serverless frameworks. The resulting schedulers are capable of predicting the invo- cation rate of serverless functions in the cluster, which allows them to prematurely launch a corresponding number of containers in anticipation of the incoming requests. The authors of the Pigeon framework [35] take a similar approach, but in their case the result- ing container scheduler is also capable of pre-warming container pools with varying hardware resources such as the amount of allocated memory and processor cycles, offering them flexibility in terms of the potential set of functions that they can execute.\n\nIn order to strike a balance between the advantages of pre-warmed containers and their disadvantages such as increased resource consumption, the authors of [36] describe a mechanism for function pausing and check- pointing, allowing running instances to be temporarily suspended, but quickly resumed if the need for doing so arises, such as in the case of a new incoming request. This approach is also more cost effective, since less resources are utilized while the environment is paused in respect to when it is left running. Pelle et al. [37] also identified the balance of execution cost versus execution latency as an interesting problem, propos- ing a method of optimizing the used packages by a given function through artifact merging and grouping of related functions in common groups. Elgamal et al. [38] take the concept of function grouping even further through the introduction of function merging, allowing the reuse of the same execution environment for multi- ple functions. Their implemented prototype shows that this approach can save up to 57% of the associated run- time costs, at the expense of execution latency which is increased by 5 to 15%.\n\nPerhaps the approach with the highest potential of mitigating the cold start problem for function instances which need to be rapidly scaled up and down is the introduction of a new runtime environment altogether, whose design would be based on efficient start up times from the beginning, instead of trying to optimize this aspect after the fact. The authors of [39] describe one such early WebAssembly serverless platform which is capable of offering better cold start performance. Com- parative analysis of performance differences in terms of the initial start up delay between traditional Docker containers and WebAssembly modules has also been done by Long et al. [40], with WASM being 10 times faster to start up than the same workload executed in a containerized environment. However, further work is required when it comes to the execution of more complicated functions which require higher process- ing performance, since WebAssembly currently offers reduced execution speed when compared to a native one. The details of this performance gap are discussed in more details in [27,41–43], which report that mea- sured slowdowns of WASM modules range between 1.5 to 10 times when compared to native execution.\n\nEven though there are existing papers which com- pare the execution performance between different server side WASM runtime environments and native execution, in all cases the WASM modules are executed directly, via the API interface of the specific runtime. To the best of our knowledge, there is no work available which compares the cold start latency and execution speed of WebAssembly modules to that of containers in cases where the WebAssembly runtime is integrated with the interface of a container runtime. Through the use of a software shim, it is possible to reuse the same API of the container runtime to execute WebAssembly workloads, while avoiding the drawbacks of using con- tainerization as the runtime environment. Our aim is to fill this gap by looking at the performance implications when different WebAssembly runtimes are integrated with a container runtime through such a software shim, and whether this added abstraction can provide a uni- form interface for the deployment of serverless func- tions, no matter their underlying runtime environment.",
+    "blockRange": [
+      32,
+      45
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 3 Methodology",
+    "blockRange": [
+      46,
+      46
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology"
+    ],
+    "text": "To realize the stated goal of assessing strategies for integration of WebAssembly runtimes with container runtimes, and evaluating the resulting performance of such an integration, we have selected 3 existing soft- ware solutions which allow server side execution of WASM modules. More details about the selection pro- cess of WASM runtimes as well as a description of their characteristics is provided in Section 3.1.\n\nIn order to evaluate the performance of the selected WASM runtimes and to compare it to container based execution, we have created a benchmarking suite con- sisting of 13 different workloads, mixing real-world application scenarios and microbenchmarks focusing on a specific hardware aspect, such as I/O speed or CPU performance. Details about the selection of the benchmarking programs to be included in the suite, as well as the strategy applied for their execution are pre- sented in Sections 3.2 and 3.3, respectively.\n\nFinally, Section 3.4 outlines possibilities in which the previously described methodology along with all associated results can be reused by other researchers in the future, through the use of the accompanying mate- rial to this paper, which has been open-sourced and is publicly available.1\n\n3.1 Choosing Runtimes\n\nThere are more than a dozen WebAssembly runtimes currently undergoing active development and mainte- nance [44]. Some of them are aimed solely at the client side and provide integration options with existing web browsers so that WASM modules can be integrated in interactive web pages, developed using a mix of differ- ent technologies. Others are optimized for standalone, server side execution of WebAssembly workloads, and in some cases even implement features which are still not part of the core WebAssembly specification. Dur- ing our selection process for WebAssembly runtimes to be evaluated, we were driven by the following criteria:\n\n• The runtime can execute WebAssembly workloads in a standalone fashion, without requiring a web browser or other client side technologies such as invocation through JavaScript.",
+    "blockRange": [
+      47,
+      52
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• The runtime can execute WebAssembly workloads in a standalone fashion, without requiring a web browser or other client side technologies such as invocation through JavaScript."
+    ],
+    "text": "1 [https://github.com/korvoj/wasm-serverless-benchmarks](https://github.com/korvoj/wasm-serverless-benchmarks)",
+    "blockRange": [
+      53,
+      53
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology"
+    ],
+    "text": "• Offers full support for the WebAssembly System Interface, WASI.\n\n• The code base is open-sourced under a permissive license, allowing reuse and modifications.\n\n• It is actively maintained, with at least a single new version release during the course of 2022.\n\n• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI).",
+    "blockRange": [
+      54,
+      57
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI)."
+    ],
+    "text": "After applying the above criteria to the currently available WebAssembly runtimes, we selected 3 dif- ferent candidates: WasmEdge2, Wasmtime3, and Was- mer4. Additional general details about them is provided in Table 1, where we also compare their features to other popular WebAssembly runtimes that only partially sat- isfy the prerequisites.\n\nIt is important to note that all selected runtimes also satisfy the last requirement in the criteria and they can be integrated with containerd5. Such an integra- tion is facilitated through the use of crun [45], an open container initiative (OCI) runtime and programming library which is supported by containerd. Crun has the capability of executing both OCI containers using con- tainerization, or WebAssembly modules through the use of one of the 3 different WASM runtimes, depend- ing on the labels which are passed during the instantia- tion of the workload using the containerd API or CLI. To better analyze any potential performance differ- ences in terms of the cold start times, we have also included two more execution strategies, in addition to the three existing ones with the previously discussed and chosen WASM runtimes. Both of these additional strategies are using an unmodified version of contain- erd to execute the same application as in the case of the WASM runtimes, but in an OCI container, instead of first compiling it to a WASM module and execut- ing with one of the WebAssembly runtimes. For these\n\n2 [https://wasmedge.org/](https://wasmedge.org/)\n\n3 [https://wasmtime.dev/](https://wasmtime.dev/)\n\n4 [https://wasmer.io/](https://wasmer.io/)\n\n5 [https://containerd.io/](https://containerd.io/)\n\ntwo containerized executions, we use the native binary of the given benchmark obtained through the use of the default compiler for the programming language and create two different container images, based on a distroless base image [46] and based on the com- monly used debian:bullseye base image. Distroless based container images are smaller in size compared to their counterparts, since only the absolutely neces- sary libraries required for the execution of the given workload are shipped. On the other hand, we have also selected a more common base image, represented by debian:bullseye in our case, since such images based on an existing GNU/Linux distribution are very com- mon among existing serverless platforms.\n\n3.2 Benchmark Functions Selection\n\nEvaluating the performance of the WebAssembly runtimes and the two different types of container images requires multiple serverless functions, either corresponding to a real-world scenario, or focusing explicitly on the underlying hardware characteristics of the platform, as is the case when using microbench- marks. As discussed previously, even though theoret- ically it should be possible to compile any existing application written in one of the supported high-level programming languages to WebAssembly, in practice a number of issues are encountered, especially in cases where the program is leveraging functionality not yet natively available in WASI, such as threading. These limitations make it impossible to reuse existing and well-known benchmarking suites in a WebAssembly context. To overcome this problem, we have created and verified a new benchmarking suite comprised of 13 different sequential applications, representing both the functionality of common serverless functions as well as more theoretical microbenchmarks. Five of the benchmarks included in the suite are written in the Rust programming language, while the remaining 6 in Go, both supporting WebAssembly as a compilation target. To the best of our knowledge, at the time of writing this paper, there is no comprehensive server- less benchmarking suite comprised both of real-world workload scenarios and microbenchmarks aimed at WebAssembly or one that can easily be compiled to",
+    "blockRange": [
+      58,
+      66
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0016",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI)."
+    ],
+    "text": "<table>\n<tr><th colspan=\"4\">Table 1 Comparison of the evaluated WebAssembly runtimes</th><th></th><th></th><th></th><th></th><th></th></tr>\n<tr><td>Runtime</td><td>Lang.</td><td>Contr 1</td><td>Stars2</td><td>Standalone3</td><td>WASI</td><td>R.4</td><td>Int.5</td><td>Start6</td></tr>\n<tr><td>WasmEdge</td><td>C++</td><td>124</td><td>5.2k</td><td>✓</td><td>✓</td><td>6</td><td>✓</td><td>2019</td></tr>\n<tr><td>Wasmtime</td><td>Rust</td><td>341</td><td>11.2k</td><td>✓</td><td>✓</td><td>29</td><td>✓</td><td>2016</td></tr>\n<tr><td>Wasmer</td><td>Rust</td><td>131</td><td>14.2k</td><td>✓</td><td>✓</td><td>7</td><td>✓</td><td>2018</td></tr>\n<tr><td>Wasm3</td><td>C</td><td>54</td><td>5.8k</td><td>✓</td><td>✓</td><td>0</td><td>✗</td><td>2019</td></tr>\n<tr><td>Awsm</td><td>C</td><td>6</td><td>210</td><td>✓</td><td>✗</td><td>0</td><td>✗</td><td>2018</td></tr>\n<tr><td>Wamr</td><td>C</td><td>106</td><td>3.4k</td><td>✓</td><td>✓</td><td>6</td><td>✗</td><td>2019</td></tr>\n<tr><td>Wasmi</td><td>Rust</td><td>40</td><td>1k</td><td>✓</td><td>~7</td><td>13</td><td>✗</td><td>2018</td></tr>\n<tr><td>Spiderm.</td><td>C++</td><td>N/A9</td><td>N/A9</td><td>✗</td><td>✗</td><td>7</td><td>✗</td><td>N/A8</td></tr>\n<tr><td>V8</td><td>C++</td><td>461</td><td>20.7k</td><td>✗</td><td>✗</td><td>N/A9</td><td>✗</td><td>N/A8</td></tr>\n</table>",
+    "blockRange": [
+      67,
+      67
+    ],
+    "page": 7,
+    "table": {
+      "rows": 11,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI)."
+    ],
+    "text": "Source: Official data from the respective repositories on the popular code hosting platform GitHub\n\n1 Number of users who have contributed code to the project on GitHub\n\n2 Number of users who have expressed interest in the project and have bookmarked it on GitHub\n\n3 Capable of executing WASM modules independently (e.g., outside of a web browser)\n\n4 Number of new version releases in 2022\n\n5 Can be integrated with containerd in its current form\n\n6 Date of project start, date of first commit\n\n7 Partial support\n\n8 Not relevant since WASM support added after first release of the browser engine\n\n9 Not available due to the project not being hosted on GitHub, or GitHub is not the primary hosting location\n\nWebAssembly, so that the performance of server side WebAssembly runtimes can more easily be evaluated. More details about each of the 13 benchmarks is avail- able above, in Table 2. All tests were adapted for exe- cution in a WebAssembly environment from public code repositories [47,48] or documentation of open-\n\nsource programming libraries [49–55]. In cases where external libraries were used, care was taken to ensure that they did not make use of multi-threading features, or that such features were explicitly disabled during compile-time, thus ensuring compatibility with the cur- rent WebAssembly proposals.",
+    "blockRange": [
+      68,
+      79
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0018",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI)."
+    ],
+    "text": "**Table 2 Information about the functions included in the benchmarking suite**\n\n| Name | P. Lang.1 | Description | Type2 |\n| --- | --- | --- | --- |\n| audio-sine-wave | Rust | Render a 440Hz sine wave and store it as a mono .wav file | M |\n| fuzzysearch | Rust | Search for the occurrence of a phrase in a text file | R |\n| n-body | Rust | Model the orbits of Jovian planets | M |\n| prime-numbers | Rust | Search for prime numbers among the first n numbers | M |\n| whatlang | Rust | Determine the natural language of a given string | R |\n| zip-compression | Rust | Compress multiple files in a single zip archive | R |\n| aes | Go | Encrypt a given text using AES symmetrical encryption multiple times | R |\n| checksum | Go | Calculate the MD5, SHA256, and SHA512 checksums of a given file | R |\n| diskio | Go | Write and then read back a file containing 100000 lines of text | M |\n| float-operation | Go | Calculate sin, cos and square root of an arbitrary number | M |\n| imageprocessing | Go | Rotate an image and change its color palette | R |\n| linear-equations | Go | Solve a system of linear equations | M |\n| matmul | Go | Square matrix multiplication | M |",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 7,
+    "table": {
+      "rows": 14,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "• Can be integrated with containerd container run- time through the use of software shims, allowing WebAssembly workloads to be spawned through the containerd application programming interface (API) or command line interface (CLI)."
+    ],
+    "text": "1 Source programming language of the given benchmarking function 2 M - Microbenchmark; R - Real-world workload\n\n3.3 Execution Strategy\n\nThe execution strategy with which the performance of the 13 different benchmarking functions was evaluated consisted of the following steps:",
+    "blockRange": [
+      81,
+      83
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology"
+    ],
+    "text": "1. For each benchmarking function create 8 differ- ent OCI images, testing different aspects specific to each of the selected runtimes:\n\n• just in time (JIT) compilation during execution or interpretation with each of the three different WebAssembly runtimes (WasmEdge, Wasm- time, Wasmer).\n\n• ahead of time (AOT) optimized compilation using the recommended WASM compiler for each of the three different WebAssembly run- times (WasmEdge, Wasmtime, Wasmer).\n\n• a container image using a distroless base image containing only the binary of the given bench- marking function obtained using the default compiler options of the Rust and Go compil- ers, depending on the source programming lan- guage.\n\n• a container image using the common debian: bullseye base image containing only the binary of the given benchmarking function obtained using the default compiler options of the Rust and Go compilers, depending on the source pro- gramming language.\n\n2. Upload the resulting image to a public container registry.\n3. Pre-download the relevant container images on the required hosts which will be executing them.\n4. Execute each OCI image 100 times on a dedicated bare-metal host configured for the specific work- load.\n5. Measure the execution time using the time com- mand line utility available on UNIX based operat- ing systems.",
+    "blockRange": [
+      84,
+      92
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "5. Measure the execution time using the time com- mand line utility available on UNIX based operat- ing systems."
+    ],
+    "text": "It should be noted that OCI images were used as the distribution medium for transferring and execut- ing the WebAssembly modules by each of the three WASM runtimes. These OCI images were made using the scratch base image, meaning that they contain only a single layer with a single file in it - the WASM binary. Once the workload is instantiated, the WASM binary\n\nis extracted from the OCI image and it is passed on to the WASM runtime for execution. As customary, the AOT compilation was done on the exact same system architecture as the one where the workloads were later executed, to ensure the efficacy of the optimizations.\n\nCrun, the necessary component integrated with con- tainerd so that execution of WASM workloads is possi- ble, supports both interpretation and AOT execution for WasmEdge, while only JIT is supported for the remain- ing two runtimes, Wasmtime and Wasmer by default. By modifying the source code of crun, we were able to add support for AOT execution of Wasmtime and Wasmer as well, allowing us to get more representative results.\n\nTo ensure reproducibility of all generated OCI images, multi-staged builds were utilized, ensuring that the size of the resulting image will not be increased by the inclusion of unnecessary tooling required only dur- ing the compilation process. A fleet of five completely identical (in terms of hardware configuration) worksta- tions was used for performing all experiments. More details about the hardware configuration are available in Table 3. Three of the five utilized machines were ded- icated to executing WebAssembly workloads with the different WASM runtimes, one was dedicated to exe- cuting standard OCI containers using an unmodified version of containerd, and the last one was dedicated to building all of the OCI images discussed previously, including those that contained AOT WASM modules. During the execution of all OCI images, even though they were predownloaded on the hosts, we ensured that in each run they would be executed against a clean installation of containerd, as to avoid any image layer caching, thus skewing the results when evaluating the cold start delays.\n\nIt should be noted that the same execution strat- egy described above can be applied to any virtual cloud environment. In our case, we opted for bare- metal execution on physical hardware as to ensure a uniform hardware configuration among all compute nodes and to make sure that there would be no impact on the obtained results of third-party compute work- load which would be executed concurrently, in a multi-tenant virtual environment. Moreover, the proposed changes can also be applied to popular open-source serverless platforms which are currently using a con- tainer runtime for executing functions, since a number",
+    "blockRange": [
+      93,
+      97
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0022",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "5. Measure the execution time using the time com- mand line utility available on UNIX based operat- ing systems."
+    ],
+    "text": "| Table 3 Details about the execution environment |  |\n| --- | --- |\n| Component | Description |\n| CPU | Intel Xeon x5647, 2.93GHz, 4 cores |\n| Storage | 320GB mechanical hard drive |\n| Memory | 8GB DDR3 |\n| Operating System | Ubuntu 22.04.1 LTS |\n| Crun Version | v1.6 |\n| Containerd Version | v1.5.9 |\n| WasmEdge Version | v0.11.0 |\n| Wasmtime Version | v1.0.1 |\n| Wasmer Version | v2.3.0 |\n| Rust Version | v1.64.0 |\n| Go Version | v1.19.1 |\n| TinyGo1 Version | v0.26.0 |",
+    "blockRange": [
+      98,
+      98
+    ],
+    "page": 9,
+    "table": {
+      "rows": 14,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "3 Methodology",
+      "5. Measure the execution time using the time com- mand line utility available on UNIX based operat- ing systems."
+    ],
+    "text": "1 TinyGo is used as the compiler to compile the functions written in Go to WebAssembly\n\nof them already support containerd [56–58]. Evaluation using a commercial serverless platform is currently not possible since the majority of them do not natively sup- port WebAssembly at present, and offer no options of manually customizing the runtime environment.\n\nused for further exploratory analysis of the obtained results or extended with additional data, while reusing the same visualizations.",
+    "blockRange": [
+      99,
+      101
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 4 Results",
+    "blockRange": [
+      102,
+      102
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "The obtained results from the 100 execution runs for each of the 13 benchmarking functions executed across the 8 different environments are discussed in more detail in the subsections that follow. 6 of these envi- ronments are WebAssembly environments, testing the cold start times and execution performance of inter- preted, JIT, and AOT compiled WASM modules in WasmEdge, Wasmtime and Wasmer. The remaining 2 are traditional containerized environments, using dif- ferent base images. We focus on evaluating the perfor- mance characteristics of each individual runtime, its benefits, and any current shortcomings which we have detected during the testing, before moving forward with a cross platform comparison in Section 5.\n\n3.4 Reproducibility\n\nReproducibility is an important topic for every study that involves performance measurements and produces results which later need to be analyzed and interpreted. In order to allow others to extend the presented bench- marking suite, reuse the results discussed in the rest of this paper, or compare them with results obtained using other execution strategies in the future, we have decided to publish all of the accompanying material under a permissive open-source license. This includes the source code of the serverless functions in the bench- marking suite, source code for the build scripts for the OCI images, the OCI images themselves, the execu- tion scripts used for batch execution of the workloads in a controlled environment, as well as the obtained results 6. Step-by-step instructions are provided for each step in the repository, along with a description of the changes that need to be made to the source code of the different software tools which are being used. A Jupyter notebook has also been made available, which can be\n\n6 See footnote 1.\n\n4.1 WasmEdge\n\nWasmEdge is a versatile cloud native WebAssembly runtime which also supports edge deployments for IoT scenarios. It is currently a Cloud Native Computing Foundation (CNCF) sandboxing project. It offers sup- port for WASI as well as additional WebAssembly fea- ture proposals which are not yet part of the core speci- fication [59].\n\nWasmEdge can either interpret WebAssembly mod- ules on the fly or execute them directly in case where AOT compilation is used. Using the wasmedgec com- piler it is possible to precompile existing WASM mod- ules ahead of time, significantly improving their exe- cution performance. This is in stark contrast to the default behavior of WasmEdge, which is to execute the WASM workloads in interpreter mode, providing easier debugging, but forgoing any performance opti- mizations. When using the wasmedgec tool for AOT compilation, we have opted to use its default configu- ration [60], to better judge the performance level that would be available to the widest range of users. It is worth mentioning that in this case, the default opti- mization level for compiled code is set to 2. Wasmedgec uses the same notation for optimization levels as clang, which defines 2 as a moderate level, enabling most opti- mizations [61]. Table 4 offers a comparison between the execution times of the 13 different benchmarking functions in cases where they were executed using the interpretation mode versus when they were precom- piled.\n\nAnalyzing the results, we notice that the mean AOT execution times are lower than the ones obtained using interpretation in 10 out of 13 tests. As expected, the speedup coefficient largely corresponds to the com-\n\nplexity of the task, with more compute intensive func- tions such as checksum, imageprocessing and matmul being more than 100 times faster during AOT compi- lation in comparison to interpretation. Interestingly, in 3 tests (n-body, whatlang, float-operation) interpreta- tion shows marginally better results compared to AOT. All of these three tests share the fact that they exe- cute rather simple workloads which do not require large compute resources. Additionally, as can be seen from Fig. 1 which visualizes the OCI image sizes for each of the execution strategies, the images hosting WASM modules which are to be interpreted are smaller in all evaluated cases. This is also a contributing factor which explains the lower execution time of interpreted mod- ules in the three edge cases - the lower image sizes require less time to be loaded into main memory, which coupled with the reduced complexity of the workload lead to marginal performance gain in what are already very short execution times.\n\nEven though Table 4 shows drastically different results for many of the evaluated functions, there are also cases which have similar mean execution times between AOT and interpretation (i.e. audio-sine-wave, prime-numbers, n-body, whatlang, float-operation). To test the statistical significance of these differences in the mean execution times, we have performed non- parametric Mann-Whitney U-tests for the results of each function, comparing the AOT and interpretation",
+    "blockRange": [
+      103,
+      112
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0026",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "**Table 4 WasmEdge execution time comparison between interpretation and AOT compilation**\n\n| Function | AOT time | Interp. time | Speedup1 |\n| --- | --- | --- | --- |\n| audio-sine-wave | 0.8011s | 0.9675s | x1.21 |\n| fuzzysearch | 0.8162s | 3.3380s | x4.09 |\n| n-body | 0.7696s | 0.7155s | x0.93 |\n| prime-numbers | 0.7637s | 0.8491s | x1.11 |\n| whatlang | 0.7929s | 0.7369s | x0.93 |\n| zip-compression | 3.0367s | 36.9394s | x12.16 |\n| aes | 0.8178s | 3.1143s | x3.81 |\n| checksum | 2.8217s | 420.7572s | x149.11 |\n| diskio | 0.9131s | 13.2456s | x14.51 |\n| float-operation | 0.8006s | 0.6979s | x0.87 |\n| imageprocessing | 5.5801s | 957.1059s | x171.52 |\n| linear-equations | 0.9700s | 31.2551s | x32.22 |\n| matmul | 3.6132s | 709.4923s | x196.36 |",
+    "blockRange": [
+      113,
+      113
+    ],
+    "page": 10,
+    "table": {
+      "rows": 14,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "1 Represents how many times AOT is faster compared to interpretation. Speedup of less than 1.x means that interpretation is faster than AOT execution\n\nFig. 1 OCI image size comparison between AOT and interpre- tation for WasmEdge\n\ntimes. An alpha value of 0.05 and the following two hypotheses were used in all cases: H0) the two popula- tions are equal; H1) the two populations are not equal. The obtained p-values are lower than 0.05 in all cases, leading to the rejection of the null hypothesis and con- cluding that there is a statistically significant differ- ence between the obtained execution times of AOT and intepretation.\n\n4.2 Wasmtime\n\nWasmtime is the oldest server side WebAssembly run- time among those selected for evaluation in this paper. In September 2022 it reached the important milestone\n\nof releasing version 1.0. It supports two modes of exe- cution, leveraging just in time compilation or ahead of time compilation. Just in time compilation is expected to be faster than interpretation, while being slower than execution of already precompiled modules, since the relevant optimizations are done once the module is invoked, but before the relevant code starts to execute. It should be noted that modifications were required to the source code of the crun library so that it can sup- port AOT, since only JIT is supported by default in the case of Wasmtime. The Wasmtime compiler was used with its default set of preferences, same as in the WasmEdge case. The code optimization level is con- figurable as well, and the default is again 2, reflecting the default configuration used by WasmEdge. Table 5 offers a comparison between the AOT and JIT execu- tion times of the evaluated WebAssembly benchmark- ing functions when executed with the Wasmtime run- time.\n\nThe results from Table 5 show that AOT is faster than JIT in 12 out of 13 benchmarks, with speedups ranging from from 1.07 (zip-compression) to 1.68 times (linear-equations). Prime-numbers is the only benchmark where JIT is slightly faster than AOT, clocking an average execution time of 0.8021s versus 0.8438s for AOT. Prime-numbers, in this case, is not a particularly resource intensive benchmark since it is searching for prime numbers only in the range of 1-\n\nWasmtime execution time comparison between JIT and AOT compilation",
+    "blockRange": [
+      114,
+      121
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0028",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "**Table 5**\n\n| Function | AOT time | JIT time | Speedup1 |\n| --- | --- | --- | --- |\n| audio-sine-wave | 0.6232s | 0.8178s | x1.31 |\n| fuzzysearch | 0.7046s | 0.8600s | x1.22 |\n| n-body | 0.7210s | 0.8373s | x1.16 |\n| prime-numbers | 0.8438s | 0.8021s | x0.95 |\n| whatlang | 0.6722s | 0.8547s | x1.27 |\n| zip-compression | 3.0558s | 3.2597s | x1.07 |\n| aes | 0.7370s | 1.2215s | x1.66 |\n| checksum | 3.6143s | 4.1259s | x1.14 |\n| diskio | 0.8756s | 1.3369s | x1.53 |\n| float-operation | 0.7048s | 1.1013s | x1.56 |\n| imageprocessing | 8.6605s | 9.8001s | x1.13 |\n| linear-equations | 0.9241s | 1.5558s | x1.68 |\n| matmul | 6.3049s | 6.9273s | x1.10 |",
+    "blockRange": [
+      122,
+      122
+    ],
+    "page": 11,
+    "table": {
+      "rows": 14,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "1 Represents how many times AOT is faster compared to JIT execution. Speedup of less than 1.x means that JIT is faster than AOT execution\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_001.png)\n\n100, spending the majority of the time on instantiating the function instead of executing it.\n\nWasmtime paints an interesting picture in the case of image sizes as well, as depicted in Fig. 2. In 7 out of 13 tests (aes, checksum, diskio, float-operation, image- processing, linear-equations, matmul) the OCI image containing the AOT WASM module is larger than its JIT counterpart. In the remaining 6 cases (audio-sine- wave, fuzzysearch, n-body, prime-numbers, whatlang, zip-compression) the situation is reversed, with the JIT images having larger size than AOT.\n\nSince in this case the similarity between JIT and AOT mean execution times is even more pronounced, with the highest difference being x1.68 slowdown for JIT versus AOT in the case of the linear-equations benchmark, further analysis in terms of the statistical significance of these differences is warranted. As pre- viously, we have conducted the same Mann-Whitney U-tests, this time comparing the JIT and AOT execu- tion times of the Wasmtime runtime, keeping the same alpha value of 0.05 and the two hypotheses: H0) the two populations are equal; H1) the two populations are not equal. In all cases the obtained p-value is lower than the set alpha value of 0.05, thus allowing us to reject the null hypothesis and concluding that the difference in execution times is statistically significant.\n\n4.3 Wasmer\n\nThe Wasmer WebAssembly runtime has the most GitHub stars among the tested runtimes and has also released its milestone 1.0.0 version earliest, in January 2021. It supports both JIT and AOT modes of execu- tion, but similarly to the case of Wasmtime, Crun in\n\nFig. 2 OCI image size comparison between AOT and JIT for Wasmtime\n\nversion 1.6 does not support AOT, so manual source code changes were required as well. The AOT compi- lation strategy was the same as for both WasmEdge, and Wasmtime, leveraging Wasmer’s AOT compiler default settings. Table 6 shows the obtained results for 6 out of the 13 benchmark runs of the evaluated functions. Mea- surements are missing for all tests which require I/O access to the underlying filesystem, since even though Wasmer does support WASI, it was not possible to exe- cute these functions with crun’s WebAssembly integra- tion.\n\nOf the 6 out of 13 functions that did complete the 100 execution runs successfully, all show better AOT execution time compared to JIT. Taking into account that JIT instead of interpretation is used, the speedup coefficients of AOT are in the range of minimal 1.08 (matmul) to 1.65 (linear-equations) times.\n\nWe have decided to include all OCI images in the image size comparison, including those that did not complete their runs successfully, to get a better picture of the optimization levels of the Wasmer AOT com- piler. Figure 3 shows that in all cases the WASM mod- ules using AOT compilation have a larger OCI image size when compared to their JIT counterparts. This dif- ference is most pronounced in the case of imagepro- cessing where additional third party libraries need to be included in the optimized WASM module, resulting in an image size of 896.29KB compared to 418.92KB in the case of JIT.\n\nConducting the same Mann-Whitney U-tests as pre- viously for WasmEdge and Wasmtime, reusing the alpha value of 0.05 and the two hypotheses: H0) the two populations are equal; H1) the two populations are not equal;, we obtain that there is a statistically signif- icant difference in the results obtained for all success- fully executed tests, leading to the rejection of the null hypothesis.\n\n4.4 Regular and Distroless Images\n\nConcluding the individual analysis of the different exe- cution environments, we have also evaluated the execu- tion performance of the same 13 functions when they are run in standard OCI containers, without first being compiled as WebAssembly modules. This would allow us to directly compare the execution performance of the various WebAssembly runtimes to a more traditional containerized environment which is still the most pop-\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_002.png)",
+    "blockRange": [
+      123,
+      137
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0030",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">Table 6 Wasmer execution time comparison between JIT and AOT compilation</th><th></th><th></th></tr>\n<tr><td>Function</td><td>AOT time</td><td>JIT time</td><td>Speedup1</td></tr>\n<tr><td>n-body</td><td>0.7248s</td><td>0.8320s</td><td>x1.15</td></tr>\n<tr><td>prime-numbers</td><td>0.7017s</td><td>0.8298s</td><td>x1.18</td></tr>\n<tr><td>whatlang</td><td>0.7346s</td><td>0.8404s</td><td>x1.14</td></tr>\n<tr><td>float-operation</td><td>0.7508s</td><td>1.2034s</td><td>x1.60</td></tr>\n<tr><td>linear-equations</td><td>1.0072s</td><td>1.6638s</td><td>x1.65</td></tr>\n<tr><td>matmul</td><td>6.5564s</td><td>7.0870s</td><td>x1.08</td></tr>\n</table>",
+    "blockRange": [
+      138,
+      138
+    ],
+    "page": 13,
+    "table": {
+      "rows": 8,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "4 Results"
+    ],
+    "text": "Represents how many times AOT is faster compared to JIT execution\n\n1\n\nular choice today among many commercial and open-source serverless platforms.\n\nTable 7 shows the difference between the execution times of the functions when they are run in a con- tainer instantiated from a distroless OCI image versus one that includes additional dependencies, in this case debian:bullseye.\n\nIn all 13 cases the distroless base image shows better execution time, with speedups ranging from 1.51 (zip- compression) to 2.42 (fuzzysearch) times. These results are expected when taking into account the fact that the debian:bullseye images are around 5 times larger compared to the distroless, adding significant execu- tion delay as a result of the time it takes to instanti- ate the container and load it into memory. Differences in compute performance are not expected between the two execution methods, since the only difference is the base image, while the binary file being executed and the runtime technology is the same. Figure 4 visualizes the differences between the image sizes of distroless and debian:bullseye.\n\nEven though the differences are evident from the results themselves, we repeated the same non-parametric\n\nFig. 3 OCI image size comparison between AOT and JIT for Wasmer\n\nMann-Whitney U-test as in the previous cases, with the same alpha value of 0.05 and hypotheses: H0) the two populations are equal; H1) the two populations are not equal. The differences in execution speed between the distroless and debian:bullseye base images are statisti- cally significant in all cases, as expected, thus leading to the dismissal of the null hypothesis.",
+    "blockRange": [
+      139,
+      146
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 5 Discussion",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "5 Discussion"
+    ],
+    "text": "The individual results obtained thus far from the dif- ferent execution methods clearly show that AOT com- piled WASM binaries have a noticeable performance advantage over both interpretation and JIT in the major- ity of cases, no matter the runtime. Furthermore, OCI images created from scratch and containing only a sin- gle WASM binary are an order of magnitude smaller than lightweight distroless OCI images and more pop- ular GNU/Linux distribution based OCI images.\n\nTo offer an in-depth comparison of the obtained results across all 5 different execution strategies (WasmEdge, Wasmtime, Wasmer, distroless, and debian: bullseye), Fig. 5 shows the mean execution times of AOT compilation of the 13 benchmark functions. As previously, results are missing for Wasmer since it was not possible to successfully execute functions requiring access to the underlying filesystem. In 10 out of 13 benchmarks, all three WebAssembly run- times show better mean execution times than execu- tion with a container runtime (aes, audio-sine-wave, diskio, float-operation, fuzzysearch, linear-equations, n-body, prime-numbers, whatlang, zip-compression). In the case of checksum, the native execution of the workload in a distroless base image is faster than both WebAssembly runtimes that successfuly executed the function (WasmEdge and Wasmtime), while execu-\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_003.png)",
+    "blockRange": [
+      148,
+      150
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0034",
+    "type": "table",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "5 Discussion"
+    ],
+    "text": "<table>\n<tr><th colspan=\"3\">Table 7 Containerized execution time comparison between distroless and debian:bullseye base images</th><th></th></tr>\n<tr><td>Function</td><td>Distroless time</td><td>Debian time</td><td>Speedup1</td></tr>\n<tr><td>audio-sine-wave</td><td>1.5910s</td><td>3.5241s</td><td>x2.22</td></tr>\n<tr><td>fuzzysearch</td><td>1.4540s</td><td>3.5214s</td><td>x2.42</td></tr>\n<tr><td>n-body</td><td>1.7005s</td><td>3.5800s</td><td>x2.11</td></tr>\n<tr><td>prime-numbers</td><td>1.7005s</td><td>3.5919s</td><td>x2.11</td></tr>\n<tr><td>whatlang</td><td>1.4946s</td><td>3.5440s</td><td>x2.37</td></tr>\n<tr><td>zip-compression</td><td>3.9159s</td><td>5.9046s</td><td>x1.51</td></tr>\n<tr><td>aes</td><td>1.8785s</td><td>4.1197s</td><td>x2.19</td></tr>\n<tr><td>checksum</td><td>2.7728s</td><td>4.8078s</td><td>x1.73</td></tr>\n<tr><td>diskio</td><td>1.6408s</td><td>3.7154s</td><td>x2.26</td></tr>\n<tr><td>float-operation</td><td>1.5234s</td><td>3.5300s</td><td>x2.32</td></tr>\n<tr><td>imageprocessing</td><td>2.4391s</td><td>4.5162s</td><td>x1.85</td></tr>\n<tr><td>linear-equations</td><td>1.5887s</td><td>3.5529s</td><td>x2.24</td></tr>\n<tr><td>matmul</td><td>2.6960s</td><td>4.7505s</td><td>x1.76</td></tr>\n</table>",
+    "blockRange": [
+      151,
+      151
+    ],
+    "page": 14,
+    "table": {
+      "rows": 15,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "5 Discussion"
+    ],
+    "text": "1 Represents how many times distroless is faster compared to debian:bullseye base image execution\n\ntion in the more resource heavy debian:bullseye based image is the slowest. Image manipulation, a computa- tionally heavy process, is faster in traditional container- ized environments, while the results for the matrix mul- tiplication (matmul) scenario are mixed. WasmEdge, the fastest WASM runtime in this case, is slower than distroless, but faster than debian:bullseye, while the remaining two WASM runtimes are both lagging behind debian:bullseye.\n\nComparing the AOT execution results only among the WASM runtimes, Wasmtime has the best results in 8 out of 13 benchmarks (aes, audio-sine-wave, diskio, float-operation, fuzzysearch, linear-equations, n-body, whatlang). WasmEdge is in the lead in 4 cases (check- sum, imageprocessing, matmul, zip-compression), while\n\nWasmer in only one instance comes out on top, in the case of whatlang.\n\nFigure 6 compares the results only among the three WebAssembly runtimes. In the case of WasmEdge, the interpretation execution time is shown, since JIT is not supported. For both Wasmtime and Wasmer, JIT execu- tion time is shown. Distroless and debian:bullseye have been omitted from the picture since neither interpreta- tion nor JIT is supported when executing the bench- marks using a container runtime.\n\nIntepretation, represented by WasmEdge, as expected, is the slowest method in all 13 cases except for 3 (float- operation, n-body, whatlang). Interestingly, in these 3 cases interpretation is faster than the JIT execution of both Wasmtime and Wasmer. All of these three benchmarks have in common the fact that they are not as compute intensive as the remaining ones, jus- tifying the obtained results, and leading to the conclu- sion that the JIT compilation and relevant optimiza- tions to the execution process are more time inten- sive than simply interpreting the code when it comes to such simple workloads. Furthermore, a non-trivial overhead of JIT can also be noticed when compar- ing, for example, the execution times of the float- operation function between WasmEdge (interpreta- tion) on one hand and Wasmtime and Wasmer (JIT) on the other. In the case of WasmEdge’s interpreta- tion is faster than AOT, with also a smaller image size, while in the remaining case, AOT compilation\n\nFig. 4 OCI image size comparison between distroless and debian:bullseye base images\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_004.png)\n\nFig. 5 Comparison of AOT mean execution times across all 5 execution environments (WE-WasmEdge; WT-Wasmtime; WR-Wasmer;\n\nDL-distroless; DB-debian:bullseye)\n\nis faster, despite the increased image size, corroborat- ing the conclusion that JIT compilation is a resource intensive process. However, in more resource inten- sive functions, interpretation results are worse than their JIT counterparts by at least an order of mag- nitude (checksum, diskio, imageprocessing, lilnear- equations, matmul, zip-compression), thus justifying the JIT overhead in such cases. Wasmtime is the fastest runtime in the case of JIT execution in 10 out of 13\n\nbenchmarks (aes, audio-sine-wave, checksum, diskio, fuzzysearch, imageprocessing, linear-equations, mat- mul, prime-numbers, zip-compression), but it must be noted, again, that Wasmer was excluded from the func- tions requiring filesystem access, due to incompatibil- ity.\n\nIn a number of cases, when discussing both AOT results on one hand, and JIT and interpretation results on another, we see close similarities between the\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_005.png)\n\nFig. 6 Comparison of interpretation (WasmEdge) and JIT (Wasmtime, Wasmer) mean execution times across the 3 WebAssembly\n\nruntimes (WE-WasmEdge; WT-Wasmtime; WR-Wasmer)\n\nobtained mean execution times. To verify whether there is a statistically significant difference between the obtained results we conducted the non-parametric Mann-Whitney U-test between all possible test pairs for AOT execution and all possible test pairs for JIT and interpretation. The alpha value in all cases was 0.05 and the hypotheses were the same as the ones used in the previous section, namely: H0) the two populations are equal; H1) the two populations are not equal. Interest-\n\ningly, the obtained results do not offer enough evidence to reject the null hypothesis in two cases when analyz- ing the AOT execution times. The first case are the AOT execution times of WasmEdge and Wasmtime for the n-body benchmark, and the second case is again related to the n-body function, but in this case the runtimes in question are Wasmtime and Wasmer. The obtained p-values in these cases are 0.4475 and 0.9766 respec- tively. In all remaining cases concerning AOT, the p-values were lower than alpha, leading to the rejection of the null hypothesis. Looking at U-test results for JIT and intepretation, a similar situation emerges, there is not enough evidence to reject the null hypothesis only in the case of the Wasmtime and Wsamer runtimes, for the execution of the n-body function. In all other cases, the differences in the obtained results are statistically significant, thus rejecting the null hypothesis.\n\n\n![image](images/10.1007_s10723-023-09669-8.chunks/image_006.png)\n\nTaking into account the bigger picture, it is evident that WebAssembly offers clear advantages in terms of the reduction of the cold start times when com- pared to execution in a traditional container runtime, achieving submillisecond execution times across mul- tiple benchmarking functions. However, in the case of more compute intensive workloads, such as imagepro- cessing, primenumbers or zip-compression, the time savings in terms of the cold start time are offset by the slower compute performance of WASM, thus forfeiting the lead to containerized execution which shows better results when directly comparing the compute perfor- mance of the two different kinds of serverless runtime environments.\n\nThe obtained results further corroborate the fact that the next generation serverless platforms should take a more diverse, but balanced approach to the run- time environments which they support. WebAssembly has clear advantages when executing more lightweight functions where the cold start delay has greater impact on the total execution time. Contrary to this, container runtimes currently offer better sustained compute per- formance, advantageous to resource intensive func- tions, but suffer by cold start times which in many cases are an order of magnitude larger than those of their WebAssembly counterparts.",
+    "blockRange": [
+      152,
+      172
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 6 Conclusion",
+    "blockRange": [
+      173,
+      173
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "6 Conclusion"
+    ],
+    "text": "WebAssembly, with its increasing popularity and sup- port for new and modern programming languages, brings a number of advantages both to client side and server side computing. These advantages have the potential to directly impact the future of serverless com- puting, as showcased in this paper. With the aim of eval- uating possibilities of integrating WebAssembly run- times with the APIs and CLIs of existing container based runtimes, we have created and open-sourced a benchmarking suite consisting of 13 different server-\n\nless functions, written in the Go and Rust programming languages, while focusing both on microbenchmark- ing or real-world scenarios. We have then used these benchmarks to evaluate the cold start performance and total execution time of three different WebAssembly runtimes, comparing the results between themselves, as well as to those of a traditional container runtime. To the best of our knowledge, this is the first paper that compares the performance of WASM runtimes which are invoked not directly through their native APIs, but via an integration with a versatile and extensible con- tainer runtime, containerd in the case of this study.\n\nResults show that the WebAssembly runtimes achieve better execution times in the majority of the tests (10 out of 13), when comparing WASM AOT execution perfor- mance to the execution performance of distroless and debian:bullseye container images. When it comes to sustained compute performance in complex workloads, such as image processing or matrix multiplication, fur- ther work is required in the case of WebAssembly run- times, since container runtimes offer better results due to their increased compute performance, despite the associated cold start drawbacks. It remains to be seen what impact multi-threading support might have in this context, once it has been introduced as a stable feature to WebAssembly.\n\nComparing the performance of the three included WebAssembly runtimes among themselves, Wasm- time’s integration with containerd offers the best results in 8 out of the 13 cases, with WasmEdge being second, coming out on top in 4 cases, and Wasmer achieving the best results in a single test.\n\nIn conclusion, we have shown that WebAssembly has clear advantages in terms of improved cold start times compared to container runtimes, as well as arti- fact sizes which are at least an order of magnitude smaller than the their OCI container image counter- parts. However, WebAssembly cannot be seen as a complete replacement of container runtimes in server- less platforms, since containers still offer improved sus- tained compute performance, which is of great impor- tance for more resource intensive computations. By integrating WebAssembly runtimes with the APIs and CLIs of existing container runtimes it is possible to achieve the best of both worlds, while reusing the exist- ing mature tooling and orchestration tools developed primarily for container based workloads. In this man- ner, the problem of orchestration, one of the last remain- ing issues for server side execution of WebAssembly can be solved, not by designing new purpose built solu- tions, but instead of reusing existing components.",
+    "blockRange": [
+      174,
+      178
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## 7 Threats to Validity",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "7 Threats to Validity"
+    ],
+    "text": "We attempted to eliminate as many potential threats to validity as possible during the design and execution of the described testing methodology. To ensure rele- vant results, all tests were executed on identical hard- ware, within a single local area network which was dedicated to this research. We decided to preload all software artifacts before executing any tests, as to elim- inate outside influences which are not under our con- trol, such as network latency to remote destinations, or remote server overloading. The 13 serverless func- tions included in the benchmarking suite used for con- ducting the tests were sourced from the Internet and might not use the most efficient algorithms for solv- ing a given problem. However, this should not be seen as a threat to the validity of the research, since the same functions were executed in all execution scenar- ios, so the results are relevant when compared between the different runtimes. Additionally, all of the bench- marks included in the presented benchmarking suite are written as sequential applications. These sequential versions were used both for evaluating WebAssembly (which currently does not have stable multi-threading support), and standard containerized execution (which does feature multi-threading support). It is possible that some of the benchmarking functions can have a more efficient multi-threaded implementation, but we deem that such evaluations are out of scope of this paper, since it has already been shown by work refer- enced in the Related Work section that native execution shows better execution performance when compared to WebAssembly. The focus of this paper is instead to evaluate the cold start performance of WebAssembly runtimes while their APIs are integrated with a con- tainer runtime. In these cases, such implementation dif- ference details should not have an effect on the final results. Finally, the obtained results depict the perfor- mance of the runtime versions available at the time of writing the paper, and it is expected that future versions will offer improved performance.\n\nAuthor contributions Conceptualization: S.F. and V.K.; Inves- tigation: V.K.; Methodology: S.F. and V.K.; Software: V.K.; Val- idation: S.F. and V.K.; Formal analysis: S.F. and V.K. Writing\n\n(original draft preparation): V.K.; Writing (review and editing): S.F and V.K. All authors have reviewed the manuscript.\n\nFunding Information This study was funded by the Faculty of Computer Science and Engineering, Ss. Cyril and Methodius University, Skopje, North Macedonia under the “NS“ project.\n\nAvailability of data and material The generated raw data, soft- ware, and outputs from the data analysis are made publicly avail- able under a permissive license on https://github.com/korvoj/ [wasm-serverless-benchmarks](https://github.com/korvoj/wasm-serverless-benchmarks)",
+    "blockRange": [
+      180,
+      184
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## Declarations",
+    "blockRange": [
+      185,
+      185
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0041",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## Ethics approval and consent to participate Not applicable.",
+    "blockRange": [
+      186,
+      186
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## Consent for publication Not applicable.",
+    "blockRange": [
+      187,
+      187
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "Consent for publication Not applicable."
+    ],
+    "text": "Competing interests The authors have no relevant financial or non-financial interests to disclose.",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing"
+    ],
+    "text": "## References",
+    "blockRange": [
+      189,
+      189
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References"
+    ],
+    "text": "1. Armbrust, M., Fox, A., Griffith, R., Joseph, A., Katz, R., Konwinski, A., Lee, G., Patterson, D., Rabkin, A., Stoica, I., Zaharia, M.: Above the clouds: A berkeley view of cloud computing (2009)\n2. Mell, P., Grance, T.: The NIST definition of cloud com- puting. Technical Report NIST Special Publication (SP) 800-145, National Institute of Standards and Technol- [ogy (September 2011). https://doi.org/10.6028/NIST.SP.](https://doi.org/10.6028/NIST.SP.800-145)[800-145](https://doi.org/10.6028/NIST.SP.800-145)\n3. Duan, Y., Fu, G., Zhou, N., Sun, X., Narendra, N.C., Hu, B.: Everything as a service (XaaS) on the cloud: origins, current and future trends. In: 2015 IEEE 8th International Confer- ence on Cloud Computing, pp. 621–628 (2015). https://doi.[org/10.1109/CLOUD.2015.88](https://doi.org/10.1109/CLOUD.2015.88)\n4. Jonas, E., Schleier-Smith, J., Sreekanti, V., Tsai, C.-C., Khandelwal, A., Pu, Q., Shankar, V., Carreira, J., Krauth, K., Yadwadkar, N., Gonzalez, J.E., Popa, R.A., Stoica, I., Patterson, D.A.: Cloud programming simplified: a Berke- ley View on serverless computing. arXiv:1902.03383 [cs] (2019)\n5. Kratzke, N.: A brief history of cloud application architec- tures. Applied Sciences 8(8), 1368 (2018). https://doi.org/[10.3390/app8081368](https://doi.org/10.3390/app8081368)\n6. Wen, J., Liu, Y., Chen, Z., Chen, J., Ma, Y.: Characterizing commodity serverless computing platforms. Journal of Soft- ware: Evolution and Process n/a[(n/a), 2394. https://doi.org/](https://doi.org/10.1002/smr.2394)[10.1002/smr.2394](https://doi.org/10.1002/smr.2394)\n7. El Ioini, N., Hästbacka, D., Pahl, C., Taibi, D.: Platforms for serverless at the edge: A Review. In: Zirpins, C., Paraskakis, I., Andrikopoulos, V., Kratzke, N., Pahl, C., El Ioini, N., Andreou, A.S., Feuerlicht, G., Lamersdorf, W., Ortiz, G., Van den Heuvel, W.-J., Soldani, J., Villari, M., Casale, G., Plebani, P. (eds.) Advances in service-oriented and cloud computing vol. 1360, pp. 29–40. Springer International Pub- lishing. Cham (2021)\n8. Li, J., Kulkarni, S.G., Ramakrishnan, K.K., Li, D.: Ana- lyzing open-source serverless platforms: characteristics and performance. pp 15–20 arXiv:2106.03601 [cs] (2021) [https://doi.org/10.18293/SEKE2021-129](https://doi.org/10.18293/SEKE2021-129)\n9. Cloudflare Workers. [https://workers.cloudflare.com/](https://workers.cloudflare.com/) Accessed 2022-11-09\n10. Pfandzelter, T., Bermbach, D.: IoT data processing in the fog: Functions, streams, or batch processing? In: 2019 IEEE International Conference on Fog Computing (ICFC). pp. 201–206. IEEE Prague, Czech Republic (2019). https://doi.[org/10.1109/ICFC.2019.00033](https://doi.org/10.1109/ICFC.2019.00033)\n11. Varghese, B., Buyya, R.: Next generation cloud computing: New trends and research directions. Future Generation Com- puter Systems 79[, 849–861 (2018). https://doi.org/10.1016/](https://doi.org/10.1016/j.future.2017.09.020) [j.future.2017.09.020](https://doi.org/10.1016/j.future.2017.09.020)\n12. Salehe, M., Hu, Z., Mortazavi, S.H., Mohomed, I., Capes, T.: VideoPipe: Building Video stream processing pipelines at the edge. In: Proceedings of the 20th International Mid- dleware Conference Industrial Track pp. 43–49 ACM Davis [CA USA (2019). https://doi.org/10.1145/3366626.3368131](https://doi.org/10.1145/3366626.3368131)\n13. Kjorveziroski, V., Filiposka, S., Trajkovik, V.: IoT server- less computing at the edge: A Systematic Mapping Review. Computers 10(10), 130 [(2021). https://doi.org/10.3390/](https://doi.org/10.3390/computers10100130) [computers10100130](https://doi.org/10.3390/computers10100130)\n14. Hellerstein, J.M., Faleiro, J., Gonzalez, J.E., Schleier-Smith, J., Sreekanti, V., Tumanov, A., Wu, C.: Serverless comput- ing:One step forward, two steps back. In:CIDR 2019,Mon- terey. CA (2018)\n15. Kjorveziroski, V., Canto, C.B., Roig, P.J., Gilly, K., Mishev, A., Trajkovik, V., Filiposka, S.: IoT serverless computing at the edge: Open issues and research direction. Transac- tions on Networks and Communications vol.9(4), pp. 1–33 [(2021). https://doi.org/10.14738/tnc.94.11231](https://doi.org/10.14738/tnc.94.11231)\n16. Bocci, A., Forti, S., Ferrari, G.-L., Brogi, A.: Secure FaaS orchestration in the fog: How far are we? Com- puting 103(5), 1025–1056 (2021). https://doi.org/10.1007/[s00607-021-00924-y](https://doi.org/10.1007/s00607-021-00924-y)\n17. Kjorveziroski, V., Filiposka, S.: Kubernetes distributions for the edge: Serverless performance evaluation. The Journal of Supercomputing 78(11), 13728–13755 (2022). https://doi.[org/10.1007/s11227-022-04430-6](https://doi.org/10.1007/s11227-022-04430-6)\n18. Wang, B., Ali-Eldin, A., Shenoy, P.: LaSS: Running latency sensitive serverless computations at the edge. In:Proceedings of the 30th International Symposium on High-Performance Parallel and Distributed Computing, Association for Computing Machinery. New York, NY, USA, pp. 239–251 (2020)\n19. Agarwal, S., Rodriguez, M.A., Buyya, R.: A reinforcement learning approach to reduce serverless function cold start frequency. In: 2021 IEEE/ACM 21st International Sympo- sium on Cluster, Cloud and Internet Computing (CCGrid), pp. 797–803 [https://doi.org/10.1109/CCGrid51090.2021.](https://doi.org/10.1109/CCGrid51090.2021.00097)00097(2021)\n20. Murphy, S., Persaud, L., Martini, W., Bosshard, B.: On the use of web assembly in a serverless context.In: Paasi- vaara, M., Kruchten, P. (eds.) Agile Processes in Software Engineering and Extreme Programming Workshops. Lec- ture Notes in Business Information Processing, pp. 141–145 Springer International Publishing, Cham(2020). https://doi.[org/10.1007/978-3-030-58858-8-15](https://doi.org/10.1007/978-3-030-58858-8-15)\n21. Marin, E., Perino, D., Di Pietro, R.:Serverless computing: A security perspective.Journal of Cloud Computing vol.11(1), [p 69 (2022). https://doi.org/10.1186/s13677-022-00347-w](https://doi.org/10.1186/s13677-022-00347-w)\n22. W3C WebAssembly Working Group. https://www.w3.org/wasm/ Accessed 11 Sept 2022\n23. WebAssembly Language Support Matrix. [https://www.](https://www.fermyon.com/)fermyon.com Accessed 29 Oct 2022\n24. Haas, A., Rossberg, A., Schuff, D.L., Titzer, B.L., Hol- man, M., Gohman, D., Wagner, L., Zakai, A., Bastien, J.: Bringing the web up to speed with WebAssembly.In: Pro- ceedings of the 38th ACM SIGPLAN Conference on Pro- gramming Language Design and Implementation, pp. 185–200 Barcelona Spain ACM (2017). https://doi.org/10.1145/ [3062341.3062363](https://doi.org/10.1145/3062341.3062363)\n25. Wang, W.: Empowering web applications with WebAssem- bly: Are We There Yet?In: 2021 36th IEEE/ACM Inter- national Conference on Automated Software Engineering [(ASE), pp. 1301–1305. https://doi.org/10.1109/ASE51524.](https://doi.org/10.1109/ASE51524.2021.9678831) [2021.9678831](https://doi.org/10.1109/ASE51524.2021.9678831)\n26. Wang, Z., Wang, J., Wang, Z., Hu, Y.: Characterization and implication of edge WebAssembly runtimes. In: 2021 IEEE 23rd Int Conf on High Performance Computing & Communications; 7th Int Conf on Data Science & Systems; 19th Int Conf on Smart City; 7th Int Conf on Dependability in Sensor, Cloud & Big Data Systems & Application (HPCC/DSS/SmartCity/DependSys), pp. 71–80 (2021). [https://doi.org/10.1109/](https://doi.org/10.1109/HPCC-DSS-SmartCity-DependSys53884.2021.00037) [HPCC-DSS-SmartCity-DependSys53884.2021.00037](https://doi.org/10.1109/HPCC-DSS-SmartCity-DependSys53884.2021.00037)\n27. Wang, W.:How far we’ve come a characterization study of standalone WebAssembly runtimes.In: IISWC 2022, Austin, TX, USA (2022)\n28. WASI Filesystem. WebAssembly. [https://github.com/](https://github.com/WebAssembly/wasi-filesystem) [WebAssembly/wasi-filesystem Accessed 11 Sept 2022](https://github.com/WebAssembly/wasi-filesystem)\n29. WASI Sockets. WebAssembly. [https://github.com/](https://github.com/WebAssembly/wasi-sockets) [WebAssembly/wasi-sockets Accessed 11 Sept 2022](https://github.com/WebAssembly/wasi-sockets)\n30. Wasi-Threads. WebAssembly (2022). https://github.com/ [WebAssembly/wasi-threads Accessed 11 Sept 2022](https://github.com/WebAssembly/wasi-threads)\n31. WebAssembly System Interface – Proposals. [https://github.com/WebAssembly/WASI/blob/](https://github.com/WebAssembly/WASI/blob/bac366c8aeb69cacfea6c4c04a503191bf1cede1/Proposals.md)",
+    "blockRange": [
+      190,
+      220
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References",
+      "31. WebAssembly System Interface – Proposals. [https://github.com/WebAssembly/WASI/blob/](https://github.com/WebAssembly/WASI/blob/bac366c8aeb69cacfea6c4c04a503191bf1cede1/Proposals.md)"
+    ],
+    "text": "[bac366c8aeb69cacfea6c4c04a503191bf1cede1/Proposals.](https://github.com/WebAssembly/WASI/blob/bac366c8aeb69cacfea6c4c04a503191bf1cede1/Proposals.md)\n\nmd Accessed 11 Sept 2022",
+    "blockRange": [
+      221,
+      222
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References"
+    ],
+    "text": "32. Gackstatter, P., Frangoudis, P.A., Dustdar, S.: Pushing serverless to the edge with WebAssembly runtimes.In:2022 22nd IEEE International Symposium on Cluster, Cloud and Internet Computing (CCGrid), pp. 140–149 (2022) https://[doi.org/10.1109/CCGrid54584.2022.00023](https://doi.org/10.1109/CCGrid54584.2022.00023)\n33. Gadepalli, P.K., Peach, G., Cherkasova, L., Aitken, R., Parmer,G.: Challenges and opportunities for efficient server- less computing at the edge.In: 2019 38th Symposium on Reliable Distributed Systems (SRDS), pp. 261–2615(2019). [https://doi.org/10.1109/SRDS47363.2019.00036](https://doi.org/10.1109/SRDS47363.2019.00036)\n34. Component Model Design and Specification. WebAssembly (2022) [https://github.com/WebAssembly/](https://github.com/WebAssembly/component-model) component-model Accessed 11 Sept 2022\n35. Ling, W., Ma, L., Tian, C., Hu, Z.: Pigeon: A Dynamic and Efficient Serverless and FaaS Framework for Private Cloud.In: 2019 International Conference on Computational Science and Computational Intelligence (CSCI), IEEE,Las Vegas, NV, USA pp. 1416–1421 (2019). https://doi.org/10.[1109/CSCI49370.2019.00265](https://doi.org/10.1109/CSCI49370.2019.00265)\n36. Karhula, P., Janak, J., Schulzrinne, H.:Checkpointing and migration of IoT edge functions.In: Proceedings of the 2nd International Workshop on Edge Systems, Analytics And Networking. dgeSys ’19. Association for Computing Machinery, New York, NY, USA (2019). https://doi.org/10.[1145/3301418.3313947](https://doi.org/10.1145/3301418.3313947)\n37. Pelle, I., Czentye, J., Doka, J., Kern, A., Gero, B.P., Sonkoly, B.:Operating latency sensitive applications on public Server- less Edge Cloud Platforms. IEEE Internet of Things Journal, [1–1 (2020). https://doi.org/10.1109/JIOT.2020.3042428](https://doi.org/10.1109/JIOT.2020.3042428)\n38. Elgamal, T.:Costless: Optimizing cost of serverless com- puting through function fusion and placement.In: 2018 IEEE/ACM Symposium on Edge Computing (SEC), IEEE. Seattle, WA, USA pp. 300–312. (2018). https://doi.org/10.[1109/SEC.2018.00029](https://doi.org/10.1109/SEC.2018.00029)\n39. Gadepalli, P.K., McBride, S., Peach, G., Cherkasova, L., Parmer, G.:Sledge: A serverless-first, light-weight wasm runtime for the edge.In: Proceedings of the 21st Interna- tional Middleware Conference. Middleware ’20, Associa- tion for Computing Machinery New York, NY, USA pp. [265–279(2020). https://doi.org/10.1145/3423211.3425680](https://doi.org/10.1145/3423211.3425680)\n40. Long, J., Tai, H.-Y., Hsieh, S.-T., Yuan, M.J.: A lightweight design for serverless function-as-a-service. IEEE Software vol.38(1), pp. 75–80(2021). [https://doi.org/10.1109/MS.](https://doi.org/10.1109/MS.2020.3028991) 2020.3028991 arXiv:2010.07115 [cs] (2019)\n41. Hockley, D., Williamson, C.: Benchmarking runtime script- ing performance in wasmer.In: Companion of the 2022 ACM/SPEC International Conference on Performance Engi- neering.ICPE ’22, Association for Computing Machinery, New York, NY, USA pp. 97–104 (2022). https://doi.org/10.[1145/3491204.3527477](https://doi.org/10.1145/3491204.3527477)\n42. Jangda, A., Powers, B., Berger, E., Guha, A.: Not so fast: Analyzing the Performance of WebAssembly vs. Native [Code (2019). https://doi.org/10.5555/3358807.3358817](https://doi.org/10.5555/3358807.3358817)\n43. Ménétrey, J., Pasin, M., Felber, P., Schiavoni, V.: WebAssembly as a common layer for the coud-edge con- tinuum.In:Proceedings of the 2nd Workshop on Flexible Resource and Application Management on the Edge, pp. [3–8 (2022). https://doi.org/10.1145/3526059.3533618](https://doi.org/10.1145/3526059.3533618)\n44. Stephen: Awesome WebAssembly runtimes (2022). https://[github.com/appcypher/awesome-wasm-runtimes Accessed](https://github.com/appcypher/awesome-wasm-runtimes) 11 Sept 2022\n45. Containers/Crun. [https://github.com/containers/crun](https://github.com/containers/crun) Accessed 11 Sept 2022\n46. “Distroless“ Container Images. GoogleContainerTools (2022).\t[https://github.com/GoogleContainerTools/](https://github.com/GoogleContainerTools/distroless)distroless Accessed 11 Sept 2022\n47. Kmu-Bigdata/Serverless-Faas-Workbench (2021). https://[github.com/kmu-bigdata/serverless-faas-workbench](https://github.com/kmu-bigdata/serverless-faas-workbench)",
+    "blockRange": [
+      223,
+      238
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References",
+      "47. Kmu-Bigdata/Serverless-Faas-Workbench (2021). https://[github.com/kmu-bigdata/serverless-faas-workbench](https://github.com/kmu-bigdata/serverless-faas-workbench)"
+    ],
+    "text": "Accessed 15 Jan 2023",
+    "blockRange": [
+      239,
+      239
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References"
+    ],
+    "text": "48. Kim, J., Lee, K.: FunctionBench: A suite of workloads for serverless cloud function service. In: 2019 IEEE 12th International Conference on Cloud Computing (CLOUD), pp. 502–504. IEEE, Milan, Italy (2019). https://doi.org/10.[1109/CLOUD.2019.00091](https://doi.org/10.1109/CLOUD.2019.00091)\n49. Hound - Crates.Io: Rust package registry. https://crates.io/crates/hound Accessed 12 Jan 2023\n50. Simon, A.N.: anthonynsimon/bild (2023). https://github.[com/anthonynsimon/bild Accessed 15 Jan 2023](https://github.com/anthonynsimon/bild)\n51. N-Body (Benchmarks Game). [https://](https://benchmarksgame-team.pages.debian.net/benchmarksgame/performance/nbody.html)[benchmarksgame-team.pages.debian.net/](https://benchmarksgame-team.pages.debian.net/benchmarksgame/performance/nbody.html)",
+    "blockRange": [
+      240,
+      243
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References",
+      "51. N-Body (Benchmarks Game). [https://](https://benchmarksgame-team.pages.debian.net/benchmarksgame/performance/nbody.html)[benchmarksgame-team.pages.debian.net/](https://benchmarksgame-team.pages.debian.net/benchmarksgame/performance/nbody.html)"
+    ],
+    "text": "[benchmarksgame/performance/nbody.html](https://benchmarksgame-team.pages.debian.net/benchmarksgame/performance/nbody.html) Accessed 15 Jan 2023",
+    "blockRange": [
+      244,
+      244
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References"
+    ],
+    "text": "52. Prime Numbers - The Algorithms. https://the-algorithms.com Accessed 15 Jan 2023\n53. Lok, A.: andylokandy/simsearch-rs (2023). https://github.[com/andylokandy/simsearch-rs Accessed 15 Jan 2023](https://github.com/andylokandy/simsearch-rs)\n54. Potapov, S.: greyblake/whatlang-rs (2023). https://github.[com/greyblake/whatlang-rs Accessed 15 Jan 2023](https://github.com/greyblake/whatlang-rs)\n55. zip-rs/zip (2023). https://github.com/zip-rs/zip Accessed 15 Jan 2023\n56. OpenFaaS - serverless functions made simple. https://www.[openfaas.com/ 17 Jan 2023](https://www.openfaas.com/)\n57. Knative. https://knative.dev/ Accessed 17 Jan 2023\n58. Kubeless. https://kubeless.io/ Accessed 17 Jan 2023\n59. Supported WASM And WASI proposals - WasmEdge [runtime. https://wasmedge.org/book/en/features/proposals.](https://wasmedge.org/book/en/features/proposals.html) [html.](https://wasmedge.org/book/en/features/proposals.html) [https://wasmedge.org/book/en/features/proposals.](https://wasmedge.org/book/en/features/proposals.html) html Accessed 11 Jan 2023\n60. Wasmedgec AOT compiler - WasmEdge runtime. https://[wasmedge.org/book/en/cli/wasmedgec.html Accessed 14](https://wasmedge.org/book/en/cli/wasmedgec.html) Jan 2023\n61. FreeBSD manual pages – clang - the clang, C, C++ and objective-C compiler. [https://www.freebsd.org/cgi/man.](https://www.freebsd.org/cgi/man.cgi?query=clang++&sektion=1&manpath=FreeBSD+9.0-RELEASE)[cgi?query=clang++&sektion=1&manpath=FreeBSD+9.](https://www.freebsd.org/cgi/man.cgi?query=clang++&sektion=1&manpath=FreeBSD+9.0-RELEASE)",
+    "blockRange": [
+      245,
+      254
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "WebAssembly as an Enabler for Next Generation Serverless Computing",
+      "References",
+      "61. FreeBSD manual pages – clang - the clang, C, C++ and objective-C compiler. [https://www.freebsd.org/cgi/man.](https://www.freebsd.org/cgi/man.cgi?query=clang++&sektion=1&manpath=FreeBSD+9.0-RELEASE)[cgi?query=clang++&sektion=1&manpath=FreeBSD+9.](https://www.freebsd.org/cgi/man.cgi?query=clang++&sektion=1&manpath=FreeBSD+9.0-RELEASE)"
+    ],
+    "text": "0-RELEASE Accessed 14 Jan 2023\n\nPublisher’s Note Springer Nature remains neutral with regard to jurisdictional claims in published maps and institutional affil- iations.\n\nSpringer Nature or its licensor (e.g. a society or other partner) holds exclusive rights to this article under a publishing agreement with the author(s) or other rightsholder(s); author self-archiving of the accepted manuscript version of this article is solely gov- erned by the terms of such publishing agreement and applicable law.",
+    "blockRange": [
+      255,
+      257
+    ],
+    "page": 20
+  }
+]

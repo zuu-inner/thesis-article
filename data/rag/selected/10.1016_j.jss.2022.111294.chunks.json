@@ -1,0 +1,1258 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "[The Journal of Systems & Software 189 (2022) 111294](https://doi.org/10.1016/j.jss.2022.111294)\n\nContents lists available at ScienceDirect",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# The Journal of Systems & Software",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "The Journal of Systems & Software"
+    ],
+    "text": "[journal homepage: www.elsevier.com/locate/jss](http://www.elsevier.com/locate/jss)",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# A case study on the stability of performance tests for serverless",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## , Cor-Paul Bezemer",
+    "blockRange": [
+      5,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      ", Cor-Paul Bezemer"
+    ],
+    "text": "applications✩\n\na,∗\tb\tb",
+    "blockRange": [
+      6,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## Simon Eismann , Diego Elias Costa , Lizhi Liao",
+    "blockRange": [
+      8,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## André van Hoorn d , Samuel Kouneva",
+    "blockRange": [
+      9,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "André van Hoorn d , Samuel Kouneva"
+    ],
+    "text": "a University of Würzburg, Würzburg, Germany\n\nb Concordia University, Montreal, Canada\n\nc University of Alberta, Edmonton, Canada\n\nd University of Hamburg, Hamburg, Germany\n\nabstract\n\nContext:\n\nare generally delegated\n\nc , Weiyi Shangb ,\n\nWhile in serverless computing, application resource management and operational concerns\n\nperformance requirements is still a responsibility of the developers. Performance testing is a commonly used performance assessment practice; however, it traditionally requires visibility of the resource\n\nIn this study, we investigate whether performance tests of serverless applications are stable, that is, if their results are reproducible, and what implications the serverless paradigm has\n\nWe conduct a case study where we collect two datasets of performance test results: (a) repetitions of performance tests for varying memory size and load intensities and (b) three repetitions of the same performance test every day for ten months.\n\nWe find that performance tests of serverless applications are comparatively stable if con- ducted on the same day. However, we also observe short-term performance variations and frequent long-term performance changes.\n\nPerformance tests for serverless applications can be stable; however, the serverless model impacts the planning, execution, and analysis of performance tests.\n\narticle info\n\nArticle history:\n\nReceived 27 July 2021\n\nReceived in revised form 18 January 2022 Accepted 28 February 2022\n\nAvailable online 7 March 2022\n\nKeywords:\n\nServerless\n\nFaaS\n\nFunction-as-a-Service\n\nPerformance\n\nStability\n\nReproducibility\n\nenvironment.\n\nObjective:\n\nfor performance tests.\n\nMethod:\n\nResults:\n\nConclusion:\n\n1. Introduction",
+    "blockRange": [
+      10,
+      42
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "André van Hoorn d , Samuel Kouneva",
+      "1. Introduction"
+    ],
+    "text": "Serverless computing combines Function-as-a-Service (e.g., AWS Lambda, Google Cloud Functions, or Azure Functions) and Backend-as-a-Service (e.g., managed storage, databases, pub/sub, queueing, streaming, or workflows) offerings that taken together provide a high-level application programming model, offloading application resource management and operation aspects to the cloud provider (Kounev et al., 2021; Eismann et al., 2020c). The cloud provider opaquely handles resource management tasks, such as deployment, resource allocation, or auto-scaling, and bills the user on a pay-per-use basis (Baldini et al., 2017; van Eyk\n\n✩ Editor: Eduardo Almeida.\n\n∗ Corresponding author.\n\nE-mail addresses: [simon.eismann@uni-wuerzburg.de (S. Eismann),](mailto:simon.eismann@uni-wuerzburg.de) diego.costa@concordia.ca (D.E. Costa), l_lizhi@encs.concordia.ca (L. Liao), bezemer@ualberta.ca (C.-P. Bezemer), shang@encs.concordia.ca (W. Shang), [andre.van.hoorn@uni-hamburg.de (A. van Hoorn),](mailto:andre.van.hoorn@uni-hamburg.de) [samuel.kounev@uni-wuerzburg.de (S. Kounev).](mailto:samuel.kounev@uni-wuerzburg.de)\n\n[https://doi.org/10.1016/j.jss.2022.111294](https://doi.org/10.1016/j.jss.2022.111294)\n\n0164-1212/© 2022 Elsevier Inc. All rights reserved.\n\nto the cloud provider, ensuring that serverless applications meet their\n\n© 2022 Elsevier Inc. All rights reserved.\n\net al., 2019). While the cloud provider takes care of resource man- agement, managing the performance of serverless applications remains a developer concern (Leitner et al., 2019; van Eyk et al., 2018). Executing performance tests as part of a CI/CD pipeline to monitor the impact of code changes on system performance is a common and powerful approach to managing system perfor- mance (Daly et al., 2020; Leitner and Bezemer, 2017). One of the key requirements for reliable performance tests is ensuring that an identical resource environment is used for all tests (Eismann et al., 2020a).\n\nHowever, with serverless applications, developers have no control over the resource environment. Worse yet, cloud providers expose no information to developers about the resource environment (Wang et al., 2018). Therefore, information such as the number of provisioned workers, worker utilization, worker version, virtualization stack, or underlying hardware is unavail- able. Furthermore, cold starts (requests where a new worker has to be provisioned) are a widely discussed performance chal- lenge (Leitner et al., 2019; van Eyk et al., 2018). This begs the following question:\n\n\n![image](images/10.1016_j.jss.2022.111294.chunks/image_001.png)\n\n\n![image](images/10.1016_j.jss.2022.111294.chunks/image_002.png)\n\n‘‘Are performance tests of serverless applications stable?’’\n\nThe performance variability of virtual machines in cloud envi- ronments has been studied extensively (Iosup et al., 2011; Schad et al., 2010; Laaber et al., 2019). However, many serverless plat- forms are not deployed on traditional virtual machines (Agache et al., 2020). Additionally, the opaque nature of serverless plat- forms means that it is extremely challenging, if not impossible, to control or know how many resources are allocated during a performance test (van Eyk et al., 2019). Existing work on perfor- mance evaluation of serverless platforms focuses on determining the performance characteristics of such platforms but does not investigate the stability of performance measurements (Wang et al., 2018; McGrath and Brenner, 2017; Lloyd et al., 2018; Scheuner and Leitner, 2020).\n\nIn this paper, we present an exploratory case study on the stability of performance tests of serverless applications. Using the serverless airline application (Services, 2019), a representative, production-grade serverless application (Lessa, 2019), we conduct two sets of performance measurements: (1) multiple repetitions of performance tests under varying configurations to investigate the performance impact of the latter, and (2) three daily mea- surements for ten months to create a longitudinal dataset and investigate the stability of performance tests over time. This study makes three main contributions towards furthering the under- standing of the performance variability of serverless applications:",
+    "blockRange": [
+      43,
+      57
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "André van Hoorn d , Samuel Kouneva"
+    ],
+    "text": "• Contribution 1: We present the first study on the per- formance variability of serverless applications over longer periods of time. In particular, we collect daily measurements on the performance variability of our application for ten months.\n\n• Contribution 2: Our case study analyses the performance behavior of a complex, realistic application, unlike the micro- benchmarks and single-function applications often used by existing work.\n\n• Contribution 3: We include a detailed replication pack- age that enables the replication of our study on future configurations of serverless platforms.",
+    "blockRange": [
+      58,
+      60
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "André van Hoorn d , Samuel Kouneva",
+      "• Contribution 3: We include a detailed replication pack- age that enables the replication of our study on future configurations of serverless platforms."
+    ],
+    "text": "We find that in our case study there are serverless-specific changes and pitfalls to all performance test phases: design, ex- ecution, and analysis. In the design phase, the load intensity of the test directly correlates to cost (Section 6.1.1), and reducing load intensity can deteriorate performance (Section 6.1.2). In the execution phase, daily performance fluctuations (Section 6.2.1) and long-term performance changes (Section 6.2.2) impact the decision when performance tests should be scheduled. In the analysis phase, developers need to consider that there is still a warm-up period after removing all cold starts (Section 6.3.1) and that cold starts can occur late in a performance test even under constant load (Section 6.3.2).\n\nThe rest of the paper is organized as follows: Section 2 gives an introduction to performance testing and serverless applica- tions. Next, Section 3 introduces related work on performance evaluation of serverless platforms as well as on performance variability of virtual machines. Section 4 describes the design of our case study and Section 5 discusses the results. Then, Section 6 discusses the implications of our findings on the performance testing of serverless applications. Section 7 presents the threats to the validity of our study, Section 8 introduces our comprehensive replication package, and finally, Section 9 concludes the paper.",
+    "blockRange": [
+      61,
+      62
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 2. Background",
+    "blockRange": [
+      63,
+      63
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "2. Background"
+    ],
+    "text": "In the following, we give a short introduction to serverless applications and performance testing.",
+    "blockRange": [
+      64,
+      64
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 2.1. Serverless applications",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "2.1. Serverless applications"
+    ],
+    "text": "Serverless applications consist of business logic in the form of serverless functions – also known as Function-as-a-Service (FaaS)\n\n– and cloud provider-managed services such as databases, blob storage, queues, pub/sub messaging, machine learning, API gate- ways, or event streams.\n\nDevelopers write business logic as isolated functions, config- ure the managed services via Infrastructure-as-Code, and define triggers for the execution of the business logic (serverless func- tions). Triggers can either be HTTP requests or cloud events such as a new message in a queue, a new database entry, a file upload, or an event on an event bus. The developer provides the code for the serverless functions, the configuration of the managed services, and the triggers; the cloud provider guarantees that the code is executed and the managed services are available whenever a trigger occurs, independent of the number of parallel executions. In contrast to classical IaaS platforms, developers are not billed for the time resources are allocated but rather for the time resources are actively used. Under this pay-per-use model, developers are billed based on the time the serverless functions run and per operation performed by the managed services.\n\nServerless functions promise seamless scaling of arbitrary code. In order to do so, each function is ephemeral, stateless, and is executed in a predefined runtime environment. Additionally, every worker (function instance) only handles a single request at a time. When a function trigger occurs, the request is routed to an available function instance. If no function instance is available, the request is not queued, instead, a new function instance is deployed and the request is routed to it (known as cold start, other executions are labeled as warm start). Cloud providers are continuously working on reducing the cold start time through various techniques such as the utilization of a fleet of template function instances that already run the supported runtime en- vironments, into which only the application-specific code needs to be loaded, and the use of more lightweight virtualization techniques (Vahidinia et al., 2020).\n\nA number of potential benefits of serverless applications com- pared to traditional cloud applications have been reported (Eis- mann et al., 2021d,e). The pay-per-use model is reported to reduce costs for bursty workloads, which often lead to over- provisioning and low resource utilization in traditional cloud- based systems. Furthermore, serverless applications are virtually infinitely scalable by design and reduce the operational overhead, as the cloud provider takes care of all resource management tasks. Finally, the heavy usage of managed services is reported to increase development speed.",
+    "blockRange": [
+      66,
+      70
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 2.2. Performance testing",
+    "blockRange": [
+      71,
+      71
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "2.2. Performance testing"
+    ],
+    "text": "Performance testing is the process of measuring and ascer- taining a system’s performance-related aspects (e.g., response time, resource utilization, and throughput) under a particular workload (Jiang and Hassan, 2015). Performance testing helps to determine compliance with performance goals and require- ments (Pozin and Galakhov, 2011; Weyuker and Vokolos, 2000; Kalita and Bezboruah, 2011), identify bottlenecks in a system (Syer et al., 2013; Nguyen et al., 2014), and detect performance regressions (Nguyen et al., 2012; Malik et al., 2013; Shang et al., 2015). A typical performance testing process starts with designing the performance tests according to the performance require- ments. These performance tests are then executed in a dedi- cated performance testing environment, while the system un- der test (SUT) is continuously monitored to collect system run- time information including performance counters (e.g., response time and CPU utilization), the system’s execution logs, and event 2\n\ntraces. Finally, performance analysts analyze the results of the performance testing.\n\nDuring the execution of a software system, it often takes some time to reach its stable performance level under given load. During performance testing, the period before the software system reaches steady-state is commonly known as the warm-up period, and the period after that is considered as the steady-state period. There are many reasons for the warm-up period, such as filling up buffers or caches, program JIT compilation, and absorbing temporary fluctuations in system state (Mansharamani et al., 2010). Since performance during the warm-up period may fluctuate, in practice, performance engineers often remove the duration of the unstable phase (i.e., warm-up period) of the performance test and only consider the steady-state period in the performance test results. The most intuitive way to determine the warm-up period is to simply remove a fixed duration of time (e.g., 30 minutes (Liao et al., 2020)) from the beginning of the performance testing results. We refer to a review by Mahajan and Ingalls (2004) for an overview of existing techniques to determine the warm-up period.",
+    "blockRange": [
+      72,
+      74
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 3. Related work",
+    "blockRange": [
+      75,
+      75
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "3. Related work"
+    ],
+    "text": "Existing work related to this study can be grouped into per- formance evaluations of serverless platforms and studies on the performance variability of virtual machines.",
+    "blockRange": [
+      76,
+      76
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 3.1. Performance evaluation of serverless platforms",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "3.1. Performance evaluation of serverless platforms"
+    ],
+    "text": "A number of empirical measurement studies on the perfor- mance of serverless applications have been conducted. Lloyd et al. (2018) examined the infrastructure elasticity, load balanc- ing, provisioning variation, infrastructure retention, and memory reservation size of AWS Lambda and Azure Functions. They found that cold and warm execution times are correlated with the num- ber of containers per host, which makes the number of containers per host a major source of performance variability. Wang et al.conducted a large measurement study that focuses on reverse engineering platform details (Wang et al., 2018). They found variation in the underlying CPU model used and low performance isolation between multiple functions on the same host. When they repeated a subset of their measurements about half a year later, they found significant changes in the platform behavior. Lee et al. (2018) analyzed the performance of CPU, memory, and disk-intensive functions with different invocation patterns. They found that file I/O decreases with increasing numbers of concur- rent requests and that the response time distribution remained stable for a varying workload on AWS. Yu et al. (2020) compared the performance of AWS Lambda to two open-source platforms, OpenWhisk and Fn. They found that Linux CPU shares offer in- sufficient performance isolation and that performance degrades when co-locating different applications. However, while the per- formance of FaaS platforms has been extensively studied, there has been little focus on the stability of these measurements over time. Djemame et al. (2020) investigate the performance proper- ties of Apache OpenWhisk, one of the most popular open-source function-as-a-service platforms. They compared the performance of OpenWhisk with docker-based and native execution, however, they do not consider performance variability in their study.\n\nThere have also been a number of measurement tools and benchmarks developed for serverless applications and platforms. Cordingly et al. (2020) introduced the Serverless Application An- alytics Framework (SAAF), a tool that allows profiling FaaS work- load performance and resource utilization on public clouds; how- ever it does not provide any example applications. Figiela et al. (2018) introduced a benchmarking suite for serverless platforms\n\nand evaluated the performance of AWS Lambda, Azure Functions, Google Cloud Functions, and IBM Functions. The workloads in- cluded in the benchmarking suite consist of synthetic benchmark functions, such as a mersenne twister or linpack implementation. Kim and Lee (2019) proposed FunctionBench, a suite of function workloads for various cloud providers. The functions included in FunctionBench closely resemble realistic workloads, such as video processing or model serving, but they only cover single func- tions and not entire applications. Maissen et al. (2020) propose Faasdom, an extensible benchmark suite for the comparison of serverless platforms using micro-benchmarks with native support for AWS, Azure, Google, and IBM. In addition to performance measurements, the benchmark tool also contains a cost calculator that determines the costs incurred for the execution of a specific benchmark. In their measurements, they find that performance varies between providers, with AWS usually leading the pack. There have also been a number of approaches proposed that aim to model the impact of various factors on the cost and performance of serverless applications (Lin and Khazaei, 2020; Eismann et al., 2021a, 2020b; Elgamal, 2018; Mahmoudi and Khazaei, 2020).\n\nExisting work mostly focuses on FaaS benchmarks and perfor- mance studies using micro-benchmarks and single function ap- plications. In contrast, our case study uses a realistic application consisting of many functions and external services.\n\nFor further details on the current state of the performance evaluation of serverless offerings, we refer to an extensive multi- vocal literature review by Scheuner and Leitner (2020). This re- view also finds that the reproducibility of the surveyed studies is a major challenge. Therefore we include a comprehensive repli- cation package (see Section 8) that enables other researchers to replicate and extend our study.",
+    "blockRange": [
+      78,
+      82
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 3.2. Performance variability of virtual machines",
+    "blockRange": [
+      83,
+      83
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "3.2. Performance variability of virtual machines"
+    ],
+    "text": "Due to the extensive adoption of virtual machines (VMs) in practice, there exists much prior research on the performance variability of VMs. One early work in this area is from Menon et al. (2005), which quantifies the network I/O related performance variation in Xen virtual machines. Their results also identify some key sources of such performance variability in VMs. Afterwards, Kraft et al. (2011), Boutcher and Chandra (Boutcher and Chandra, 2010) apply various techniques to assess the performance vari- ation of VMs compared to a native system with respect to disk I/O. Taking the contention between different VMs into account, Koh et al. (2007) analyze ten different system-level performance characteristics to study the performance interference effects in virtual environments. Their results show that the contention on shared physical resources brought by virtualization technology is one of the major causes of the performance variability in VMs.\n\nHuber et al. (2011) compared the performance variability (for CPU and memory) of two virtualization environments and use regression-based models to predict the performance overhead for executing services on these platforms. Schad et al. (2010), Iosup et al. (2011), and Leitner and Cito (2016) assessed the perfor- mance variability across multiple regions and instance types of popular public clouds such as Amazon Web Services (AWS) and Google Compute Engine (GCE). Based on these findings, Asyabi et al. (2018) proposed a novel hypervisor CPU scheduler aim- ing to reduce the performance variability in virtualized cloud environments.\n\nTo investigate the impact of the performance variability of VMs on performance assurance activities (e.g., performance test- ing and microbenchmarking), Laaber and Leitner (2018) and Laaber et al. (2019) evaluated the variability of microbench- marking results in different virtualization environments and ana- lyzed the results from a statistical perspective. They found that 3\n\nFig. 1. Architecture and API endpoints of the serverless airline booking application.\n\nnot all cloud providers and instance types are equally suited for performance microbenchmarking. Costa et al. (2019) sum- marized some bad practices of writing microbenchmarks using the JMH framework to mitigate the variation and instability of cloud environments when conducting performance microbench- marking. Arif et al. (2018) and Netto et al. (2011) compared performance metrics generated via performance tests between virtual and physical environments. Their findings highlight the inconsistency between performance testing results in virtual and physical environments.\n\nThe focus of existing work is on traditional software systems in virtualized environments with static resource allocation and deployment. In this study, we investigate the performance vari- ability of serverless applications where the resource allocation and deployment is not known to the developer and might change between experiments.",
+    "blockRange": [
+      84,
+      89
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 4. Case study design",
+    "blockRange": [
+      90,
+      90
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "4. Case study design"
+    ],
+    "text": "In this section, we present the design of our case study. We first introduce our subject system, the Serverless Airline Booking (SAB) application, and describe why we selected this system for our case study. Then, we describe the experiment setup, the collected metrics, and the individual experiments.",
+    "blockRange": [
+      91,
+      91
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 4.1. Serverless airline booking (SAB)",
+    "blockRange": [
+      92,
+      92
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "4.1. Serverless airline booking (SAB)"
+    ],
+    "text": "1\n\nThe serverless airline booking application (SAB) is a fully serverless web application that implements the flight booking aspect of an airline on AWS. It was presented at AWS re:Invent as an example for the implementation of a production-grade full- stack app using AWS Amplify (Lessa, 2019). The SAB was also the subject of the AWS Build On Serverless series (Services, 2019). Customers can search for flights, book flights, pay using a credit card, and earn loyalty points with each booking.\n\nThe frontend of the SAB is implemented using CloudFront, Am- plify/S3, Vue.js, the Quasar framework, and Stripe Elements. This frontend sends GraphQL queries (resolved using AWS AppSync) to five backend APIs, as shown in Fig. 1:\n\n• The Search Flights API retrieves all flights for a given date, arrival airport, and departure airport from a DynamoDB table using the DynamoDB GraphQL resolver.\n\n• The Create Charge API is implemented as an API gateway that triggers the execution of the CreateStripeCharge lambda function, which manages the call to the Stripe API.\n\n• The Create Booking API reserves a seat on a flight, creates an unconfirmed booking, and attempts to collect the charge on the customer’s credit card. If successful, it confirms the booking, and awards loyalty points to the customer. In case the payment collection fails, the reserved seat is freed again, and the booking is canceled. This workflow is implemented as an AWS Step Functions workflow that coordinates mul- tiple lambda functions. The functions ReserveBooking and CancelBooking directly modify DynamoDB tables, the Noti- fyBooking function publishes a message to SNS, which is later consumed by the IngestLoyalty function that updates the loyalty points in a DynamoDB table. The CollectPayment and RefundPayment functions call the Stripe backend via an application from the Serverless Application Repository.\n\n• The List Bookings API retrieves the existing bookings for a customer. Similar to the Search Flights API, this is im- plemented using a DynamoDB table and the DynamoDB GraphQL resolver.\n\n• The Get Loyalty API retrieves the loyalty level and loyalty points for a customer. An API Gateway triggers the lambda function FetchLoyalty, which retrieves the loyalty status for a customer from a DynamoDB table.",
+    "blockRange": [
+      93,
+      100
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "4.1. Serverless airline booking (SAB)",
+      "• The Get Loyalty API retrieves the loyalty level and loyalty points for a customer. An API Gateway triggers the lambda function FetchLoyalty, which retrieves the loyalty status for a customer from a DynamoDB table."
+    ],
+    "text": "We selected SAB for our case study after investigating potential applications from a review of serverless use cases (Eismann et al., 2020c), a serverless literature dataset (Al-Ameen and Spillner, 2018), and a recent survey on FaaS performance evaluation (Sche- uner and Leitner, 2020). We chose SAB over other potential applications due to its comparatively large size and its usage of many different managed services. It is also running on AWS, the by far most popular cloud provider for serverless applica- tions (Eismann et al., 2020c; Leitner et al., 2019; Levinson, 2020), and it uses both Python and JavaScript to implement the server- less functions, the two most popular programming languages for serverless applications (Eismann et al., 2020c; Leitner et al., 2019; Levinson, 2020).",
+    "blockRange": [
+      101,
+      101
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 4.2. Experiment setup",
+    "blockRange": [
+      102,
+      102
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "4.2. Experiment setup"
+    ],
+    "text": "We deploy the frontend via Amplify (Services, 2021a) and the backend services via either the Serverless Application Model (Ser- vices, 2021c) or CloudFormation (Services, 2021b) templates de- pending on the service. The serverless nature of the application 4\n\n1 [https://github.com/aws-samples/aws-serverless-airline-booking](https://github.com/aws-samples/aws-serverless-airline-booking)\n\n\n![image](images/10.1016_j.jss.2022.111294.chunks/image_003.png)\n\nmakes it impossible to specify the versions of any of the used services, as DynamoDB, Lambda, API Gateway, Simple Notification Service, Step Functions, and AppSync all do not provide any publicly available version numbers.\n\nFor the load profile, customers start by querying the Search Flights API for flights between two airports. If no flight exists for the specified airports and date, the customer queries the Search Flights API again, looking for a different flight. We populated the database so that most customers find a flight within their first query. Next, they call the Create Charge API and the Create Booking to book a flight and pay for it. After booking a flight, each customer checks their existing bookings and loyalty status via the List Bookings API and the Get Loyalty API. This load profile is implemented using the TeaStore load driver (von Kistowski et al., 2018).\n\nIn terms of monitoring data, we collect the response time of each API call via the load driver. Additionally, we collect the duration, that is, the execution time of every lambda function. We exclude the duration of the lambdas ChargeCard and FetchLoyalty, as the response times of the APIs Create Charge and Get Loyalty mostly consist of the execution times of these lambdas. We cannot collect any resource-level metrics such as utilization or number of provisioned workers, as AWS and most other major serverless platforms do not report any resource level metrics.\n\nFor our experiments, we perform measurements with 5 req/s, 25 req/s, 50 req/s, 100 req/s, 250 req/s, and 500 req/s to cover a broad range of load levels. Additionally, we vary the memory size of the lambda functions between 256 MB, 512 MB, and 1024 MB, which covers the most commonly used memory sizes (Datadog, 2020). For each measurement, the SAB is deployed, put under load for 15 min, and then torn down again. We perform ten rep- etitions of each measurement to account for cloud performance variability. Additionally, we run the experiments as randomized multiple interleaved trials, which have been shown to further reduce the impact of cloud performance variability (Abedi and Brecht, 2017). To minimize the risk of manual errors, we fully automate the experiments (for further details see Section 8). These measurements started on July 5th, 2020, and continuously ran until July 17th, 2020.\n\nAdditionally, we set up a longitudinal study that ran three measurement repetitions with 100 req/s and 512 MB every day at 19:00 from Aug 20th, 2020 to Jun 20th, 2021. The measurements were automated by a Step Functions workflow that is triggered daily by a CloudWatch alarm and starts the experiment controller VM, triggers the experiment, uploads the results to an S3 bucket, and shuts down the experiment controller VM again.\n\nTo ensure reproducibility of our results, the fully automated measurement harness and all collected data from these experi- ments are available in our replication package.2",
+    "blockRange": [
+      103,
+      111
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 5. Case study results",
+    "blockRange": [
+      112,
+      112
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5. Case study results"
+    ],
+    "text": "We now present the results of our empirical study in the context of our three research questions. For each research ques- tion, we present the motivation of answering the question, our approach to answering it, and the corresponding results.",
+    "blockRange": [
+      113,
+      113
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?",
+    "blockRange": [
+      114,
+      114
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "Motivation. A common goal of performance tests is to measure the steady-state performance of a system under a given workload.\n\nAlgorithm 1: Warm-up Period Identification Heuristic. Result: warmupInSeconds\n\nthreshold = 0.01;\n\nstable = False;\n\nwarmupInSeconds = 0;\n\nglobal_mean = mean(ts);\n\nwhile stable == False do\n\nts = remove5secs(ts) // Remove 5 seconds of data; warmupInSeconds += 5;\n\nnew_mean = mean(ts);\n\ndelta = abs((new_mean - global_mean) / global_mean); if delta < threshold then\n\nstable = True;\n\nelse\n\nglobal_mean = new_mean;\n\nend\n\nend\n\nHence, it is essential that practitioners understand how long it takes for serverless applications to reach stable performance (i.e., how long is the warm-up period) in order to plan the duration of their performance tests accordingly. Aside from the general aspects that influence the initial performance instability, such as the environment and application optimizations (e.g., CPU adaptive clocking and cache setup), serverless applications also encounter cold starts. A cold start occurs when a request cannot be fulfilled by the available function instances, and a new instance has to be provisioned to process the upcoming request. Cold starts can incur significantly higher response times (Wang et al., 2018; Figiela et al., 2018). Hence, in this RQ, we investigate: (1) how long is the warm-up period in our experiments and (2) the role of cold starts in the stability of the warm-up and steady-state experiment phases.\n\nApproach. To determine the duration of the warm-up period, we initially tried to use the MSER-5 method (White et al., 2000), which is the most popular method to identify the warm-up period in simulations (Mahajan and Ingalls, 2004; Hoad et al., 2010). However, this approach was not applicable due to the large outliers present in our data, a well-documented flaw of MSER-5 (Sandıkçı and Sabuncuoğlu, 2006). Therefore, we employ a heuristic to identify the warm-up period. Our heuristic, shown in Algorithm 1, gradually removes data from the beginning of the experiment in windows of five seconds and evaluates the impact of doing so on the overall mean results. If the impact is above a threshold (we used 1% in our experiments), we continue the data removal procedure. Otherwise, we consider the seconds removed as the warm-up period and the remainder as the steady-state phase of the performance test experiment. Similar to MSER-5 (White et al., 2000), we label any measurement where the detected warm-up period is larger than 40% of the measurement as unstable. This regulation is necessary, as warm-up period detection approaches become unreliable once the steady-state period is not considerably longer than the warm-up period. In these scenarios, either longer measurements are required until a steady-state can be detected or the system under test never reaches a steady-state (e.g., due to a growing number of entries in a database).\n\nTo evaluate the impact of cold starts on the experiment stabil- ity, we analyze the distribution of cold start requests across the two phases of performance tests: warm-up period and steady-state period. Then, we evaluate the influence of cold start requests on the overall mean response time, considering only cold start requests that occurred after the warm-up period. To test for 5\n\n2 [https://github.com/ServerlessLoadTesting/ReplicationPackage](https://github.com/ServerlessLoadTesting/ReplicationPackage)\n\nTable 1\n\nMaximum warm-up period in seconds across ten repetitions\n\nof all function sizes. We highlight warm-up periods over one\n\nminute with a dark background.\n\nRequest class Workload (reqs/s)\n\n5 25 50 100 250 500",
+    "blockRange": [
+      115,
+      139
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0036",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| CollectPayment | 15 | 10 | 10 | 10 | 10 | 10 |\n| --- | --- | --- | --- | --- | --- | --- |\n| ConfirmBooking | 25 | 15 | 15 | 65 | 10 | 15 |",
+    "blockRange": [
+      140,
+      140
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0037",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| CreateStripeCharge | 15 | 15 | 15 | 15 | 20 | 15 |\n| --- | --- | --- | --- | --- | --- | --- |\n| Get Loyalty | 70 | 60 | 45 | 30 | 10 | – |",
+    "blockRange": [
+      141,
+      141
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0038",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| IngestLoyalty | 15 | 25 | 55 | 75 | 125 | 155 |\n| --- | --- | --- | --- | --- | --- | --- |\n| List Bookings | 115 | 70 | 55 | 45 | 25 | 15 |",
+    "blockRange": [
+      142,
+      142
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0039",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| NotifyBooking | 20 | 40 | 40 | 15 | 60 | 10 |\n| --- | --- | --- | --- | --- | --- | --- |\n| Process Booking | 65 | 45 | 20 | 10 | 10 | 15 |",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0040",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| ReserveBooking | 20 | 20 | 10 | 10 | 10 | 15 |\n| --- | --- | --- | --- | --- | --- | --- |\n| Search Flights | 135 | 80 | 50 | 30 | 30 | 20 |",
+    "blockRange": [
+      144,
+      144
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "statistically significant differences, we use the unpaired and non- parametric Mann–Whitney U test (Mann and Whitney, 1947). In cases where we observe a statistical difference, we evalu- ate the effect size of the difference using the Cliff’s Delta ef- fect size (Long et al., 2003), and we use the following common thresholds (Romano et al., 2006) for interpreting the effect size:\n\n⎧\n\n⎪negligible(N), if \\|d\\| ≤ 0.147\n\n⎨\n\nsmall(S), if 0.147 < \\|d\\| ≤ 0.33\n\nEffect size d =\n\n⎪medium(M), if 0.33 < \\|d\\| ≤ 0.474\n\n⎩\n\nlarge(L), if 0.474 < \\|d\\| ≤ 1\n\nNote that not all request classes provide information about cold starts. This information is only available for the six lambda functions, as the managed services either do not have cold starts or do not expose them. Therefore, we report the cold start analy- sis for the following six request classes: CollectPayment, Confirm- Booking, CreateStripeCharge, IngestLoyalty, NotifyBooking, and Re- serveBooking. Finally, our experiment contains more than 45 h of measurements, including performance tests with ten repetitions, different workload levels, and function sizes.\n\nFindings. The warm-up period lasts less than 2 min in the vast majority of our experiments. Table 1 shows the maximum warm-up period in seconds, observed across all experiments per workload level. In most experiments, we observe that the maxi- mum warm-up period out of the ten repetitions lasts less than 30 s (37 out of 48 experiment combinations). With exception of IngestLoyalty, all workload classes exhibit a shorter warm-up period as the load increases. The average warm-up period in experiments with 500 requests per second was 27 s, half of the warm-up period observed in runs with 5 requests per second (52 s). The function Get Loyalty never reaches a steady-state under high load, as it implements the performance anti-pattern ‘‘Ramp’’ due to a growing number of entries in the database (Smith and Williams, 2002). We also note that, contrary to the workload, the function size (memory size) has no influence on the warm-up period: in most cases, the difference of the warm-up period across function sizes (256 MB, 512 MB, 1024 MB) is not significant (p > 0.05), with a negligible effect size for the few significantly different cases (d < 0.147). In the following, we opt to conserva- tively consider the first 2 min of performance tests as part of the warm-up period for any subsequent analysis.\n\nThe vast majority (>99%) of cold starts occur during the first two minutes of the performance test (warm-up period). Cold start requests that occur after the warm-up period (<1%) do not impact the measurements.\n\nTable 2 depicts the average percentage of cold start requests across different request classes, the share of cold start requests\n\nTable 2\n\nAverage occurrence of cold start requests in the performance tests per request class. We consider the first 2 min as the warm-up period. We report cold starts as impacting the results if there is a significant difference of the mean response time when accounting for cold start requests after the warm-up period.",
+    "blockRange": [
+      145,
+      159
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0042",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "<table>\n<tr><th>Request class</th><th>% Cold</th><th>% Occurrence</th><th></th><th>Impact?</th></tr>\n<tr><td></td><td>Start</td><td>&lt;= 2 min</td><td>&gt; 2 min</td><td></td></tr>\n<tr><td>CollectPayment</td><td>0.93</td><td>99.5</td><td>0.05</td><td>No</td></tr>\n<tr><td>ConfirmBooking</td><td>0.72</td><td>99.5</td><td>0.05</td><td>No</td></tr>\n<tr><td>CreateStripeCharge</td><td>0.44</td><td>99.9</td><td>0.01</td><td>No</td></tr>\n<tr><td>IngestLoyalty</td><td>1.01</td><td>99.2</td><td>0.02</td><td>No</td></tr>\n<tr><td>NotifyBooking</td><td>1.04</td><td>99.9</td><td>0.01</td><td>No</td></tr>\n<tr><td>ReserveBooking</td><td>0.40</td><td>99.8</td><td>0.02</td><td>No</td></tr>\n<tr><td colspan=\"5\">Table 3</td></tr>\n</table>",
+    "blockRange": [
+      160,
+      160
+    ],
+    "page": 6,
+    "table": {
+      "rows": 9,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "Difference of the maximum warmup-period in seconds between experiments including all requests vs. experiments filtering out the cold start requests.",
+    "blockRange": [
+      161,
+      161
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0044",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "| Request class |  | Workload (reqs/s) |  |  |  |\n| --- | --- | --- | --- | --- | --- |\n| 5 | 25 | 50 | 100 | 250 | 500 |\n| CollectPayment | -5 | — -5 | — | — | — |\n| ConfirmBooking | — | — | — | — — | — |\n| CreateStripeCharge -10 | -5 | -5 | -5 | -5 | -10 |\n| IngestLoyalty | — | — -10 | — | — | -10 |\n| NotifyBooking | — | -20 -20 | — | — | — |\n| ReserveBooking | -5 -5 | — | — | — | — |",
+    "blockRange": [
+      162,
+      162
+    ],
+    "page": 6,
+    "table": {
+      "rows": 8,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.1. RQ1: How do cold starts influence the warm-up period and stability of serverless performance tests?"
+    ],
+    "text": "that occur in the warm-up period, and whether cold starts af- ter the warm-up period significantly impact the mean response time. We consider cold starts to impact the results, if there is a significant difference between the mean response time with and without cold starts in the steady-state experiment phase. As we observe similar results in all six request classes, below we discuss only the CollectPayment results. On average, cold start requests in CollectPayment make up for 0.93% of the total number of requests. However, since they mostly concentrate in the first two minutes of the experiment (99.5%), they are discarded from the final results as part of the warm-up period. The remaining cold start requests (0.5%) that occur throughout the run of our performance test did not significantly impact the response time (Mann–Whitney U test with p > 0.05).\n\nIn the majority of experiments, removing the cold starts does not shorten the warm-up period. Given that cold starts occur mostly during the warm-up period, we wanted to assess if the warm-up period is composed solely of cold start requests. Is it enough to simply drop cold start requests from the experi- ment and consider all other requests as part of the steady-state performance measurements?\n\nTable 3 shows the difference of the warm-up period consider- ing all requests (the one shown in Table 1), versus the warm-up period calculated by filtering the cold start requests from the experiment. In the majority of the experiments (22 out of 36 combinations), we observe no difference between dropping or keeping the cold start requests in the duration of the warm-up period. Some request classes, however, exhibited shorter periods of warm-up once we filter out cold start requests, as the high response time of cold start requests contributes to the warm-up period. For instance, the experiment with CreateStripesCharge showed a consistent reduction of the warm-up period of at least 5 s (our heuristic’s window size) for all the workload sizes. It is important to note, however, that the warm-up period — while shorter in some classes — is not only influenced by cold starts.\n\n5.2. RQ2: How stable are the performance test results of a serverless application deployed on common serverless platforms?\n\nMotivation. In RQ1, we found that within a run, the results of a performance test quickly become stable. The period of in- stability (warm-up) usually lasts less than two minutes, and the 6\n\nFig. 2. Coefficient of variation of the .99 mean across 10 repetitions per request class, load level, and function size. We highlight in the heatmap coefficients above 5% of the mean.\n\nFig. 3. Response time of ten repetitions of ConfirmBooking\n\nnumber of cold start requests that occur after this period does not impact the performance test results. However, results across mul- tiple runs are likely to vary considerably. Practitioners have no way to ensure that two different performance tests are executed in similar resource environments, given that deployment details in serverless applications are hidden from developers. Hence, for this RQ, we study how the inherent variance in deployed serverless applications impacts the stability between performance tests.\n\nApproach. In this analysis, we evaluate the variation of the mean response time across experiment runs and study the influence of experiment factors such as the load level and function size. We focus on evaluating the steady-state performance of performance tests. Hence, we discarded the data from the first two minutes of the performance test runs (warm-up period) and calculated the mean response time for the steady-state phase, that is, the remaining 13 min of experiment data.\n\nTo evaluate the stability of the mean response time across runs, we first exclude outliers within an experiment that fall above the .99 percentile. Then, we calculate the coefficient of variation of the response time across the ten repetitions, per workload level and function size. The coefficient of variation is the ratio of the standard variation to the mean and is commonly used as a metric of relative variability in performance experi- ments (Cordingly et al., 2020; Leitner and Cito, 2016). Similarly to RQ1, we test statistically significant differences using the Mann– Whitney U test (Mann and Whitney, 1947) and assess the effect size of the difference using the Cliff’s Delta effect size (Long et al., 2003).\n\nperformance tests, per workload level and function size.\n\nFindings. We observe that the vast majority of experiments (160 out of 180) exhibits a coefficient of variation below 10% of the mean response time. Fig. 2 shows a heat map of the coef- ficient of variation observed in 10 repetitions of all experiments. With the exception of three request classes, List Booking, Process Booking, and Search Flights, most of the other experiments show a coefficient of variation of less than 5% of the mean (125 out of the 132 experiments). The observed coefficient of variation is also in line with reported variation in other serverless bench- marks (Cordingly et al., 2020), which was reported to be 5 to 10% when executing synthetic workloads in the AWS infrastructure. This suggests that the studied serverless application performance tests are more stable than most traditional performance tests of cloud applications (IaaS). Cito and Leitner (Leitner and Cito, 2016) reported that performance variations of performance tests in cloud environments are consistently above 5%, reaching vari- ations above 80% of the mean in several I/O-based workloads. The two classes with higher variability of the results, List Booking, and Search Flights, both use an Amplify resolver to retrieve data from DynamoDB without a lambda. Our findings indicate that this AWS-managed resolver might suffer from a larger performance variability.\n\nWe observe improvement in the response time and result stability in scenarios with higher workloads. Fig. 3 shows the response time of the ConfirmBooking request class, in which we observe that as the workload increases, the average response time decreases for all function sizes. This is true across almost all Fig. 4. Distribution of coefficients of variation across all request classes and function size, per workload (reqs/s).\n\n\n![image](images/10.1016_j.jss.2022.111294.chunks/image_004.png)\n\nexperiments, where the response time observed in the scenario with 500 requests per second is significantly faster than scenarios with only 5 requests per second (Mann–Whitney U p < 0.05), often to large effect sizes (Cliff’s delta d > 0.474). Moreover, the stability of the obtained average response time (across 10 repetitions) also improves slightly, from 4.6% on average across all experiments with 5 reqs/s, to 3.3% on experiments with 500 reqs/s (see Fig. 4). Our findings suggest that the workload in the studied serverless application showed an inverse relationship to measured performance, that is, the higher the workload we tested the faster was the average response time, the opposite of what is expected in most typical systems (bare-metal, cloud environments). It is important to note that, given the cost model of serverless infrastructure, performance tests with 500 requests per second cost 100 x more than tests with 5 requests per second. Therefore, the small gain in stability is unlikely to justify the much higher costs of running performance tests in practice.\n\nWhile the response time improves on larger function sizes, the stability of the tests is not affected significantly by the allocated memory. We note in Fig. 3 that the ConfirmBooking average response time is considerably faster when the function size is 512 MB or larger. However, we do not observe any signif- icant difference in the stability of the experiments (coefficient of variation) across different function sizes (Mann–Whitney U test p > 0.05). This means that the amount of memory allocated for the function has an impact on its response time (expected), but exerts no significant influence on the stability of experiments.",
+    "blockRange": [
+      163,
+      178
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 5.3. RQ3: Does the performance of serverless applications change over time?",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?"
+    ],
+    "text": "Motivation. RQ1 and RQ2 focus on the stability of perfor- mance tests conducted within the same time frame. However, the opaque nature of the underlying resource environments in- troduces an additional challenge: the underlying resource envi- ronment may change without notice. This might result in both short-term performance fluctuations (e.g., due to changing load on the platform) or long-term performance changes (e.g., due to software/hardware changes). Therefore, in this RQ, we conduct a longitudinal study on the performance of our SUT, to investi- gate if we can detect short-term performance fluctuations and long-term performance changes.\n\nApproach. We analyze the results of our longitudinal study (de- scribed in Section 4.2), which consists of three measurement repetitions with 100 requests per second and 512 MB memory size every day for ten months. First, to determine if there are any significant changes in the distribution of the measurement re- sults over time, we employ the change point detection approach from Daly et al. (2020). To reduce the sensibility to short-term fluctuations, we use the median response time of the three daily\n\nTable 4\n\nComparison of average performance variation between two measurements from either the same day or different days based on a Monte Carlo simulation.",
+    "blockRange": [
+      180,
+      183
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0048",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?"
+    ],
+    "text": "| Request class | Same-day variation | Overall variation |\n| --- | --- | --- |\n| ConfirmBooking | 2.1% ± 2.6% | 2.8% ± 3.0% |\n| CreateStripeCharge | 2.2% ± 2.1% | 13.3% ± 11.0% |\n| Get Loyalty | 3.0% ± 20.0% | 7.0% ± 22.0% |\n| IngestLoyalty | 1.6% ± 1.6% | 2.9% ± 2.4% |\n| List Bookings | 7.0% ± 59.3% | 16.2% ± 65.3% |\n| NotifyBooking | 2.3% ± 8.5% | 4.3% ± 8.4% |\n| Process Booking | 3.5% ± 16.9% | 17.2% ± 20.4% |\n| ReserveBooking | 2.4% ± 3.2% | 3.2% ± 3.8% |\n| CollectPayment | 1.9% ± 2.0% | 8.3% ± 6.1% |\n| Search Flights | 7.1% ± 50.1% | 13.2% ± 49.6% |",
+    "blockRange": [
+      184,
+      184
+    ],
+    "page": 8,
+    "table": {
+      "rows": 11,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?"
+    ],
+    "text": "measurements and configure the approach with p = 0 and 100,000 permutations. Second, upon visual inspection, it seemed that the variation between the three daily measurement repeti- tions was less than the overall variation between measurements. To investigate this, we conducted a Monte Carlo simulation that randomly picks 100,000 pairs of measurements that were con- ducted on the same day and 100,000 measurement pairs from different days. We calculated and compared the average vari- ation between the sample pairs from the same day and from different days. Finally, to investigate if the observed performance variation could be misinterpreted as a real performance change (regression), we conducted a second Monte Carlo simulation. We randomly select two sets of ten consecutive measurements that do not overlap and test for a significant difference between the pairs using the Mann–Whitney U test (Mann and Whitney, 1947). For each detected significant difference, we calculate Cliff’s Delta (Long et al., 2003) to quantify the effect size. Similar to our first Monte Carlo simulation, we repeat this selection and comparison 100,000 times. Further implementation details are 3\n\navailable in our replication package.\n\nFindings. There were short-term performance fluctuations during our longitudinal study, despite the fact that no changes were made to the application. Fig. 5 presents the average re- sponse time of each API endpoint during the study periods. We can clearly observe fluctuations in performance. For example, the response time of the API Process Booking has demonstrated large fluctuation after October 2020. Table 4 compares the variation of performance between measurements from the same day and across different days (overall) using a Monte Carlo simulation. We find that in all of the API endpoints, the average variation between two random measurements is higher than the variation between measurements from the same day. For example, Process Booking has an average variation of 17.2% when considering all measurements, which is more than four times the average variation between measurements from the same day (3.5%).\n\nWe detect long-term performance changes during the ob- servation period. Fig. 6 presents the detected long-term per- formance changes in the different APIs, according to the change point detection. Although some API endpoints have more change points than others, all of the API endpoints, except for Reserve- Booking, have gone through at least one change point (the change point in ConfirmBooking might also be a false positive, as it is quite close to the experiment start). There exist as many as five change points during the observation period for an API end- point. The impact of the performance change may be drastic. For example, the API endpoints Search Flights and List Bookings have similar performance changes where the response time is drastically reduced twice. On the other hand, the response time of some API endpoints, for example, CollectPayment, increases in Mean response time for three daily performance measurements over a period of ten months.\n\n3 [https://github.com/ServerlessLoadTesting/ReplicationPackage](https://github.com/ServerlessLoadTesting/ReplicationPackage)\n\nFig. 5.\n\nDetected change points for each workload class, note the different\n\nFig. 6.\n\nTable 5\n\nPercentage of at least negligible, small, or medium differences according to Mann–Whitney U test and Cliff’s delta based on Monte Carlo simulation.",
+    "blockRange": [
+      185,
+      194
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0050",
+    "type": "table",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?"
+    ],
+    "text": "| Request class | Negligible+ | Small+ | Medium+ |\n| --- | --- | --- | --- |\n| ConfirmBooking | 54.0% | 17.4% | 6.8% |\n| CreateStripeCharge | 11.0% | 3.8% | 1.7% |\n| Get Loyalty | 21.6% | 7.1% | 2.9% |\n| IngestLoyalty | 43.3% | 14.0% | 5.6% |\n| List Bookings | 19.2% | 6.8% | 3.1% |\n| NotifyBooking | 37.1% | 11.9% | 4.7% |\n| Process Booking | 14.0% | 5.0% | 2.3% |\n| ReserveBooking | 57.0% | 18.5% | 7.0% |\n| CollectPayment | 13.2% | 4.4% | 1.9% |\n| Search Flights | 24.3% | 7.9% | 3.3% |",
+    "blockRange": [
+      195,
+      195
+    ],
+    "page": 9,
+    "table": {
+      "rows": 11,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?"
+    ],
+    "text": "each change point, leading to a potential unexpected negative impact on the end-user experience. Finally, most of the change points for the different API endpoints do not appear at the same time, which may further increase the challenge of maintaining the performance of the serverless applications.\n\nThe short-term performance fluctuations and long-term performance changes may have been considered as false per- formance regressions. Table 5 shows the results of conducting\n\ny-axis scales.\n\nthe Mann–Whitney U test and measuring Cliff’s delta between two groups of consecutive, non-overlapping samples based on our Monte Carlo simulation. We find that for four API endpoints, almost half of the comparisons have a statistically significant performance difference, even though the serverless application itself was identical throughout the observation period. On the other hand, most of the differences have lower than medium effect sizes. In other words, the magnitude of the differences may be small and negligible, such that the impact on end users may not be drastic. However, there still exist cases whether large effect sizes are observed. Practitioners may need to be aware of such cases due to their large potential impact on end-user experience.\n\n6. Discussion",
+    "blockRange": [
+      196,
+      200
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "5.3. RQ3: Does the performance of serverless applications change over time?",
+      "6. Discussion"
+    ],
+    "text": "According to Jiang and Hassan (2015), performance tests con- sist of three stages: (1) designing the test, (2) running the test, and (3) analyzing the test results. Based on the findings from our case study, we identified multiple properties of performance tests of serverless applications that practitioners should consider in each of these stages, as shown in Fig. 7.\n\nProperties of serverless that influence the different performance test stages.\n\nFig. 7.",
+    "blockRange": [
+      201,
+      203
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.1. Design phase",
+    "blockRange": [
+      204,
+      204
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.1. Design phase"
+    ],
+    "text": "During the design of a performance test, the key factors are the workload (which types of requests in which order), the load intensity (the number of requests), and the duration of the per- formance test.",
+    "blockRange": [
+      205,
+      205
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0055",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.1.1. Unintuitive performance scaling (D1)",
+    "blockRange": [
+      206,
+      206
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.1.1. Unintuitive performance scaling (D1)"
+    ],
+    "text": "One of the key selling points of serverless platforms is their ability to seamlessly, and virtually infinitely scale with increasing traffic (Eismann et al., 2021d). Therefore, the classical approach of running performance tests at increasing load intensities, to see how much the performance deteriorates, becomes obsolete. We find in our experiments that the performance still differs at different load levels, however, and perhaps counterintuitively, the execution time decreases with increasing load. This property impacts how to plan performance tests. For example, a developer might run a performance test at 200 requests per second and find that the performance satisfies the SLA; however when the application is deployed and receives only 100 requests per sec- ond, it might violate the SLA. Therefore, developers need to consider that the worst performance is no longer observed at the highest load. Depending on the use case, performance testing strategies could aim to: (a) quantify the expected performance by aiming to match the production load level, (b) understand how different load levels impact the performance by measuring a range of load intensities, or (c) aim to find the worst case performance with a search-based approach.",
+    "blockRange": [
+      207,
+      207
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.1.2. Load intensity to cost relationship (D2)",
+    "blockRange": [
+      208,
+      208
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.1.2. Load intensity to cost relationship (D2)"
+    ],
+    "text": "Traditionally, the cost of a performance test is independent of the load intensity and depends only on the number of deployed VMs and the duration of the experiment. For a serverless applica- tion, this relationship is inverted due to the pay-per-use pricing model of serverless. Due to this per-request pricing, the costs of a performance test has a linear relationship to the total number of requests in a performance test, for example, a performance test with 50 requests per second costs ten times as much as a performance test with 5 requests per second. This changes how developers should think about the costs of a performance test. Additionally, increasing the load intensity from five requests per second to 500 requests per second resulted in only a minor increase in result stability in our case study. Therefore, running more repetitions of a performance test at low load intensity instead of a single, large test could result in more stable results at the same cost. However, further experiments in this direction are required to determine how much this increases the result stability.",
+    "blockRange": [
+      209,
+      209
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.2. Execution phase",
+    "blockRange": [
+      210,
+      210
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.2. Execution phase"
+    ],
+    "text": "For the execution of a performance test, performance engi- neers need to decide when and how the test is executed. The technical implementation of a performance test is mostly unaf- fected by the switch to serverless applications, as most tooling for the performance testing of HTTP APIs (e.g., for microservice applications) can be reused. However, we find that there are two properties of serverless applications that influence the scheduling of performance tests.",
+    "blockRange": [
+      211,
+      211
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0061",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.2.1. Short-term performance fluctuations (E1)",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.2.1. Short-term performance fluctuations (E1)"
+    ],
+    "text": "We find that the performance of serverless applications can suffer from short-term (daily) performance variation. While per- formance variation has also been observed for virtual machines (Iosup et al., 2011; Leitner and Cito, 2016), we find that the variation between measurements conducted on different days is larger than for measurements conducted on the same day for serverless applications. Depending on the goal of a performance test, this has different implications. If the goal is to compare the performance of two alternatives (e.g., to answer the question if the performance of an application changed between two com- mits), then the measurements for both alternatives should be conducted on the same day. On the other hand, if the goal of a performance test is to quantify the performance of an application, the measurement repetitions should be spread across multiple days as this will result in a more representative performance.",
+    "blockRange": [
+      213,
+      213
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0063",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.2.2. Long-term performance changes (E2)",
+    "blockRange": [
+      214,
+      214
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.2.2. Long-term performance changes (E2)"
+    ],
+    "text": "We detect a number of long-term performance changes that caused the performance of the application to permanently change in our case study, despite no changes being made to the ap- plication itself. We hypothesize that these performance changes are caused by updates to the software stack of the serverless platform; however, most serverless services do not offer any publicly available versioning that could be used to corroborate this. Unlike the short-term fluctuations, this issue cannot be com- bated by running a larger number of measurement repetitions or by adopting robust measurement strategies such as multiple randomized interleaved trials (Abedi and Brecht, 2017). When comparing two alternatives, they should be measured at the same time to minimize the chance of a long-term performance change occurring between the measurements, which is currently not necessarily the case, for example, for performance regression testing. Quantifying the performance of a serverless application is no longer a discrete task, but rather a continuous process, as the performance of a serverless application can change over time.",
+    "blockRange": [
+      215,
+      215
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0065",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.3. Analysis phase",
+    "blockRange": [
+      216,
+      216
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.3. Analysis phase"
+    ],
+    "text": "In this phase, the monitoring data collected during the ex- ecution phase is analyzed to answer questions related to the performance of the SUT. A key aspect of this phase is the removal of the warm-up period to properly quantify the steady-state performance.",
+    "blockRange": [
+      217,
+      217
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0067",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.3.1. Warm-up period after cold starts (A1)",
+    "blockRange": [
+      218,
+      218
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.3.1. Warm-up period after cold starts (A1)"
+    ],
+    "text": "The performance of a serverless application is generally sepa- rated into cold starts, which include initialization overheads, and warm starts, which are considered to have reached the steady-state phase and yield a more stable performance. We find that a performance test can still have a warm-up period even after ex- cluding cold starts. A potential reason might be that, for example, caches of the underlying hardware still need to be filled before steady-state performance is reached. This indicates that in the analysis of performance test results, the warm-up period still needs to be analyzed and excluded. For our data, MSER-5, the current best practice to determine the warm-up period (Mahajan and Ingalls, 2004; White et al., 2000), was not applicable due to large outliers present in the data, a well-documented flaw of MSER-5 (Sandıkçı and Sabuncuoğlu, 2006). Therefore, future research should investigate suitable approaches for detecting the warm-up period of serverless applications.",
+    "blockRange": [
+      219,
+      219
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0069",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 6.3.2. Cold starts occur late in the test (A2)",
+    "blockRange": [
+      220,
+      220
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "6.3.2. Cold starts occur late in the test (A2)"
+    ],
+    "text": "Another aspect about cold starts is that for a constant load, one could expect to find cold starts only during the warm-up period. In our experiments, we found that while the vast majority of cold starts occur during the warm-up period, some cold starts are scattered throughout the experiment. This might be, for example, due to worker instances getting recycled (Lloyd et al., 2018). While these late cold starts did not significantly impact the mean execution time, they might impact more tail-sensitive measures such as the 99th percentile. Therefore, performance testers need to keep the possibility of late cold starts in mind while analyzing performance testing results.",
+    "blockRange": [
+      221,
+      221
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0071",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 7. Threats to validity",
+    "blockRange": [
+      222,
+      222
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0072",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "7. Threats to validity"
+    ],
+    "text": "This section first introduces the limitations of our study and then discusses the threats to validity that arise from these limi- tations. We consider the following to be the main limitations of this study:\n\nL1 Single system under test. This study uses only a single system under test, the serverless airline application.\n\nL2 Single cloud platform. This study is limited to AWS and does not consider any other cloud providers.\n\nL3 Constant load. This study does not investigate the impact of varying load patterns as the experiments all use constant load.\n\nL4 Black-box view. As this study is conducted on a public cloud, it is limited to the metrics exposed by the cloud provider.\n\nIn the following, we discuss the threats to the construct, internal, and external validity that arise from these limitations (Wohlin et al., 2012). Construct validity examines the relation of the measurements to the proposed research questions. Internal va- lidity examines the trustworthiness of the cause-and-effect re- lationship, that is, the existence of alternative explanations for findings, and external validity considers how well the results can be generalized.",
+    "blockRange": [
+      223,
+      228
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0073",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 7.1. Construct validity",
+    "blockRange": [
+      229,
+      229
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0074",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "7.1. Construct validity"
+    ],
+    "text": "In our experiments, we measured only the response time and function execution time; other metrics might show different effects. Out of the commonly used performance metrics, we did not consider CPU utilization and throughput. However, measuring the throughput is unusual for serverless applications due to their built-in scalability, and CPU utilization is currently not exposed by AWS (Limitation L4). Further, we limited our experiments to per- formance tests with a constant load (Limitation L3); performance tests with varying load might behave differently. Constant load is commonly used for performance tests, whereas varying load is more commonly used for load and stress testing. However, fur- ther research is required to understand the effects of performance tests under varying load.",
+    "blockRange": [
+      230,
+      230
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 7.2. Internal validity",
+    "blockRange": [
+      231,
+      231
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "7.2. Internal validity"
+    ],
+    "text": "As the MSER-5 method for determining the duration of the warm-up period was not applicable to our data, we used a custom heuristic. It might be possible that this heuristic does not appro- priately capture the length of the warm-up period. Based on a visual inspection of a large subset of the experiments, we found that the heuristic seems to capture the warm-up period well. Our replication package can be used to repeat this visual inspection.\n\nAnother threat to the validity of our results is that perfor- mance experiments in the cloud can suffer from a high degree of uncertainty. To mitigate this threat, we followed recommended practices for conducting and reporting cloud experiments (Pa- padopoulos et al., 2019) and used randomized multiple inter- leaved trials (Abedi and Brecht, 2017) to reduce measurement variability. Further, we provide a fully automated measurement harness that enables the replication of our measurements. For the longitudinal study, we perform three measurement repetitions each day at the same time to mitigate measurement variabil- ity, but we do not attempt to further control for performance variability as the study was intended to investigate the variability.",
+    "blockRange": [
+      232,
+      233
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0077",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 7.3. External validity",
+    "blockRange": [
+      234,
+      234
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0078",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "7.3. External validity"
+    ],
+    "text": "Our case study used only a single SUT (Limitation L1), which might limit the generalizability of our results. However, the serverless airline booking application is larger (uses more func- tions) than the average serverless application (Eismann et al., 2021d; Shahrad et al., 2020), so independent parts of the ap- plication could also be considered multiple applications. Further, most of the properties we measure are more dependent on the underlying cloud platform than the application itself. However, it is possible that a different application, such as a scientific computing application with long-running functions might behave differently. While our experiments were conducted on one ap- plication only, our methodology is applicable to any application. Another threat is that we conduct measurements on a single cloud platform (Limitation L2). Although AWS is by far the most popular cloud provider for serverless applications, with 55%–70% of serverless applications running on AWS (Eismann et al., 2021d; Stack, 2018; Daly, 2020), further research is re- quired to determine if our findings are transferable between cloud providers.",
+    "blockRange": [
+      235,
+      235
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0079",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 8. Replication package",
+    "blockRange": [
+      236,
+      236
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "8. Replication package"
+    ],
+    "text": "Performance measurements of public cloud environments are per definition only a snapshot of the performance at the time of measurement (Leitner and Cito, 2016; Abedi and Brecht, 2017; 11\n\nIosup et al., 2011). The performance properties can change when- ever the cloud provider upgrades its hardware, switches to newer versions of the underlying operating system or virtualization technology, introduces new optimizations or features for the offered services, or changes any number of configuration param- eters (Eismann et al., 2020a; Iosup et al., 2011). To increase our results’ longevity, we provide a replication package that allows other researchers to replicate our findings and enables tracking if and how the reported performance properties evolve over time. This is in line with the recently proposed methodological principles for the reproducible performance evaluation of public clouds by Papadopoulos et al. (2019).\n\nOur replication package4 consists of two parts: (a) the exper- iment harness used to run the performance measurements and (b) the data and analysis scripts used in the presented analysis. We provide the experiment harness as a Docker container that replicates all measurements conducted in this study with a single CLI command from any Docker-capable machine. To simplify the reuse of this harness in other studies, experiments can be speci- fied as JSON files, including measurement duration, load intensity, load pattern, measurement repetitions, and system configuration. The second part of our replication package is a CodeOcean capsule containing the collected measurement data and the scripts for the analysis presented in this paper. The CodeOcean capsule enables a one-click replication of our analysis either on the measurement data we collected or on new measurement data collected using our measurement harness.",
+    "blockRange": [
+      237,
+      239
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0081",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## 9. Conclusion",
+    "blockRange": [
+      240,
+      240
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "9. Conclusion"
+    ],
+    "text": "Serverless applications delegate resource management tasks, such as deployment, resource allocation, or auto-scaling, to the cloud provider (Kounev et al., 2021; Eismann et al., 2020c), who bills users on a pay-per-use basis (Baldini et al., 2017; van Eyk et al., 2019). A common and powerful approach to managing sys- tem performance is the regular execution of performance tests; however, performance tests require that an identical resource environment is used for all tests, which cannot be guaranteed for a serverless application (Eismann et al., 2020a). Therefore, we conducted an exploratory case study on the stability of perfor- mance tests of serverless applications, including a longitudinal study of daily measurements for ten months.\n\nWe find that in our case study there are serverless-specific changes and pitfalls to all performance test phases: design, ex- ecution, and analysis. In the design phase, the load intensity of the test directly correlates to cost, and reducing load intensity can decrease performance. In the execution phase, daily performance fluctuations and long-term performance changes impact the deci- sion when performance tests should be scheduled. In the analysis phase, developers need to consider that there is still a warm-up period after removing all cold starts and that cold starts can occur late in a performance test under constant load.",
+    "blockRange": [
+      241,
+      242
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0083",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## CRediT authorship contribution statement",
+    "blockRange": [
+      243,
+      243
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "CRediT authorship contribution statement"
+    ],
+    "text": "Simon Eismann: Conceptualization, Methodology, Software, Formal analysis, Writing – original draft, Writing review & edit- ing, Visualization, Project administration. Diego Elias Costa: Con- ceptualization, Methodology, Software, Formal analysis, Writing\n\n– original draft, Writing review & editing, Visualization. Lizhi Liao: Conceptualization, Methodology, Writing – original draft, Writing – review & editing. Cor-Paul Bezemer: Conceptualiza- tion, Methodology, Writing – review & editing, Supervision. Weiyi\n\nShang: Conceptualization, Methodology, Writing – review & edit- ing, Supervision. André van Hoorn: Conceptualization, Method- ology, Writing – review & editing, Supervision. Samuel Kounev: Conceptualization, Writing – review & editing, Funding acquisi- tion, Supervision.",
+    "blockRange": [
+      244,
+      246
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0085",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## Declaration of competing interest",
+    "blockRange": [
+      247,
+      247
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "Declaration of competing interest"
+    ],
+    "text": "The authors declare that they have no known competing finan- cial interests or personal relationships that could have appeared to influence the work reported in this paper.",
+    "blockRange": [
+      248,
+      248
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0087",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## Acknowledgments",
+    "blockRange": [
+      249,
+      249
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "Acknowledgments"
+    ],
+    "text": "The work was conducted by the SPEC RG DevOps Performance Working Group.5 This paper has been partially supported by the European Union’s Horizon 2020 research and innovation pro- gramme under Grant Agreement No. 825040 (RADON). This work was supported by the AWS Cloud Credits for Research program. The authors would like to thank Heitor Lessa for his support with the serverless airline booking application, as well as David Daly and Alexander Costas for their input on the change point detection.",
+    "blockRange": [
+      250,
+      250
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless"
+    ],
+    "text": "## References",
+    "blockRange": [
+      251,
+      251
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "A case study on the stability of performance tests for serverless",
+      "References"
+    ],
+    "text": "4 [https://github.com/ServerlessLoadTesting/ReplicationPackage](https://github.com/ServerlessLoadTesting/ReplicationPackage)\n\n[Abedi, A., Brecht, T., 2017. Conducting repeatable experiments in highly variable](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb1) [cloud computing environments. In: Proceedings of the 8th ACM/SPEC on](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb1) [International Conference on Performance Engineering. In: ICPE, vol. 17,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb1) [Association for Computing Machinery, New York, NY, USA, pp. 287–292.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb1)\n\n[Agache, A., Brooker, M., Iordache, A., Liguori, A., Neugebauer, R., Piwonka, P.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb2) [Popa, D.-M., 2020. Firecracker: Lightweight virtualization for serverless](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb2) [applications. In: 17th USENIX Symposium on Networked Systems Design and](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb2) [Implementation (NSDI’20). pp. 419–434.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb2)\n\n[Al-Ameen, M., Spillner, J., 2018. Systematic and open exploration of FaaS and](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb3) [serverless computing research. In: Proceedings of the European Symposium](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb3) [on Serverless Computing and Applications. ESSCA ’18, 2330, pp. 30–35.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb3)\n\n[Arif, M.M., Shang, W., Shihab, E., 2018. Empirical study on the discrepancy](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb4) [between performance testing results from virtual and physical environments.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb4) [Empir. Softw. Eng. 23 (3), 1490–1518.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb4)\n\n[Asyabi, E., Sharifi, M., Bestavros, A., 2018. PpXen: A hypervisor CPU scheduler](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb5) [for mitigating performance variability in virtualized clouds. Future Gener.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb5) [Comput. Syst. 83, 75–84.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb5)\n\n[Baldini, I., Castro, P., Chang, K., Cheng, P., Fink, S., Ishakian, V., Mitchell, N.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb6) [Muthusamy, V., Rabbah, R., Slominski, A., et al., 2017. Serverless comput-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb6) [ing: Current trends and open problems. In: Research Advances in Cloud](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb6) [Computing. Springer, pp. 1–20.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb6)\n\n[Boutcher, D., Chandra, A., 2010. Does virtualization make disk scheduling](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb7) [passé? ACM SIGOPS Oper. Syst. Rev. 44 (1), 20–24.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb7)\n\n[Cordingly, R., Shu, W., Lloyd, W.J., 2020. Predicting performance and](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8) [cost of serverless computing functions with SAAF. In: 2020 IEEE Intl](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8) [Conf on Dependable, Autonomic and Secure Computing, Intl Conf on](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8) [Pervasive Intelligence and Computing, Intl Conf on Cloud and Big](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8) [Data Computing, Intl Conf on Cyber Science and Technology Congress.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8) [DASC/PiCom/CBDCom/CyberSciTech, IEEE, pp. 640–649.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb8)\n\n[Costa, D.E., Bezemer, C.-P., Leitner, P., Andrzejak, A., 2019. What’s wrong with my](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb9) [benchmark results? Studying bad practices in JMH benchmarks. IEEE Trans.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb9) [Softw. Eng. 1.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb9)\n\nDaly, J., 2020. Serverless community study. [https://github.com/jeremydaly/](https://github.com/jeremydaly/serverless-community-survey-2020)[serverless-community-survey-2020.](https://github.com/jeremydaly/serverless-community-survey-2020)\n\n[Daly, D., Brown, W., Ingo, H., O’Leary, J., Bradford, D., 2020. The use of change](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb11) [point detection to identify software performance regressions in a continuous](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb11) [integration system. In: Proceedings of the ACM/SPEC International Confer-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb11) [ence on Performance Engineering. In: ICPE ’20, Association for Computing](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb11) [Machinery, New York, NY, USA, pp. 67–75.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb11)\n\nDatadog, 2020. The state of serverless. [https://www.datadoghq.com/state-of-](https://www.datadoghq.com/state-of-serverless/) [serverless/.](https://www.datadoghq.com/state-of-serverless/)\n\n[Djemame, K., Parker, M., Datsev, D., 2020. Open-source serverless architectures:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb13) [an evaluation of apache OpenWhisk. In: 2020 IEEE/ACM 13th International](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb13) [Conference on Utility and Cloud Computing. UCC, IEEE, pp. 329–335.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb13)\n\n5 [https://research.spec.org/devopswg](https://research.spec.org/devopswg)\n\n[Eismann, S., Bezemer, C.-P., Shang, W., Okanovic, D., van Hoorn, A., 2020a.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb14) [Microservices: A performance tester’s dream or nightmare? In: Proceedings](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb14) [of the 2020 ACM/SPEC International Conference on Performance Engineering.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb14) [ICPE, In: ICPE, 20, pp. 138—149.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb14)\n\n[Eismann, S., Bui, L., Grohmann, J., Abad, C., Herbst, N., Kounev, S., 2021a. Sizeless:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb15) [Predicting the optimal size of serverless functions. In: Proceedings of the](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb15) [22nd International MIDDLEWARE Conference.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb15)\n\n[Eismann, S., Grohmann, J., van Eyk, E., Herbst, N., Kounev, S., 2020b. Predicting](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb16) [the costs of serverless workflows. In: Proceedings of the 2020 ACM/SPEC](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb16) [International Conference on Performance Engineering. ICPE ’20, Association](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb16) [for Computing Machinery (ACM), New York, NY, USA, pp. 265–276.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb16)\n\n[Eismann, S., Scheuner, J., van Eyk, E., Schwinger, M., Grohmann, J., Herbst, N.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb17) [Abad, C., Iosup, A., 2020c. A Review of Serverless Use Cases and their](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb17) [Characteristics. Technical Report, SPEC RG.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb17)\n\n[Eismann, S., Scheuner, J., van Eyk, E., Schwinger, M., Grohmann, J., Herbst, N.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb18) [Abad, C., Iosup, A., 2021d. Serverless applications: Why, when, and](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb18) [how? IEEE Softw. 38 (1), 32–39.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb18)\n\n[Eismann, S., Scheuner, J., van Eyk, E., Schwinger, M., Grohmann, J., Herbst, N.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb19) [Abad, C., Iosup, A., 2021e. The state of serverless applications: Collection,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb19) [characterization, and community consensus. Trans. Softw. Eng..](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb19)\n\n[Elgamal, T., 2018. Costless: Optimizing cost of serverless computing through](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb20) [function fusion and placement. In: 2018 IEEE/ACM Symposium on Edge](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb20) [Computing. SEC, IEEE, pp. 300–312.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb20)\n\n[Figiela, K., Gajek, A., Zima, A., Obrok, B., Malawski, M., 2018. Performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb21) [evaluation of heterogeneous cloud functions. Concurr. Comput.: Pract. Exper.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb21) [30 (23), e4792.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb21)\n\n[Hoad, K., Robinson, S., Davies, R., 2010. Automating warm-up length estimation.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb22) [J. Oper. Res. Soc. 61 (9), 1389–1403.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb22)\n\n[Huber, N., von Quast, M., Hauck, M., Kounev, S., 2011. Evaluating and modeling](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb23) [virtualization performance overhead for cloud environments. In: CLOSER](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb23) [2011 - Proceedings of the 1st International Conference on Cloud Comput-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb23) [ing and Services Science, Noordwijkerhout, Netherlands, 7-9 May, 2011.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb23) [SciTePress, pp. 563–573.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb23)\n\n[Iosup, A., Yigitbasi, N., Epema, D., 2011. On the performance variability of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb24) [production cloud services. In: 2011 11th IEEE/ACM International Symposium](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb24) [on Cluster, Cloud and Grid Computing. pp. 104–113.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb24)\n\n[Jiang, Z.M., Hassan, A.E., 2015. A survey on load testing of large-scale software](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb25) [systems. IEEE Trans. Softw. Eng. 41 (11), 1091–1118.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb25)\n\n[Kalita, M., Bezboruah, T., 2011. Investigation on performance testing and evalu-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb26) [ation of PReWebD: a .NET technique for implementing web application. IET](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb26) [Softw. 5 (4), 357–365.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb26)\n\nKim, J., Lee, K., 2019. FunctionBench: A suite of workloads for serverless cloud function service. In: 2019 IEEE 12th International Conference on Cloud Computin. CLOUD, pp. 502–504. [http://dx.doi.org/10.1109/CLOUD.](http://dx.doi.org/10.1109/CLOUD.2019.00091) [2019.00091.](http://dx.doi.org/10.1109/CLOUD.2019.00091)\n\n[Koh, Y., Knauerhase, R.C., Brett, P., Bowman, M., Wen, Z., Pu, C., 2007. An analysis](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb28) [of performance interference effects in virtual environments. In: Proceedings](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb28) [of the 2007 IEEE International Symposium on Performance Analysis of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb28) [Systems and Software. ISPASS ’07, IEEE Computer Society, pp. 200–209.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb28)\n\nKounev, S., Abad, C., Foster, I.T., Herbst, N., Iosup, A., Al-Kiswany, S., Hassan, A.A.-E., Balis, B., Bauer, A., Bondi, A.B., Chard, K., Chard, R.L., Chatley, R., Chien, A.A., Davis, A.J.J., Donkervliet, J., Eismann, S., Elmroth, E., Ferrier, N., Jacobsen, H.-A., Jamshidi, P., Kousiouris, G., Leitner, P., Lopez, P.G., Maggio, M., Malawski, M., Metzler, B., Muthusamy, V., Papadopoulos, A.V., Patros, P., Pierre, G., Rana, O.F., Ricci, R.P., Scheuner, J., Sedaghat, M., Shahrad, M., Shenoy, P., Spillner, J., Taibi, D., Thain, D., Trivedi, A., Uta, A., van Beek, V., van Eyk, E., van Hoorn, A., Vasani, S., Wamser, F., Wirtz, G., Yussupov, V., 2021. Toward a definition for serverless computing, dagstuhl reports. In: Abad, C., Foster, I.T., Herbst, N., Iosup, A. (Eds.), Serverless Computing (Dagstuhl Seminar 21201), vol. 11 no. 5, TBA. Schloss Dagstuhl – Leibniz-Zentrum für [Informatik, Dagstuhl, Germany, http://dx.doi.org/10.4230/DagRep.11.5.1.](http://dx.doi.org/10.4230/DagRep.11.5.1)\n\n[Kraft, S., Casale, G., Krishnamurthy, D., Greer, D., Kilpatrick, P., 2011. IO per-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb30) [formance prediction in consolidated virtualized environments. In: ICPE’11](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb30)\n\n[- Second Joint WOSP/SIPEW International Conference on Performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb30) [Engineering. ICPE ’11, ACM, pp. 295–306.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb30)\n\n[Laaber, C., Leitner, P., 2018. An evaluation of open-source software microbench-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb31) [mark suites for continuous performance assessment. In: Proceedings of the](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb31) [15th International Conference on Mining Software Repositorie. MSR 2018,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb31) [Gothenburg, Sweden, May 28-29, 2018, ACM, pp. 119–130.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb31)\n\n[Laaber, C., Scheuner, J., Leitner, P., 2019. Software microbenchmarking in the](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb32) [cloud. How bad is it really? Empir. Softw. Eng. (EMSE) 24 (4), 2469–2508.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb32)\n\n[Lee, H., Satyam, K., Fox, G., 2018. Evaluation of production serverless comput-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb33) [ing environments. In: 2018 IEEE 11th International Conference on Cloud](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb33) [Computing (CLOUD). pp. 442–450.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb33)\n\n[Leitner, P., Bezemer, C.-P., 2017. An exploratory study of the state of practice of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb34) [performance testing in java-based open source projects. In: Proceedings of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb34) [the 8th ACM/SPEC on International Conference on Performance Engineering.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb34) [In: ICPE, vol. 17, Association for Computing Machinery, New York, NY, USA,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb34) [pp. 373–384.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb34)\n\n[Leitner, P., Cito, J., 2016. Patterns in the chaos—A study of performance variation](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb35) [and predictability in public IaaS clouds. ACM Trans. Internet Technol. 16 (3).](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb35)\n\n[Leitner, P., Wittern, E., Spillner, J., Hummer, W., 2019. A mixed-method empirical](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb36) [study of function-as-a-service software development in industrial practice.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb36) [J. Syst. Softw. 149, 340–359.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb36)\n\nLessa, H., 2019. Production-grade full-stack apps with AWS amplify. In: AWS [Re:Invent 2019. https://www.youtube.com/watch?v=DcrtvgaVdCU.](https://www.youtube.com/watch?v=DcrtvgaVdCU)\n\nLevinson, E., 2020. Serverless community survey 2020. https://www.nuweba.[com/blog/serverless-community-survey-2020-results.](https://www.nuweba.com/blog/serverless-community-survey-2020-results)\n\n[Liao, L., Chen, J., Li, H., Zeng, Y., Shang, W., Guo, J., Sporea, C., Toma, A.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb39) [Sajedi, S., 2020. Using black-box performance models to detect performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb39) [regressions under varying workloads: an empirical study. Empir. Softw. Eng.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb39) [25 (5), 4130–4160.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb39)\n\n[Lin, C., Khazaei, H., 2020. Modeling and optimization of performance and cost](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb40) [of serverless applications. IEEE Trans. Parallel Distrib. Syst. 32 (3), 615–632.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb40) [Lloyd, W., Ramesh, S., Chinthalapati, S., Ly, L., Pallickara, S., 2018. Serverless](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb41) [computing: An investigation of factors influencing microservice performance.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb41) [In: 2018 IEEE International Conference on Cloud Engineering. IC2E, IEEE, pp.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb41) [159–169.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb41)\n\n[Long, J.D., Feng, D., Cliff, N., 2003. Ordinal Analysis of Behavioral Data, Handbook](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb42) [of Psychology. John Wiley & Sons, Inc..](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb42)\n\n[Mahajan, P.S., Ingalls, R.G., 2004. Evaluation of methods used to detect warm-up](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb43) [period in steady state simulation. In: Proceedings of the 36th Conference on](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb43) [Winter Simulation. WSC ‘04, IEEE Computer Society, pp. 663–671.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb43)\n\n[Mahmoudi, N., Khazaei, H., 2020. Performance modeling of serverless computing](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb44) [platforms. IEEE Trans. Cloud Comput..](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb44)\n\n[Maissen, P., Felber, P., Kropf, P., Schiavoni, V., 2020. Faasdom: A benchmark](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb45) [suite for serverless computing. In: Proceedings of the 14th ACM International](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb45) [Conference on Distributed and Event-Based Systems. DEBS ’20, pp. 73–84.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb45)\n\n[Malik, H., Hemmati, H., Hassan, A.E., 2013. Automatic detection of performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb46) [deviations in the load testing of large scale systems. In: Proceedings of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb46) [the 35th International Conference on Software Engineering. ICSE ’13, IEEE](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb46) [Computer Society, pp. 1012–1021.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb46)\n\n[Mann, H.B., Whitney, D.R., 1947. On a test of whether one of two random](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb47) [variables is stochastically larger than the other. Ann. Math. Stat. 18 (1),](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb47) [50–60.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb47)\n\n[Mansharamani, R.K., Khanapurkar, A., Mathew, B., Subramanyan, R., 2010. Perfor-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb48) [mance testing: Far from steady state. In: Workshop Proceedings of the 34th](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb48) [Annual IEEE International Computer Software and Applications Conference,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb48) [COMPSAC Workshops 2010. IEEE Computer Society, pp. 341–346.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb48)\n\n[McGrath, G., Brenner, P.R., 2017. Serverless computing: Design, implementation,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb49) [and performance. In: 2017 IEEE 37th International Conference on Distributed](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb49) [Computing Systems Workshops. ICDCSW ’17, pp. 405–410.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb49)\n\n[Menon, A., Santos, J.R., Turner, Y., Janakiraman, G.J., Zwaenepoel, W., 2005.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb50) [Diagnosing performance overheads in the xen virtual machine environment.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb50) [In: Proceedings of the 1st International Conference on Virtual Execution](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb50) [Environments. VEE ’05, ACM, pp. 13–23.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb50)\n\n[Netto, M.A.S., Menon, S., Vieira, H.V., Costa, L.T., de Oliveira, F.M., Saad, R.S.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb51) [Zorzo, A.F., 2011. Evaluating load generation in virtualized environments for](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb51) [software performance testing. In: Proceedings of the 25th IEEE International](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb51) [Symposium on Parallel and Distributed Processing (IPDPS 2011), Workshop](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb51) [Proceedings. IEEE, pp. 993–1000.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb51)\n\n[Nguyen, T.H.D., Adams, B., Jiang, Z.M., Hassan, A.E., Nasser, M.N., Flora, P., 2012.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb52) [Automated detection of performance regressions using statistical process](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb52) [control techniques. In: Third Joint WOSP/SIPEW International Conference on](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb52) [Performance Engineering. ICPE’12, ACM, pp. 299–310.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb52)\n\n[Nguyen, T.H., Nagappan, M., Hassan, A.E., Nasser, M., Flora, P., 2014. An](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb53) [industrial case study of automatically identifying performance regression-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb53) [causes. In: Proceedings of the 11th Working Conference on Mining Software](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb53) [Repositories. MSR ’14, pp. 232–241.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb53)\n\n[Papadopoulos, A.V., Versluis, L., Bauer, A., Herbst, N., Von Kistowski, J., Ali-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb54) [eldin, A., Abad, C., Amaral, J.N., Tůma, P., Iosup, A., 2019. Methodological](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb54) [principles for reproducible performance evaluation in cloud computing. IEEE](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb54) [Trans. Softw. Eng. 1.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb54)\n\n[Pozin, B.A., Galakhov, I.V., 2011. Models in performance testing. Program.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb55) [Comput. Softw. 37 (1), 15–25.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb55)\n\n[Romano, J., Kromrey, J.D., Coraggio, J., Skowronek, J., Devine, L., 2006. Exploring](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb56) [methods for evaluating group differences on the NSSE and other surveys:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb56) [Are the t-test and cohen’s d indices the most appropriate choices. In: Annual](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb56) [Meeting of the Southern Association for Institutional Research. pp. 1–51.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb56)\n\n[Sandıkçı, B., Sabuncuoğlu, I., 2006. Analysis of the behavior of the transient](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb57) [period in non-terminating simulations. European J. Oper. Res. 173 (1),](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb57) [252–267.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb57)\n\n[Schad, J., Dittrich, J., Quiané-Ruiz, J.-A., 2010. Runtime measurements in the](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb58) [cloud: Observing, analyzing, and reducing variance. Proc. VLDB Endow. 3](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb58) [(1–2), 460–471.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb58)\n\n[Scheuner, J., Leitner, P., 2020. Function-as-a-service performance evaluation: A](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb59) [multivocal literature review. J. Systems and Software (JSS).](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb59)\n\nServices, A.W., 2019. Build on serverless - architect an airline booking application.\t[https://pages.awscloud.com/GLOBAL-devstrategy-OE-](https://pages.awscloud.com/GLOBAL-devstrategy-OE-BuildOnServerless-2019-reg-event.html) [BuildOnServerless-2019-reg-event.html.](https://pages.awscloud.com/GLOBAL-devstrategy-OE-BuildOnServerless-2019-reg-event.html)\n\nServices, A.W., 2021a. Aws amplify - fastest, easiest way to build mobile and [web apps that scale. https://aws.amazon.com/amplify/.](https://aws.amazon.com/amplify/)\n\nServices, A.W., 2021b. AWS cloud formation - speed up cloud provisioning with [infrastructure as code. https://aws.amazon.com/cloudformation/.](https://aws.amazon.com/cloudformation/)\n\nServices, A.W., 2021c. Aws serverless application model -build serverless ap- plications in simple and clean syntax. https://aws.amazon.com/serverless/[sam/.](https://aws.amazon.com/serverless/sam/)\n\n[Shahrad, M., Fonseca, R., Goiri, I., Chaudhry, G., Batum, P., Cooke, J., Laureano, E.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb64) [Tresness, C., Russinovich, M., Bianchini, R., 2020. Serverless in the wild:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb64) [Characterizing and optimizing the serverless workload at a large cloud](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb64) [provider. In: 2020 USENIX Annual Technical Conference (USENIXATC 20).](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb64) [pp. 205–218.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb64)\n\n[Shang, W., Hassan, A.E., Nasser, M.N., Flora, P., 2015. Automated detection of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb65) [performance regressions using regression models on clustered performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb65) [counters. In: Proceedings of the 6th ACM/SPEC International Conference on](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb65) [Performance Engineering. ICPE ’15, ACM, pp. 15–26.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb65)\n\n[Smith, C.U., Williams, L.G., 2002. New software performance antipatterns: More](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb66) [ways to shoot yourself in the foot. In: Int. CMG Conference. Citeseer, pp.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb66) [667–674.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb66)\n\nStack, T.N., 2018. Guide to serverless technologies. [https://thenewstack.io/](https://thenewstack.io/ebooks/serverless/guide-to-serverless-technologies/) [ebooks/serverless/guide-to-serverless-technologies/.](https://thenewstack.io/ebooks/serverless/guide-to-serverless-technologies/)\n\n[Syer, M.D., Jiang, Z.M., Nagappan, M., Hassan, A.E., Nasser, M.N., Flora, P., 2013.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb68) [Leveraging performance counters and execution logs to diagnose memory-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb68) [related performance issues. In: Proceedings of the 2013 IEEE International](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb68) [Conference on Software Maintenance. ICSM ’13, IEEE Computer Society, pp.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb68) [110–119.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb68)\n\n[Vahidinia, P., Farahani, B., Aliee, F.S., 2020. Cold start in serverless computing:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb69) [Current trends and mitigation strategies. In: Proceedings of the 2020 Inter-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb69) [national Conference on Omni-Layer Intelligent Systems. COINS ’20, IEEE, pp.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb69) [1–7.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb69)\n\n[van Eyk, E., Grohmann, J., Eismann, S., Bauer, A., Versluis, L., Toader, L.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb70) [Schmitt, N., Herbst, N., Abad, C.L., Iosup, A., 2019. The SPEC-RG refer-](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb70) [ence architecture for faas: From microservices and containers to serverless](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb70) [platforms. IEEE Internet Comput. 23 (6), 7–18.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb70)\n\n[van Eyk, E., Iosup, A., Abad, C.L., Grohmann, J., Eismann, S., 2018. A SPEC RG cloud](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb71) [group’s vision on the performance challenges of FaaS cloud architectures. In:](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb71) [Companion of the 2018 ACM/SPEC International Conference on Performance](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb71) [Engineering (ICPE ’18). ACM, New York, NY, USA, pp. 21–24.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb71)\n\n[von Kistowski, J., Eismann, S., Schmitt, N., Bauer, A., Grohmann, J., Kounev, S.,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72) [2018. TeaStore: A Micro-service reference application for benchmarking,](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72) [modeling and resource management research. In: Proceedings of the 26th](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72) [IEEE International Symposium on the Modelling, Analysis, and Simulation](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72) [of Computer and Telecommunication Systems. In: MASCOTS, vol. 18, pp.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72) [223–236.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb72)\n\n[Wang, L., Li, M., Zhang, Y., Ristenpart, T., Swift, M., 2018. Peeking behind](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb73) [the curtains of serverless platforms. In: 2018 USENIX Annual Technical](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb73) [Conference. USENIXATC ’18, pp. 133–146.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb73)\n\n[Weyuker, E.J., Vokolos, F.I., 2000. Experience with performance testing of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb74) [software systems: Issues, an approach, and case study. IEEE Trans. Softw.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb74) [Eng. 26 (12), 1147–1156.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb74)\n\n[White, K., Cobb, M., Spratt, S., 2000. A comparison of five steady-state truncation](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb75) [heuristics for simulation. In: 2000 Winter Simulation Conference Proceedings](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb75) [(Cat. No.00CH37165), Vol. 1. pp. 755–760.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb75)\n\n[Wohlin, C., Runeson, P., Höst, M., Ohlsson, M.C., Regnell, B., 2012.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb76) [Experimentation in Software Engineering. Springer.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb76)\n\n[Yu, T., Liu, Q., Du, D., Xia, Y., Zang, B., Lu, Z., Yang, P., Qin, C., Chen, H., 2020.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb77) [Characterizing serverless platforms with serverlessbench. In: Proceedings of](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb77) [the 11th ACM Symposium on Cloud Computing. SoCC ’20, pp. 30–44.](http://refhub.elsevier.com/S0164-1212%2822%2900049-8/sb77)\n\nSimon Eismann is currently a Ph.D. student at the chair of software engineering at the University of Würzburg. He received an M.S. degree from the University of Würzburg in 2017. His research interests include cloud computing, server- less, and performance analysis/modeling. Contact him at simon.eismann@uni- [wuerzburg.de.](mailto:simon.eismann@uni-wuerzburg.de)\n\nDiego Elias Costa is a postdoctoral researcher in the Department of Computer Science and Software Engineering at Concordia University, Montreal, Canada. He received his Ph.D. in Computer Science from Heidelberg University, Ger- many. His research interests cover a wide range of software engineering and performance engineering-related topics, including mining software repositories, software ecosystems, and performance testing. Contact him at [diego.costa@](mailto:diego.costa@concordia.ca)[concordia.ca.](mailto:diego.costa@concordia.ca)\n\nLizhi Liao is a Ph.D. student in the Department of Computer Science and Software Engineering at Concordia University, Montreal, Canada, supervised by Weiyi Shang. He has received his M.Eng. degree from Concordia University and he obtained B.Eng. from Chongqing University of Posts and Telecommunications. His research interests contain software performance engineering, software log mining, and mining software repositories. Contact him at l_lizhi@encs.concordia.[ca.](mailto:l_lizhi@encs.concordia.ca)\n\nCor-Paul Bezemer (he/his) is an assistant professor in the Electrical and Computer Engineering department at the University of Alberta. He heads the Analytics of Software, GAmes And Repository Data (ASGAARD) lab. Before that, he was a postdoctoral research fellow in the Software Analysis and Intelligence Lab (SAIL) at Queen’s University in Kingston, Canada. His research interests cover a wide variety of software engineering and performance engineering-related topics. His work has been published at premier software engineering venues such as the TSE and EMSE journals and the ESEC-FSE, ICSME and ICPE conferences. He is one of the vice-chairs of the SPEC research group on DevOps Performance. Cor-Paul, received his Ph.D. degree in Computer Science from Delft University of Technology in the Netherlands (2014).\n\nWeiyi Shang is a Concordia University Research Chair at the Department of Computer Science. His research interests include AIOps, big data software engineering, software log analytics and software performance engineering. He serves as a Steering committee member of the SPEC Research Group. He is ranked top worldwide SE research stars in a recent bibliometrics assessment of software engineering scholars. He is a recipient of various premium awards, including the SIGSOFT Distinguished paper award at ICSE 2013 and ICSE 2020, best paper award at WCRE 2011 and the Distinguished reviewer award for the Empirical Software Engineering journal. His research has been adopted by industrial collaborators (e.g., BlackBerry and Ericsson) to improve the quality and performance of their software systems that are used by millions of users worldwide. Contact him at shang@encs.concordia.ca; http://users.encs.concordia.[ca/\\~shang.](http://users.encs.concordia.ca/~shang)\n\nAndre van Hoorn is a senior researcher with the University of Hamburg, Germany. Before that, he was with the University of Stuttgart, Germany. He received his Ph.D. degree from Kiel University, Germany, and his Master’s degree from the University of Oldenburg, Germany. His research focuses on designing, operating, and evolving trustworthy distributed software systems, focusing on quality attributes such as performance, reliability, and resilience. Currently, André investigates challenges and opportunities in the context of continuous software engineering and DevOps. Contact him at andre.van.hoorn@[uni-hamburg.de.](mailto:andre.van.hoorn@uni-hamburg.de)\n\nSamuel Kounev received a Ph.D. degree (Dr.-Ing.) in computer science from TU Darmstadt, Darmstadt, Germany, in 2005. He is currently a Professor and Chair of Software Engineering at the University of Würzburg, Germany. His research interests include the engineering of dependable and efficient software systems, systems benchmarking and experimental analysis, and autonomic and self-aware computing. Dr. Kounev is a member of ACM and the German Computer Science Society.",
+    "blockRange": [
+      252,
+      337
+    ],
+    "page": 12
+  }
+]

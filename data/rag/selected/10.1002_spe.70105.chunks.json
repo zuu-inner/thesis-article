@@ -1,0 +1,1338 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Software: Practice and Experience",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Software: Practice and Experience"
+    ],
+    "text": "RESEARCH ARTICLE [OPEN ACCESS](https://doi.org/10.1002/spe.70105)",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "Robert Clausecker1 \\| Daniel Lemire2\n\n1Zuse Institute Berlin, Berlin, Germany \\| 2 Université du Québec (TELUQ), Montreal, Quebec, Canada\n\nCorrespondence: [Daniel Lemire (daniel.lemire@teluq.ca)](mailto:daniel.lemire@teluq.ca)\n\nReceived: 9 February 2026 \\| Revised: 11 August 2026 \\| Accepted: 16 August 2026\n\nABSTRACT\n\nBackground: We must fix ill-formed UTF-16 strings, where surrogate pairs are mismatched. Programming languages such as\n\nJavaScript provide functions that replace mismatched surrogates with the Unicode replacement character (U + FFFD).\n\nObjectives: We seek to accelerate the correction of ill-formed UTF-16 strings.\n\nMethods: We propose using Single Instruction, Multiple Data (SIMD) instructions to handle multiple code units in parallel,\n\nenabling faster and more efficient execution. We provide implementations for ARM NEON and x64 (SSE, AVX2, AVX-512).\n\nResults: Our implementations reach 18.9 GB/s on an Apple M4 processor and 7.5 GB/s on an Intel Ice Lake processor—up to nine\n\ntimes faster than the scalar baseline of the V8 JavaScript engine—while requiring as little as 0.4 instructions per byte. Integrated\n\ninto Node.js, our functions make the toWellFormed JavaScript function about five times faster.\n\nConclusions: Our algorithm achieves significant performance improvements over conventional methods. Our software is part\n\nof the Google JavaScript engine (V8) and thus part of several major Web browsers.\n\n1 \\| Introduction\n\nCode point = ((ℎ − 0 × D800) ≪ 10) + (𝑙 − 0 × DC00) + 0 × 10000\n\nUnicode is the standard for text representation in modern soft- ware, supporting over one million characters across diverse writ- ing systems. Unicode assigns each character a unique code point from U + 0000 to U + 10FFFF, organized into 17 planes. The Basic Multilingual Plane (BMP, U + 0000–U + FFFF) con- tains the most commonly used characters, while supplemen- tary planes encode less frequent characters, such as ideographs or emojis. Unicode Transformation Formats (UTF) encode these characters in binary form. One of the primary Uni- code Transformation Formats, UTF-16, is used by platforms such as Microsoft Windows, Java, and JavaScript for internal string representation. UTF-16 encodes characters in the Basic Multilingual Plane (BMP, U + 0000–U + FFFF) using a single 16-bit code unit, while characters in supplementary planes (U + 10000–U + 10FFFF) are encoded as surrogate pairs: a high surrogate (U + D800 –U + DBFF) followed by a low surrogate (U + DC00–U + DFFF). The code point is computed from a sur- rogate pair (ℎ, 𝑙) as:\n\nwhere ℎ is the high surrogate and 𝑙 is the low surrogate.\n\nIll-formed UTF-16 strings occur when surrogate pairs are mis- matched, such as a high surrogate not followed by a low sur- rogate or a low surrogate appearing without a preceding high surrogate. Such errors can result from data corruption, improper encoding conversions, or malicious inputs, potentially leading to security vulnerabilities or application crashes [1, 2]. For example, the UTF-16 decoder of CPython 3.1 to 3.3 failed to update an internal bound after invoking its error handler—which is trig- gered by ill-formed sequences such as an unpaired surrogate—so that ill-formed input caused the decoder to read past the end of its buffer, disclosing process memory or crashing the application [2]. To mitigate these issues, mismatched surrogates are typically replaced with the Unicode replacement character (U + FFFD), ensuring robust text processing and signaling errors to developers or users.\n\n----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\nThis is an open access article under the terms of the Creative Commons Attribution License, which permits use, distribution and reproduction in any medium, provided the\n\noriginal work is properly cited.\n\n© 2026 The Author(s). Software: Practice and Experience published by John Wiley & Sons Ltd.\n\nSoftware: Practice and Experience, 2026; 0:1–12 [https://doi.org/10.1002/spe.70105](https://doi.org/10.1002/spe.70105)\n\n1\n\n\n![image](images/10.1002_spe.70105/image_001.png)\n\nScalar C function to replace invalid UTF-16 surrogates with the replacement character.\n\nFIGURE 1 \\|\n\nConventional scalar algorithms for fixing ill-formed UTF-16 strings process code units sequentially, as shown in Figure 1. While straightforward, these methods are computation- ally expensive for large strings, limiting their suitability for high-throughput applications like web browsers or databases. Modern processors, including ARM and ×64 architectures, support Single Instruction, Multiple Data (SIMD) instructions, enabling parallel processing of multiple data elements. We propose a SIMD-based algorithm to accelerate UTF-16 cor- rection, leveraging ARM NEON and ×64 Streaming SIMD Extensions (SSE) instructions to process 16-bit code units in blocks, achieving significant performance gains.\n\nOur contributions include a novel SIMD algorithm for in-place and copy-based UTF-16 correction, implementations optimized for ARM NEON and ×64 SSE, and a comprehensive experimental evaluation demonstrating up to eight-fold speedups over scalar methods. Our software is part of the open-source simdutf library, a widely used library: it helps ensure reproducibility and practi- cal applicability. Our method has been deployed in Chromium browsers (Chrome, Edge, Brave and others): Figure 2 illustrates the superior performance (16 GiB/s, several times faster than competing browsers).1",
+    "blockRange": [
+      3,
+      33
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 2 \\| Related Work",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2 | Related Work"
+    ],
+    "text": "Unicode processing has received attention for tasks like valida- tion and transcoding, but correcting ill-formed UTF-16 strings is less explored. Keiser and Lemire [3] developed SIMD-based UTF-8 validation algorithms, processing multiple bytes in par- allel. Lemire and Muła [4] proposed SIMD-accelerated UTF-8 to UTF-16 transcoding, achieving gigabytes-per-second through- put using ARM NEON and ×64 SSE instructions. More recently, Schröder et al. [5] proposed a SIMD-based algorithm for val- idating CESU-8 encoded text, an encoding scheme combining UTF-8’s ASCII compatibility with UTF-16’s binary order. Their\n\nFIGURE 2 \\| Speed of the String.toWellFormed JavaScript func- tion using a 1024-character string on different browsers with an Apple M4 processor. The string is random, made of 5% low surrogates, 5% high surrogates, the rest being ASCII characters.\n\nwork, utilizing ×86, ARM, and PowerPC SIMD instructions, achieves a sevenfold performance improvement over conven- tional validation methods, as demonstrated on datasets with ASCII, Hangul, and random text. These works focus on vali- dation or format conversion, not in-place correction of UTF-16 strings.\n\nCameron [6] introduced bit-stream-based SIMD processing for UTF-8 to UTF-16 transcoding, but without addressing surro- gate pair correction. Similarly, Lemire and Muła [4] proposed SIMD-accelerated transcoding from UTF-8 to UTF-16, achiev- ing gigabyte-per-second throughput using ARM NEON and ×64 SSE instructions. Clausecker and Lemire [7] further advanced transcoding performance by leveraging Advanced Vector Exten- sions 512 (AVX-512) instructions to process 512-bit registers, achieving over 5 GiB/s for UTF-8 to UTF-16 transcoding of Chi- nese text with fewer than two CPU instructions per character. However, these algorithms only do transcoding and not in-place correction.\n\nFIGURE 3 \\| Generic SIMD function to replace invalid UTF-16 surrogates with the replacement character.\n\nScalar UTF-16 validation is part of standard libraries (e.g., ICU, Boost), but these implementations process code units sequen- tially, lacking SIMD optimization. Our work builds on SIMD techniques from prior studies, adapting them to the specific problem of UTF-16 surrogate correction, and introduces novel optimizations for ARM NEON.\n\nMore broadly, SIMD instructions are used to accelerate many string operations. For exact string matching, a naive approach leveraging these instructions can be remarkably effective. As demonstrated by Tarhio et al., an algorithm that compares char- acters in a special order and utilizes SIMD instructions can out- perform more complex conventional algorithms [8]. Similarly, Fiori et al. [9] and Chhabra et al. [10] introduce novel algorithms for the approximate matching problem between strings. We can also use SIMD instructions to parse strings more quickly, such as JSON strings [11, 12], XML [13], DNS records [14], and so forth.",
+    "blockRange": [
+      35,
+      41
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3 \\| SIMD Algorithm",
+    "blockRange": [
+      42,
+      42
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3 | SIMD Algorithm"
+    ],
+    "text": "SIMD is a parallel processing technique that allows a single instruction to operate on multiple data elements simultaneously.\n\nThe core motivation behind SIMD is to exploit data-level paral- lelism, enabling processors to perform the same operation—such as addition or comparison—on multiple data points in a single cycle, thereby reducing execution time. By processing multiple elements in parallel, SIMD not only accelerates computation but also improves power efficiency [15, 16], as it reduces the number of instruction cycles needed.\n\nOur algorithm processes UTF-16 strings in blocks of at least 8 code units (16 bytes) using SIMD instructions, correcting mis- matched surrogates by replacing them with U + FFFD. It supports both in-place correction (input equals output) and copy-based correction (input and output are distinct buffers). The algorithm checks for valid surrogate pairs by examining high and low sur- rogates across block boundaries, using a lookback mechanism to handle pairs spanning blocks.",
+    "blockRange": [
+      43,
+      45
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.1 \\| Architecture-Independent Algorithm",
+    "blockRange": [
+      46,
+      46
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.1 | Architecture-Independent Algorithm"
+    ],
+    "text": "Our algorithm (Figure 3) works in three steps: first, we load two vectors of 16-bit code units with an offset of one word from the input. The earlier vector (the lookback) is checked for the presence of high surrogates, the later vector (the block) for the presence of low surrogates, yielding two vectors of booleans lb_is_high and block_is_low. In the second step, we compute the element-wise exclusive-or of these two vectors of booleans. As the two vectors have an offset of one word, this checks if a high surro- gate is not followed by a low surrogate or vice versa. If the result is all zeros, the current block is correctly sequenced and we copy it to the output.2\n\nOtherwise we proceed to the third step, which involves detect- ing which specific 16-bit code units are illegally sequenced and replacing them with the Unicode replacement character U + FFFD prior to writing the block vector to the output buffer. We compute which high surrogates are not followed by a low surrogate by taking the element-wise and of lb_is_high with the complement of block_is_low and shifting the resulting vector to the right by one element (of two bytes) to have the result cor- respond to elements in block instead of lookback. Likewise, low surrogates not preceded by high surrogates are found by tak- ing the element-wise and of the complement of lb_is_high with block_is_low. The element-wise or of these two vectors is taken to get block_illseq, indicating illegally sequenced code units in block, which are replaced with U + FFFD using a blend operation prior to writing them back.\n\nWe perform this algorithm on each vector-sized block of input in turn. As it is idempotent, a tail of less than the block size is handled by performing a final iteration aligned to the end of the input, possibly overlapping the penultimate iteration. Two cases (input starts with low surrogate or ends with high surrogate) are not caught by the vectorised procedure and must be taken care of manually. Likewise, input that is shorter than one vector and one element cannot be processed by our algorithm and must fall back to the scalar procedure from Figure 1.",
+    "blockRange": [
+      47,
+      49
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.1.1 \\| Example",
+    "blockRange": [
+      50,
+      50
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.1.1 | Example"
+    ],
+    "text": "We shall demonstrate the operation of utf16fix_block func- tion of Figure 3 with a vector length of 64 bytes on the input string:",
+    "blockRange": [
+      51,
+      51
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Hello, wor?ld!Hello w?orld!He",
+    "blockRange": [
+      52,
+      52
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Hello, wor?ld!Hello w?orld!He"
+    ],
+    "text": "where ? is a mismatched surrogate. The UTF-16 string has a length of 31 code units and is surrounded by U + 0000 on both sides. The values of the variables of utf16fix_block as it pro- cesses our string are shown in Figure 4. The input, shown in the first column, contains mismatched surrogates D800 at position 10 and DC00 at position 21 marked in red. There is also a correctly sequenced surrogate pair D83D DE0A at positions 29–30 encod- ing U + 1F60A smiling face with smiling eyes marked in green.\n\nThe lookback vector with its leading U + 0000 is shown in the second column. The third and fourth columns show lookback and block masked with FC00, from which are computed the lb_is_high and block_is_low masks shown in the fifth and sixth columns, flagging high surrogates in lookback and low surrogates in block. The exclusive-or of these masks forms the illseq vec- tor, which indicates the presence, but not the precise location of mismatched surrogates. In this case, the surrogate D800 at posi- tion 10 is incorrectly indicated at position 11. Correct location\n\ninformation is only determined if illseq is found to be not all zeros. The mismatched surrogates are then replaced with U + FFFD replacement character, leaving the correctly sequenced surro- gates at position 29–30 alone.",
+    "blockRange": [
+      53,
+      55
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.1.2 \\| Discussion",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.1.2 | Discussion"
+    ],
+    "text": "Three subtle design decisions influence the procedure. The first decision is to track high and low surrogates in two overlapping vectors of input instead of using one vector and shifting the result- ing masks lb_is_high and block_is_low to find mismatches. The second decision is to perform two loads from the input buffer to obtain these overlapping vectors lookback and block instead of performing only one load per iteration and slicing out look- back from the previous and the current block vectors. The third decision is to make the algorithm branchy,3 skipping the cor- rection of illegally sequenced surrogates unless those actually appear.\n\nWe define the operational intensity of our main routine as the ratio of the number of arithmetic-logic SIMD instructions (e.g., comparisons, bitwise-AND) to the number of SIMD regis- ter loads and stores. In the best scenario, we need at least five arithmetic-logic SIMD instructions for each iteration compared to at most two load operations and up to one store operation.\n\nUsing overlapping vectors instead of shifting masks avoids having to carry over values from the previous iteration for “lookback” or “lookahead.” Loading twice instead of assembling lookback from two block vectors removes the need for shuffle operations at the cost of an extra load per iteration. On most processors, this is a good tradeoff. Indeed, current processors are often capable of retiring two or more SIMD load instructions per cycle [17]. Mean- while, in the best scenario, we need at least five arithmetic-logic SIMD instructions (e.g., comparisons or bitwise-AND operations) for each iteration. Thus we have a relatively high operational intensity [18] even with two load operations per iteration: we have many more arithmetic-logic instructions than memory opera- tions. Increasing the operational intensity further would dimin- ish the performance.\n\nA potential downside of loading SIMD registers with an off- set of two bytes is that it is not possible to align the mem- ory loads on natural alignment boundaries, that is, using mem- ory addresses divisible by the length of the register in bytes. However, most modern processor designs can handle unaligned SIMD load and store operations at little to no performance penalty.\n\nAnother side effect of our approach is that loop-carried depen- dencies are eliminated entirely, making it easier for the processor to overlap multiple iterations. In theory, given enough execution units, a processor could execute several iterations simultaneously.\n\nThe third choice is based on the expectation that almost all text processed by our procedure is correctly sequenced. Therefore, it is advantageous to skip the expensive step of determining the incor- rect surrogates and fixing them up unless a quick check shows a need to do so. As a bonus, for in-place operation, writing to the buffer can be avoided entirely for valid UTF-16.\n\nFIGURE 4 \\| Values of the variables of utf16fix_block (Figure 3) while processing the example string with a vector length of 64 bytes. The mismatched surrogates at indices 10 and 21 are marked in red, the correctly sequenced surrogate pair at indices 29–30 in green.",
+    "blockRange": [
+      57,
+      63
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.2 \\| AVX-512 (×64) Implementation",
+    "blockRange": [
+      64,
+      64
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.2 | AVX-512 (×64) Implementation"
+    ],
+    "text": "Intel and AMD 64-bit processors (×86-64), which dominate the market for Windows PCs and servers, support a range of SIMD instruction set extensions, falling into the four fami- lies of MMX (64-bit vectors, of historical interest only), SSE (128-bit vectors), AVX (256-bit vectors), and AVX-512 (512-bit vectors). Within each family, there are multiple levels of sup- port, with each level including all previous levels as well as all previous families. All ×64 processors support at least SSE2, though it is generally advantageous to make use of the widest SIMD extension available to maximize the amount of data pro- cessed per operation. SSE and its extensions (SSE2, SSE3, SSSE3, SSE4.1, SSE4.2) use 128-bit XMM registers, capable of handling\n\n16 bytes of data (e.g., four 32-bit floats or sixteen 8-bit inte- gers). AVX and AVX2 introduce 256-bit YMM registers, dou- bling the capacity to 32 bytes (e.g., eight 32-bit floats). AVX-512 further expands to 512-bit ZMM registers, processing 64 bytes (e.g., sixteen 32-bit floats) and introduces new features like mask registers.\n\nAll these instruction sets provide fast comparison instruc- tions capable of comparing chunks of 16-byte (SSE), 32-byte (AVX/AVX2), or 64-byte (AVX-512) data at the 16-bit granularity, making them well suited for working with UTF-16 data. In prac- tice, the variety of instruction sets available on ×64 processors often requires runtime detection of supported instruction sets. For example, the first time the processing is initiated, we might FIGURE 5 \\| AVX-512 function to replace invalid UTF-16 surrogates with the replacement character within a 64-byte block.\n\ncheck for the supported CPU features and pick one out of several precompiled functions.\n\nFor instruction sets prior to AVX-512, comparison instruc- tions generate results in SIMD registers as either all-ones (0xFF…FF) or all-zeros (0x00…00) per element, indicating true or false outcomes. These results can be efficiently mapped to a general-purpose register acting as a bitset, where each bit cor- responds to a comparison result from the SIMD register. For example, with the SSE2 pcmpeqw instruction, comparing two 16-byte vectors produces a 128-bit XMM register with 16 bytes, where each 16-bit subword is either 0xFFFF or 0x0000 depend- ing on whether the comparison was true. Using the SSE2 pmovm- skb instruction, these bytes are converted into a 16-bit integer, where each bit represents one byte’s comparison result. This bit- set can then be processed in scalar code. Example: comparing two vectors of 16 bytes might yield an XMM register with bytes [0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF, . . . ], and we can map this to a 16-bit value like 0b110011 . . . , where 1 indicates equal bytes. The process is much the same for AVX2: for example, the AVX2 vpmovmskb instructions act like the SSE2 pmovmskb instruc- tion but produce a 32-bit register value instead of a 16-bit register value.\n\nAVX-512 introduces dedicated mask registers (k0–k7), which replace the need for movemask operations (pmovmskb and vpmovmskb) in many cases. These 8-bit to 64-bit mask registers directly store comparison results, with each bit\n\ncorresponding to an element in the 512-bit ZMM register. For instance, a comparison like the vpcmpw instructions on two 512-bit vectors (thirty-two 16-bit integers) produces a 32-bit mask in an AVX-512 mask register, where each bit indicates equality for one integer. These masks can be used directly in subsequent AVX-512 instructions for conditional operations or merged with general-purpose registers for scalar processing. This eliminates the overhead of movemask instructions, with the caveat that operations on the mask registers are limited (e.g., there are no trailing or counting zero instructions).",
+    "blockRange": [
+      65,
+      71
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.2.1 \\| Architecture-Specific Adjustments",
+    "blockRange": [
+      72,
+      72
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.2.1 | Architecture-Specific Adjustments"
+    ],
+    "text": "With SSE2 and AVX2, the generic procedure can be used without changes. It is also applicable to AVX-512, but bene- fits from using a specific utf16fix_block function with some architecture-specific changes, see Figure 5. The AVX-512 implementation of the utf16fix_block function lever- ages 512-bit ZMM registers to process 32 UTF-16 code units (64 bytes) in parallel, utilizing AVX-512’s mask registers for efficient conditional operations. Other than being cast in architecture-specific intrinsics, these are the differences in utf16fix_block procedure compared to our generic algorithm:\n\n• Instead of using vectors of FFFF or 0000 for boolean results, we use mask registers,",
+    "blockRange": [
+      73,
+      74
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.2.1 | Architecture-Specific Adjustments",
+      "• Instead of using vectors of FFFF or 0000 for boolean results, we use mask registers,"
+    ],
+    "text": "**TABLE 1 \\| ×64 SIMD instructions and intrinsics for UTF-16 processing.**\n\n| Instruction Instruction Intrinsic set | Description |\n| --- | --- |\n| pcmpeqw \\_mm_cmpeq_pi16 SSE2 | Compares 16-bit integers in two 128-bit vectors, setting each |\n|  | 16-bit element to 0xFFFF (true) or 0x0000 (false) if equal. |\n| pmovmskb \\_mm_movemask_pi8 SSE2 | Extracts the most significant bit of each byte in a 128-bit |\n|  | vector, producing a 16-bit integer bitmask. |\n| vpmovmskb \\_mm256_movemask_epi8 AVX2 | Extracts the most significant bit of each byte in a 256-bit |\n|  | vector, producing a 32-bit integer bitmask. |\n| vpcmpw \\_mm512_cmpeq_epi16_mask AVX-512 | Compares 16-bit integers in two 512-bit vectors, producing a |\n|  | 32-bit mask where each bit indicates equality. |\n| vmovdqu \\_mm512_loadu_si512 AVX-512 | Loads 512 bits of unaligned data into a ZMM register. |\n| vpandd \\_mm512_and_epi32 AVX-512 | Performs a bitwise AND on two 512-bit vectors, treating |\n|  | data as 32-bit integers. |\n| kxord \\_kxor_mask32 AVX-512 | Performs a bitwise XOR on two 32-bit mask registers. |\n| ktestzq \\_ktestz_mask32_u8 AVX-512 | Tests if all bits in a 32-bit mask are zero, returning true if so. |\n| kandnw \\_kandn_mask32 AVX-512 | Performs a bitwise AND NOT on two 32-bit mask registers |\n|  | (inverts first mask, then ANDs). |\n| korw \\_kor_mask32 AVX-512 | Performs a bitwise OR on two 32-bit mask registers. |\n| kshiftriw \\_kshiftri_mask32 AVX-512 | Shifts a 32-bit mask right by one bit, inserting a zero at the |\n|  | most significant bit. |\n| kmovw \\_cvtu32_mask32 AVX-512 | Converts an unsigned 32-bit integer to a 32-bit mask |\n|  | register. |\n| vmovdqu16 \\_mm512_mask_storeu_epi16 AVX-512 | Stores 16-bit integers from a 512-bit vector to unaligned |\n|  | memory, using a 32-bit mask to select elements. |\n| vmovdqu \\_mm512_storeu_si512 AVX-512 | Stores a 512-bit vector to unaligned memory. |\n| vpblendmw \\_mm512_mask_blend_epi16 AVX-512 | Blends 16-bit integers from two 512-bit vectors based on a |\n|  | 32-bit mask. |\n| vmovdqu32 \\_mm512_storeu_epi32 AVX-512 | Stores 32-bit integers from a 512-bit vector to unaligned |\n|  | memory. |\n| vpbroadcastw \\_mm512_set1_epi16 AVX-512 | Broadcasts a single 16-bit integer to all elements of a 512-bit |\n|  | vector. |\n| vpbroadcastd \\_mm512_set1_epi32 AVX-512 | Broadcasts a single 32-bit integer to all elements of a 512-bit |\n|  | vector. |\n| • The various blend operations are realised by mask-driven | instruction, its associated intrinsic, the instruction set (SSE2, |\n| blend instructions and masked stores instead of | AVX2, or AVX-512), and a brief description of its function- |\n| bit-operations, | ality. Instructions like pcmpeqw and pmovmskb from SSE2 |\n| • Instead of fixing up out[−1] by extracting lb from lb_illseq into a scalar, we perform a 64 byte store into out − 1 masked with just the first bit of lb_illseq, guaranteeing that it stores either one code unit or none and in particular does not over- | handle 128-bit vectors, while AVX2’s vpmovmskb extends to 256-bit vectors. AVX-512 instructions, such as vpcmpw and vpblendmw, leverage 512-bit ZMM registers and mask reg- isters for efficient 32-element processing, with intrinsics like \\_mm512_cmpeq_epi16_mask and \\_kxor_mask32 enabling |\n| lap the subsequent store to out. | surrogate pair validation. |\n| For simplicity, we omit the in-place operation. In production, the |  |\n| case of in = out is sped up by replacing the blend step in the cor- | 3.3 \\| NEON (Aarch64) Implementation |\n| rection path with a straight masked store to only the illegally |  |\n| sequenced surrogates and by leaving out the store in the fast path | Aarch64 processors are common on mobile devices like smart- |\n| entirely. | phones and tablets as well as appliances such as Smart TVs |\n|  | and videogame consoles. Recently, they are becoming more and |\n| Table 1 summarizes the SIMD instructions and their corre- | more common in the server market and, with Apple switching |\n| sponding intrinsics used for UTF-16 processing, as detailed | to Aarch64, also on desktops and laptops. Two SIMD instruction |\n| in the provided code and discussion. The table lists each | set extensions are specified for Aarch64. The NEON extension |",
+    "blockRange": [
+      75,
+      75
+    ],
+    "page": 7,
+    "table": {
+      "rows": 46,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.2.1 | Architecture-Specific Adjustments",
+      "• Instead of using vectors of FFFF or 0000 for boolean results, we use mask registers,"
+    ],
+    "text": "FIGURE 6 \\| ARM NEON implementation for UTF-16 correction.\n\ntaken over and extended from the 32 bit ARM architecture pro- vides 128-bit registers capable of processing eight 16-bit words simultaneously. Its feature set is comparable to that of SSSE3 with a full set of integer and floating point operations as well as loads, stores, and shuffles. NEON support is manda- tory on all Aarch64 processors with few exceptions and thus the most common target for SIMD-acceleration on Aarch64. The newer SVE/SVE2/SVE2.1 family of instruction set exten- sions builds on NEON and extends it with variable-length vec- tor registers, predicate mask and many other features, render- ing it similar to AVX-512. Unfortunately, adoption of SVE has been slow, with almost all OEMs opting to ship CPUs that have no support. We have therefore decided to ignore SVE and use NEON.\n\nIn contrast to ×64, hardware supporting NEON has diverse execution characteristics. A low-power Aarch64 CPU might only be able to execute one NEON instruction every three cycles. High-power CPUs, on the other hand, have multiple execution units, often more than ×64 processors. The resulting higher throughput compensates for the shorter vector length. For example, the Firestorm Cores of Apple M1 processors can execute four of most NEON instructions per cycle [19].",
+    "blockRange": [
+      76,
+      78
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 3.3.1 \\| Architecture-Specific Adjustments",
+    "blockRange": [
+      79,
+      79
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "3.3.1 | Architecture-Specific Adjustments"
+    ],
+    "text": "Figure 6 shows our NEON implementation. While it is possible to use the generic algorithm (Figure 3) on NEON, there are two important changes to be made that significantly improve perfor- mance. First, it should be noted that NEON does not have an equivalent to SSE’s and AVX’ mask-moving instructions such as “pmovmskb”. It also lacks a dedicated instruction to check that a register is non-zero. We found an efficient workaround to check that a 128-bit value is non-zero by computing a vertical maxi- mum (maximum over all elements) using an instruction such as vmaxvq_u32 and then moving the result to a general-purpose register, which holds zero if and only if all elements of the vector were zero. The performance of these instructions varies depend- ing on the chosen hardware, but both instructions can have sev- eral cycles of latency. Therefore, this step can become a bottle- neck. We can implement a utf16fix_block function which works similarly to the ×64 function, but the expected perfor- mance is not ideal.\n\nWe amortize this cost by processing 4 blocks in parallel and only then checking if any of the blocks require correction. Only if this is the case, do we branch to fix up the illegal surrogates. As we expect most inputs to not require correction (most UTF-16 inputs are valid), we can alleviate the problem by processing the data in larger blocks, spanning 64 code points. As a side effect, the instruction-level parallelism is increased, benefiting microarchi- tectures with many execution ports like the Apple M1.\n\nThe other important change is to make use of the NEON-exclusive deinterleaving load instruction vld2q_u8. The LD2 instruction loads two vectors’ worth of bytes from memory, writing the even-numbered bytes to one register and the odd-numbered bytes to another.4 With vld2q_u8, it is advantageous to treat UTF-16 code units as pairs of bytes. As the more significant of the two bytes in a UTF-16 code unit suffices to tell if the code unit is a high surrogate, low surrogate, or neither, we use vld2q_u8 to load 16 code units into a pair of vectors, and then discard the vector of the less significant bytes as its contents are not required to carry out the algorithm. We carry on with just the high-byte vector, having now reduced the element size from 16 to 8 bits, doubling the number of code units processed per step. As a side effect, having discarded the low-byte vector, we cannot fix up the vectors as in Figure 3, and use a different approach instead.\n\nLike with the other implementations, the core function, to_well_formed, orchestrates the processing of a UTF-16 string of length 𝑛. It begins by handling short inputs (𝑛 < 17) with a scalar fallback. For longer inputs, it ensures the first output element is not an invalid low surrogate by replacing it with U + FFFD if necessary. The function then processes the string in blocks of 64 code points using utf16fix_block64 when possible, falling back to blocks of 16 code points with utf16fix_block for smaller remaining segments. A final 16-code-point block is processed to cover the string’s end, and the last element is checked to ensure it is not an invalid high surrogate, replacing it with U + FFFD if needed.\n\nThe utf16fix_block64 function processes 64 UTF-16 code units (128-bytes) by dividing the block into four 16-code-unit segments, each handled by get_mismatch_copy. This helper function loads two 128-bit vectors: lb. (lookback, from in − 1) and block (from in), using vld2q_u8 to deinterleave bytes into high and low parts. The function then masks the high\n\nbytes with 0xFC to focus on the top 6 bits, identifying high surrogates (0xD8) and low surrogates (0xDC) via a comparison instruction vceqq_u8. An exclusive-or operation (veorq_u8) detects illegal sequences (e.g., a high surrogate not followed by a low surrogate). The function copies the input block to the out- put using vst2q_u8 and returns the illegal sequence mask. In utf16fix_block64, four such masks (illse0 to illse3) are com- bined using vorrq_u8 and checked for non-zero status with veq_non_zero, which uses vmaxvq_u32 to compute the max- imum across a 128-bit vector, efficiently detecting any invalid sequences.\n\nIf invalid sequences are detected, get_mask converts the four 128-bit masks into a 64-bit bitset, where each bit corresponds to a code unit’s validity. It uses a predefined bit_mask vector to extract specific bits, accumulating results with vpaddq_u8 to produce a single 64-bit value via vgetq_lane_u64. This bit- set is processed scalarly, using stdc_trailing_zeros_ull to find invalid positions, determining whether each is a high or low surrogate, and replacing the appropriate code unit with U + FFFD. The function returns false to indicate corrections were made, or true if the block was valid and copied unchanged. The utf16fix_block function is omitted for simplicity; it works similarly to the generic implementation. The main difference being that it uses interleaved loads.\n\nTable 2 lists the ARM NEON instructions and their corresponding intrinsics used in the UTF-16 processing code. These instructions operate on 128-bit NEON registers, enabling parallel processing of eight 16-bit words. Each entry includes the instruction, its intrinsic, and a concise description of its role in validating and correcting UTF-16 surrogate pairs.",
+    "blockRange": [
+      80,
+      87
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 4 \\| Experiments",
+    "blockRange": [
+      88,
+      88
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "4 | Experiments"
+    ],
+    "text": "To evaluate the performance of UTF-16 validation and correction algorithms, we developed a benchmarking tool in C++ (bench- mark_to_well_formed_utf16.cpp). It is part of the sim- dutf library.5 We build the benchmarking software and the C++ library in release mode (-O3 -NDEBUG). On ×64 processors, the simdutf library uses specialized kernels optimized for different Intel processor microarchitectures, including icelake, haswell, and westmere. The icelake kernel is tailored for Intel’s Ice Lake processors (AVX-512 with VBMI2). The haswell kernel is opti- mized for the Haswell microarchitecture with AVX2 support. The westmere kernel targets older Westmere processors (SSE4.2).\n\nWe present the systems we use for benchmarking in Table 3. This table details the key specifications of each system, includ- ing processor type, clock frequency, microarchitecture, memory configuration, and compiler version. The selected systems repre- sent a mix of modern high-performance architectures, allowing for a comprehensive evaluation of performance across different workloads and computational environments.\n\nWe generate random UTF-16 strings with controlled character- istics. Specifically, we configure the input strings with a speci- fied percentage of valid surrogate pairs (code units U + D800 to U + DBFF followed by U + DC00 to U + DFFF) and mismatched surrogates (isolated high or low surrogates). Specifically, if we TABLE 2 \\| ARM NEON instructions and intrinsics for UTF-16 processing.",
+    "blockRange": [
+      89,
+      91
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Instruction\tIntrinsic",
+    "blockRange": [
+      92,
+      92
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Description",
+    "blockRange": [
+      93,
+      93
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## LD2",
+    "blockRange": [
+      94,
+      94
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "LD2"
+    ],
+    "text": "vld2q_u8\tLoads 256 bits of unaligned data from memory, deinterleaving into two 128-bit\n\nvectors of 8-bit integers.",
+    "blockRange": [
+      95,
+      96
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## ST2",
+    "blockRange": [
+      97,
+      97
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "ST2"
+    ],
+    "text": "vst2q_u8\tStores two 128-bit vectors of 8-bit integers to unaligned memory, interleaving\n\nthe data.",
+    "blockRange": [
+      98,
+      99
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## AND",
+    "blockRange": [
+      100,
+      100
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "AND"
+    ],
+    "text": "vandq_u8\tPerforms a bitwise AND on two 128-bit vectors of 8-bit integers.",
+    "blockRange": [
+      101,
+      101
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## CMEQ",
+    "blockRange": [
+      102,
+      102
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "CMEQ"
+    ],
+    "text": "vceqq_u8\tCompares two 128-bit vectors of 8-bit integers for equality, producing a 128-bit\n\nvector with 0xFF for true and 0x00 for false per element.",
+    "blockRange": [
+      103,
+      104
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## EOR",
+    "blockRange": [
+      105,
+      105
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "EOR"
+    ],
+    "text": "veorq_u8\tPerforms a bitwise XOR on two 128-bit vectors of 8-bit integers.\n\nDUP\n\nvdupq_n_u8\tBroadcasts a single 8-bit integer to all elements of a 128-bit vector.",
+    "blockRange": [
+      106,
+      108
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0039",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## UMAXV",
+    "blockRange": [
+      109,
+      109
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "UMAXV"
+    ],
+    "text": "vmaxvq_u32\tComputes the maximum value across all 32-bit elements in a 128-bit vector,\n\nreturning a 32-bit scalar.",
+    "blockRange": [
+      110,
+      111
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0041",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## ADDP",
+    "blockRange": [
+      112,
+      112
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "ADDP"
+    ],
+    "text": "vpaddq_u8\tPairwise adds 8-bit integers from two 128-bit vectors, producing a 128-bit\n\nvector of 8-bit sums.",
+    "blockRange": [
+      113,
+      114
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## FMOV",
+    "blockRange": [
+      115,
+      115
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "FMOV"
+    ],
+    "text": "vgetq_lane_u64\tExtracts a 64-bit lane from a 128-bit vector, interpreting the vector as two 64-bit\n\nintegers.\n\nn/a\n\nvreinterpretq_u64_u8\tReinterprets a 128-bit vector of 8-bit integers as a 128-bit vector of 64-bit\n\nintegers without changing the data.\n\nn/a\n\nvreinterpretq_u32_u8\tReinterprets a 128-bit vector of 8-bit integers as a 128-bit vector of 32-bit\n\nintegers without changing the data.\n\nTABLE 3 \\| Systems used for benchmarking.\n\nIntel Xeon",
+    "blockRange": [
+      116,
+      125
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0045",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "FMOV"
+    ],
+    "text": "| Processor | Apple M4 | Gold 6338 |\n| --- | --- | --- |\n| Frequency | 4.4 GHz to 4.5 GHz Microarchitecture M4 (aarch64, 2024) Ice Lake (×64,2019) | 3.2 GHz |\n| Memory | LPDDR5X (7500 MT/s) | DDR4 (3200 MT/s) |\n| Compiler | Apple/LLVM 17 | GCC 12 |",
+    "blockRange": [
+      126,
+      126
+    ],
+    "page": 10,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "FMOV"
+    ],
+    "text": "set the percentage of surrogate pairs to 0.1%, then 0.1% of all characters involve surrogate pairs. If we set the percentage of mismatched surrogates to 0.1%, then 0.1% of the code units out- side the valid surrogate pairs are randomly chosen (50%) high or low surrogates. It is possible, but unlikely, that some isolated surrogates might form valid pairs (i.e., for 0.1% the probability is 0.01%).\n\nThe benchmark measures the throughput (in GB/s) and hard- ware performance counters, such as instructions per byte and cycles per byte, for different implementations, including a base- line from the V8 JavaScript engine and optimized versions using the simdutf library. The V8 code was replaced by the simdutf library in recent versions. The experiments are conducted with input sizes of up to 1,000,000 code units.\n\nWe conducted experiments with two distinct configurations to analyze the algorithms’ behavior under different conditions. In the first configuration, we set the input size to 1,000,000 code units, with 0.1% of the code units forming valid surrogate pairs and 0% as mismatched surrogates. This setup represents a sce- nario with minimal supplementary plane characters, focusing on basic UTF-16 characters. In the second configuration, we main- tained the same input size but adjusted the parameters to include\n\n0.1% valid surrogate pairs and 0.1% mismatched surrogates, intro- ducing a small proportion of invalid UTF-16 sequences. These configurations were chosen to evaluate the performance of the algorithms in both nearly valid and slightly erroneous UTF-16 inputs, providing insights into their efficiency and error-handling capabilities.\n\nIn addition to the fixed-size experiments, we performed bench- marks across a range of input sizes to assess scalability. The framework divides the maximum input size (1,000,000 code units) into 128 nearly equal chunks, testing each chunk indepen- dently. This approach ensures a fine-grained analysis of perfor- mance trends as the input size increases. For each chunk, the benchmark generates a random UTF-16 string with the speci- fied surrogate pair and mismatched surrogate percentages (0.1% and 0% or 0.1% and 0.1%, depending on the configuration). The performance metrics, including throughput and error mar- gins, are collected for each implementation, allowing us to com- pare their behavior across different input scales and identify any size-dependent bottlenecks. We present this result in Figure 7 for the Apple platform. We see that the scalar version (V8) and the simdutf version (ARM64) have consistent speeds throughout the range, although they are both slightly slower on a per GB/s basis for tiny strings. The simdutf function is nearly 9 times faster than the scalar function.\n\nEach implementation is tested over 100 iterations, with the input data processed multiple times to achieve measurable execution times (at 1 ms). The software uses an event collector to capture both elapsed time and hardware counters, such as CPU cycles and instructions, when available. The throughput is calculated as the input size divided by the best execution time (in nanoseconds), reported in GB/s. Additionally, we compute the error margin as the percentage difference between the average and best execution",
+    "blockRange": [
+      127,
+      132
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "FMOV"
+    ],
+    "text": "| FIGURE 7 units. |  | \\| Throughput on the Apple system for 0 to a million code TABLE 4 \\| Performance metrics for Apple systems at size 1,000,000. |  |  |\n| --- | --- | --- | --- | --- |\n|  |  | V8 |  | arm64 |\n| Error | 0% | 0.1% | 0% | 0.1% |\n| GB/s | 2.2 | 2.2 | 18.9 | 16.3 |\n| ins/byte | 12.0 | 12.0 | 0.9 | 0.9 |\n| ins/cycle | 5.9 | 5.8 | 3.7 | 3.3 |",
+    "blockRange": [
+      133,
+      133
+    ],
+    "page": 11,
+    "table": {
+      "rows": 6,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "FMOV"
+    ],
+    "text": "times, providing a measure of performance stability. We find a low error margin (about 1%).\n\nThe performance results for the Apple and Intel systems are sum- marized in Table 4 and Table 5, respectively. Table 4 shows the throughput (GB/s), instructions per byte, and instructions per cycle for the V8 baseline and the optimized arm64 implemen- tation on the Apple M4 system, under both 0% and 0.1% mis- matched surrogate conditions. The arm64 implementation signif- icantly outperforms the V8 baseline, achieving up to 18.9 GB/s with an error rate of 0% compared to 2.2 GB/s for V8, demon- strating the effectiveness of SIMD optimizations. Table 5 presents similar metrics for the Intel Xeon Gold 6338 system, comparing the V8 baseline with optimized implementations for Ice Lake, Haswell, and Westmere microarchitectures. The Ice Lake imple- mentation achieves the highest throughput at 7.5 GB/s with 0% errors, while the V8 baseline lags at 1.2 GB/s. Across both sys- tems, the optimized implementations exhibit lower instruction counts per byte and higher efficiency, particularly in error-free scenarios, highlighting the benefits of architecture-specific SIMD optimizations. The performance comparison between icelake and haswell kernels, in Table 5, reveals distinct differences in throughput and efficiency on the Intel Xeon Gold 6338 system. The icelake kernel achieves a throughput of 7.5 GB/s at 0% error rate, slightly below Haswell’s 7.8 GB/s under the same condition. However, the icelake kernel demonstrates superior efficiency, with a lower instruction count per byte (0.4 versus haswell’s 0.8) and significantly lower instructions per cycle (1.0 compared to haswell’s 1.8).",
+    "blockRange": [
+      134,
+      135
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 4.1 \\| JavaScript Performance",
+    "blockRange": [
+      136,
+      136
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "4.1 | JavaScript Performance"
+    ],
+    "text": "Our C++ functions have been integrated in the popular Node.js JavaScript runtime engine as of version 25. Prior versions relied",
+    "blockRange": [
+      137,
+      137
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0051",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "4.1 | JavaScript Performance"
+    ],
+    "text": "**TABLE 5 \\| Performance metrics for Intel systems at size 1,000,000.**\n\n<table>\n<tr><th>Error</th><th colspan=\"2\">V8<br>0% 0.1%</th><th colspan=\"2\"><u>Icelake</u><br>0% 0.1%</th><th colspan=\"2\"><u>Haswell</u><br>0% 0.1%</th><th colspan=\"2\"><u>Westmere</u><br>0% 0.1%</th></tr>\n<tr><td>GB/s</td><td>1.2</td><td>1.2</td><td>7.5</td><td>7.4</td><td>7.8</td><td>7.6</td><td>5.8</td><td>5.6</td></tr>\n<tr><td>ins/byte</td><td>13.0</td><td>13.0</td><td>0.4</td><td>0.4</td><td>0.8</td><td>0.8</td><td>2.0</td><td>2.0</td></tr>\n<tr><td>ins/cycle</td><td>5.0</td><td>5.0</td><td>1.0</td><td>1.0</td><td>1.8</td><td>1.8</td><td>3.6</td><td>3.5</td></tr>\n</table>",
+    "blockRange": [
+      138,
+      138
+    ],
+    "page": 11,
+    "table": {
+      "rows": 4,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0052",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "4.1 | JavaScript Performance"
+    ],
+    "text": "<table>\n<tr><th colspan=\"3\">TABLE 6 | Performance in Node.js of the toWellFormed function (random 1024-character string).</th></tr>\n<tr><td>Node.js version</td><td>Apple M4</td><td>Intel Xeon Goald 6338</td></tr>\n</table>",
+    "blockRange": [
+      139,
+      139
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "4.1 | JavaScript Performance"
+    ],
+    "text": "24.13.0\n\n25.5.0\n\n2.9 GiB/s\n\n16 GiB/s\n\n2.0 GiB/s\n\n11 GiB/s\n\na conventional implementation of the toWellFormed function. Using a 1024-character random string made of 5% of low sur- rogate, 5% high surrogate and otherwise filled with ASCII char- acters, we get the results in Table 6.6 Under both systems, we find a five-fold performance gain, consistent with our C++ benchmarks.",
+    "blockRange": [
+      140,
+      146
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0054",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 5 \\| Conclusion",
+    "blockRange": [
+      147,
+      147
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "5 | Conclusion"
+    ],
+    "text": "By leveraging SIMD instructions, our proposed algorithm achieves significant performance improvements over traditional scalar methods, with up to eightfold speedups on ARM NEON and ×64 SSE architectures. Experimental results on Apple M4 and Intel Xeon systems confirm the scalability and effectiveness of our approach, with throughputs reaching 18.9 GB/s on Apple M4 processor and 7.5 GB/s on an Intel Ice Lake processor, along- side reduced instruction counts.\n\nAuthor Contributions\n\nRobert Clausecker: conceptualization, methodology, software, writ- ing – original draft, writing – review and editing. Daniel Lemire: con- ceptualization, methodology, software, investigation (benchmarking), writing – original draft, writing – review and editing.",
+    "blockRange": [
+      148,
+      150
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Funding",
+    "blockRange": [
+      151,
+      151
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Funding"
+    ],
+    "text": "This research was funded by the Natural Sciences and Engineering Research Council of Canada under grant number RGPIN-2024-03787 and by the NHR e. V. Graduate School Programme.",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Conflicts of Interest",
+    "blockRange": [
+      153,
+      153
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Conflicts of Interest"
+    ],
+    "text": "The authors declare no conflicts of interest.",
+    "blockRange": [
+      154,
+      154
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0060",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Data Availability Statement",
+    "blockRange": [
+      155,
+      155
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Data Availability Statement"
+    ],
+    "text": "Data sharing is not applicable to this article as no datasets were generated or analyzed during the current study.",
+    "blockRange": [
+      156,
+      156
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0062",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## Endnotes",
+    "blockRange": [
+      157,
+      157
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "1We make available an online benchmark at https://lemire.github.io/[browserwellformed/.](https://lemire.github.io/browserwellformed/)",
+    "blockRange": [
+      158,
+      158
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0064",
+    "type": "table",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "<table>\n<tr><th>2When the processing is done in-place, the copy is omitted.</th><th></th><th>16. J. Wassenberg, M. Blacher, J. Giesen, and P. Sanders, “Vectorized and</th><th></th></tr>\n<tr><td>3A branching algorithm executes different code paths based on the input</td><td>Performance-Portable Quicksort,” no. 12 (2022): 2684–2699.</td><td></td><td>Software: Practice and Experience 52,</td></tr>\n<tr><td colspan=\"4\">data for a given input size, while a branchless algorithm consistently fol-</td></tr>\n<tr><td>lows the same code path regardless of the data content.</td><td></td><td>17. A. Fog, “Instruction Tables: Lists of Instruction Latencies, Through-</td><td></td></tr>\n<tr><td>4</td><td></td><td>puts and Micro-Operation Breakdowns for Intel, AMD and VIA CPUs,”</td><td></td></tr>\n</table>",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 12,
+    "table": {
+      "rows": 5,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "A companion instruction vst2q_u8 can undo this transformatin on\n\nin Optimization Manuals, vol. 4 (2025), https://agner.org/optimize.\n\nstore, but is not needed here.\n\n5\t18. S. Williams, A. Waterman, and D. Patterson, “Roofline: An Insight- [https://github.com/simdutf/simdutf, commit hash](https://github.com/simdutf/simdutf) dae7a10.\n\nful Visual Performance Model for Multicore Architectures,” Communica-\n\n6[See https://github.com/lemire/browserwellformed for our JavaScript](https://github.com/lemire/browserwellformed) tions of the ACM 52, no. 4 (2009): 65–76, https://doi.org/10.1145/1498765. benchmark code.\t[1498785.](https://doi.org/10.1145/1498765.1498785)\n\n19. D. Johnson, “Apple Microarchitecture Research,” 2023, [https://](https://dougallj.github.io/applecpu/firestorm.html) References\t[dougallj.github.io/applecpu/firestorm.html.](https://dougallj.github.io/applecpu/firestorm.html)\n\n1. M. Davis and M. Suignard, Unicode Technical Report #36: Unicode Secu-",
+    "blockRange": [
+      160,
+      167
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes",
+      "1. M. Davis and M. Suignard, Unicode Technical Report #36: Unicode Secu-"
+    ],
+    "text": "rity Considerations (Unicode Consortium, 2014), accessed August 2026,\n\n[https://www.unicode.org/reports/tr36/.](https://www.unicode.org/reports/tr36/)",
+    "blockRange": [
+      168,
+      169
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "2. NIST National Vulnerability Database, “CVE-2012-2135: Buffer",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes",
+      "2. NIST National Vulnerability Database, “CVE-2012-2135: Buffer"
+    ],
+    "text": "Over-Read in the UTF-16 Decoder of CPython 3.1 Through 3.3” (2012),\n\n[accessed August 2026, https://nvd.nist.gov/vuln/detail/CVE-2012-2135.](https://nvd.nist.gov/vuln/detail/CVE-2012-2135)",
+    "blockRange": [
+      171,
+      172
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "3. J. Keiser and D. Lemire, “Validating UTF-8 in Less Than One Instruc-",
+    "blockRange": [
+      173,
+      173
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes",
+      "3. J. Keiser and D. Lemire, “Validating UTF-8 in Less Than One Instruc-"
+    ],
+    "text": "tion Per Byte,” Software: Practice and Experience 51, no. 5 (2021):\n\n[950–964, https://doi.org/10.1002/spe.2920.](https://doi.org/10.1002/spe.2920)",
+    "blockRange": [
+      174,
+      175
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "4. D. Lemire and W. Muła, “Transcoding Billions of Unicode Characters",
+    "blockRange": [
+      176,
+      176
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0072",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes",
+      "4. D. Lemire and W. Muła, “Transcoding Billions of Unicode Characters"
+    ],
+    "text": "Per Second With SIMD Instructions,” Software: Practice and Experience\n\n52, no. 2 (2022): 555–575, https://doi.org/10.1002/spe.3036.",
+    "blockRange": [
+      177,
+      178
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes"
+    ],
+    "text": "5. M. Schröder, S. Machmeier, S. Maeng, and V. Heuveline, “Validating",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0074",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "Endnotes",
+      "5. M. Schröder, S. Machmeier, S. Maeng, and V. Heuveline, “Validating"
+    ],
+    "text": "CESU-8 Encoded Text Utilising SIMD Instructions,” in Proceedings of the",
+    "blockRange": [
+      180,
+      180
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions"
+    ],
+    "text": "## 2024 13th International Conference on Software and Computer Applica-",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "tions (ACM, 2024), 102–111.\n\n6. R. D. Cameron, “A Case Study in SIMD Text Processing With",
+    "blockRange": [
+      182,
+      183
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "6. R. D. Cameron, “A Case Study in SIMD Text Processing With"
+    ],
+    "text": "Parallel Bit Streams: UTF-8 to UTF-16 Transcoding,” in Proceedings of\n\nthe 13th ACM SIGPLAN Symposium on Principles and Practice of Paral-\n\nlel Programming (ACM, 2008), 91–98, https://doi.org/10.1145/1345206.\n\n[1345222.](https://doi.org/10.1145/1345206.1345222)",
+    "blockRange": [
+      184,
+      187
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0078",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "7. R. Clausecker and D. Lemire, “Transcoding Unicode Characters With",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "7. R. Clausecker and D. Lemire, “Transcoding Unicode Characters With"
+    ],
+    "text": "AVX-512 Instructions,” Software: Practice and Experience 53, no. 12\n\n(2023): 2430–2462.",
+    "blockRange": [
+      189,
+      190
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "8. J. Tarhio, J. Holub, and E. Giaquinta, “Technology Beats Algorithms",
+    "blockRange": [
+      191,
+      191
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "8. J. Tarhio, J. Holub, and E. Giaquinta, “Technology Beats Algorithms"
+    ],
+    "text": "(in Exact String Matching),” Software: Practice and Experience 47, no. 12\n\n(2017): 1877–1885.",
+    "blockRange": [
+      192,
+      193
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "9. F. J. Fiori, W. Pakalén, and J. Tarhio, “Approximate String Matching",
+    "blockRange": [
+      194,
+      194
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "9. F. J. Fiori, W. Pakalén, and J. Tarhio, “Approximate String Matching"
+    ],
+    "text": "With SIMD,” Computer Journal 65, no. 6 (2022): 1472–1488.",
+    "blockRange": [
+      195,
+      195
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "10. T. Chhabra, S. S. Ghuman, and J. Tarhio, “String Searching With Mis-",
+    "blockRange": [
+      196,
+      196
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "10. T. Chhabra, S. S. Ghuman, and J. Tarhio, “String Searching With Mis-"
+    ],
+    "text": "matches Using AVX2 and AVX-512 Instructions,” Information Processing\n\nLetters 189 (2025): 106557.",
+    "blockRange": [
+      197,
+      198
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "11. J. Keiser and D. Lemire, “On-Demand JSON: A Better Way to",
+    "blockRange": [
+      199,
+      199
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "11. J. Keiser and D. Lemire, “On-Demand JSON: A Better Way to"
+    ],
+    "text": "Parse Documents?,” Software: Practice and Experience 54, no. 6 (2024):\n\n1074–1086.",
+    "blockRange": [
+      200,
+      201
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "12. G. Langdale and D. Lemire, “Parsing Gigabytes of JSON Per Second,”",
+    "blockRange": [
+      202,
+      202
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0089",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "12. G. Langdale and D. Lemire, “Parsing Gigabytes of JSON Per Second,”"
+    ],
+    "text": "VLDB Journal 28, no. 6 (2019): 941–960.",
+    "blockRange": [
+      203,
+      203
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "13. R. D. Cameron, K. S. Herdy, and D. Lin, “High Performance XML",
+    "blockRange": [
+      204,
+      204
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "13. R. D. Cameron, K. S. Herdy, and D. Lin, “High Performance XML"
+    ],
+    "text": "Parsing Using Parallel Bit Stream Technology,” in Proceedings of the 2008\n\nConference of the Center for Advanced Studies on Collaborative Research:\n\nMeeting of Minds CASCON ’08 (Association for Computing Machinery,\n\n[2008), https://doi.org/10.1145/1463788.1463811.](https://doi.org/10.1145/1463788.1463811)",
+    "blockRange": [
+      205,
+      208
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0092",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "14. J. Koekkoek and D. Lemire, “Parsing Millions of DNS Records Per",
+    "blockRange": [
+      209,
+      209
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "14. J. Koekkoek and D. Lemire, “Parsing Millions of DNS Records Per"
+    ],
+    "text": "Second,” Software: Practice and Experience 55, no. 4 (2025): 778–788,\n\n[https://doi.org/10.1002/spe.3396.](https://doi.org/10.1002/spe.3396)",
+    "blockRange": [
+      210,
+      211
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0094",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-"
+    ],
+    "text": "15. H. Inoue, “How SIMD Width Affects Energy Efficiency: A Case Study",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "Fixing Ill-Formed UTF-16 Strings With SIMD Instructions",
+      "2024 13th International Conference on Software and Computer Applica-",
+      "15. H. Inoue, “How SIMD Width Affects Energy Efficiency: A Case Study"
+    ],
+    "text": "on Sorting,” in 2016 IEEE Symposium in Low-Power and High-Speed Chips\n\n(COOL CHIPS XIX) (IEEE, 2016), 1–3.\n\n12\tSoftware: Practice and Experience, 2026",
+    "blockRange": [
+      213,
+      215
+    ],
+    "page": 12
+  }
+]

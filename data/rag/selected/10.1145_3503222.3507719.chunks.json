@@ -1,0 +1,1158 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# JSONSki: Streaming Semi-structured Data with Bit-Parallel Fast-Forwarding",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Lin Jiang ljian006@ucr.edu University of California, Riverside USA",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## ABSTRACT",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA",
+      "ABSTRACT"
+    ],
+    "text": "Semi-structured data, such as JSON, are fundamental to the Web and document data stores. Streaming analytics on semi-structured data combines parsing and query evaluation into one pass to avoid generating parse trees. Though promising, its conventional design requires to parse the data stream in detail character by character, which limits the efficiency of streaming analytics.\n\nThis work reveals a wide range of opportunities to fast-forward the streaming over certain data substructures irrelevant to the query evaluation. However, identifying these substructures itself may need detailed parsing. To resolve this dilemma, this work designs a highly bit-parallel solution that intensively utilizes bitwise and SIMD operations to identify the irrelevant substructures during the streaming. It includes a new streaming modelÐrecursive-descent streaming, for an easy adoption of fast-forward optimizations, a conceptÐstructural intervals, for partitioning the data stream, and a group of bit-parallel algorithms implementing various fast-forward cases. The solution is implemented as a JSON streaming framework, called JSONSki. It offers a set of APIs that can be invoked during the streaming to dynamically fast-forward over different cases of irrelevant substructures. Evaluation using real-world datasets and standard path queries shows that JSONSki can achieve significant speedups over the state-of-the-art JSON processing tools while taking a minimum memory footprint.",
+    "blockRange": [
+      3,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## CCS CONCEPTS",
+    "blockRange": [
+      5,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA",
+      "CCS CONCEPTS"
+    ],
+    "text": "- · Computing methodologies → Parallel algorithms; · Soft- ware and its engineering → Parsers; · Information systems → Semi-structured data.",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## KEYWORDS",
+    "blockRange": [
+      7,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Lin Jiang ljian006@ucr.edu University of California, Riverside USA",
+      "KEYWORDS"
+    ],
+    "text": "JSON, Parser, Semi-structured Data, SIMD, Bit-Parallel Algorithm ACM Reference Format:\n\nLin Jiang and Zhijia Zhao. 2022. JSONSki: Streaming Semi-structured Data with Bit-Parallel Fast-Forwarding. In Proceedings of the 27th ACM Interna- tional Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS ’22), February 28 ś March 4, 2022, Lausanne, Switzerland. ACM, New York, NY, USA, 12 pages. [https://doi.org/10.1145/](https://doi.org/10.1145/3503222.3507719) [3503222.3507719](https://doi.org/10.1145/3503222.3507719)\n\n[This work is licensed under a Creative Commons Attribution 4.0 Interna-](http://creativecommons.org/licenses/by/4.0/) [tional License.](http://creativecommons.org/licenses/by/4.0/)\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland © 2022 Copyright held by the owner/author(s).\n\nACM ISBN 978-1-4503-9205-1/22/02.\n\n[https://doi.org/10.1145/3503222.3507719](https://doi.org/10.1145/3503222.3507719)",
+    "blockRange": [
+      8,
+      13
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+    "blockRange": [
+      14,
+      14
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "Figure 1: Geo-referenced Tweet in JSON [51]\n\n{ \"coordinates” : [\n\n40.74118764,-73.9998279\n\n],\n\n”user” : {\n\n\"id” : 6253282\n\n},\n\n”place” : {\n\n“name” : “Manhattan”, “bounding_box” : {\n\n“type” : ”Ploygon”,\n\n“pos” : [\n\n[-74.026675, 40.683935], … ] } } }",
+    "blockRange": [
+      15,
+      26
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 1 INTRODUCTION",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION"
+    ],
+    "text": "Recent years have seen a surge in adopting semi-structured data, like JSON (JavaScript Object Notation) and some of its variants, in the computing infrastructures, ranging from data transfer among loosely-coupled cloud services [12, 21, 25, 52] to the underlying data representation of popular document-based data stores, like MongoDB [44] and Firebase [29], to public data release through open APIs (e.g., data.gov [4]). Thus, the efficiency of semi-structured data processing is getting more critical to many modern software applications that require low data processing latency and strict memory budget. For example, a recent study [41] shows that parsing raw JSON data (using the default Jackson Parser [8] in Spark) can easily dominate the query evaluation time (>80%).\n\nFigure 1 shows some attributes in a JSON Tweet object 1 , which include coordinates, user, and place [51]. Note that the attributes themselves could be objects or arrays. In general, there are two processing schemes for semi-structured data:\n\n• Preprocessing scheme first parses the data stream into some in-memory data structure (typically a tree), then evaluates queries by traversing the data structure. Examples of this scheme include common JSON tools, such as RapidJSON [11], FastJSON [2], Gson [6], and simdjson [40]. Though intuitive, this scheme suffers from a significant upfront delay due to the pre-parsing. Moreover, the parse tree may occupy a large chunk of memory for long data streams.\n\n• Streaming scheme can naturally avoid the above issues by immediately consuming the semi-structured data stream, locating and extracting the data of interests on the fly. For example, JsonSurfer [13] and JPStream [35] evaluate path queries dynamically as they traverse the data stream without generating any in-memory trees. Thus, they only need to scan the data in one pass with a small memory footprint.",
+    "blockRange": [
+      28,
+      31
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION",
+      "• Streaming scheme can naturally avoid the above issues by immediately consuming the semi-structured data stream, locating and extracting the data of interests on the fly. For example, JsonSurfer [13] and JPStream [35] evaluate path queries dynamically as they traverse the data stream without generating any in-memory trees. Thus, they only need to scan the data in one pass with a small memory footprint."
+    ],
+    "text": "1The object is simplified and slightly modified for illustration purpose.\n\n\n![image](images/10.1145_3503222.3507719/image_001.png)\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\tLin Jiang and Zhijia Zhao\n\nDespite its promises, the streaming scheme needs to parse the entire data stream character by character to recognize each token and each syntactical structure (e.g., an object) for query evaluation. This detailed parsing seriously limits the efficiency of streaming. In this work, we ask a key question: is it possible and practical to łfast-forwardž through the data stream to accelerate the processing?\n\nOpportunities. Interestingly, we find that, by leveraging the query and the syntax of semi-structured data, certain data segments could be łirrelevantž to the query evaluation, thus can be fast-forwardedÐ their tokens and syntactical structures need not to be fully examined and the query matching state updates could be bypassed. Consider the JSON object in Figure 1 in a data stream. Assume the query is to find the name of object place (i.e., \\$.place.name), then the following fast-forward opportunities present:",
+    "blockRange": [
+      32,
+      36
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION"
+    ],
+    "text": "• First, the streaming may fast-forward over the first attribute, including its name łcoordinatesž and value, as it is an array, while the query looks for an object (place must be an object as it has an attribute name).\n\n• When it comes to the second attribute, though it is an object, its name (łuserž) fails to match the łplacež in the query, thus the streaming can fast-forward over its valueÐan object.\n\n• After łnamež is matched, the streaming may fast-forward over the remaining attributes of object place, in this case the attribute bounding_box, as attributes in a JSON object cannot share names (no more matches are possible).",
+    "blockRange": [
+      37,
+      39
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION",
+      "• After łnamež is matched, the streaming may fast-forward over the remaining attributes of object place, in this case the attribute bounding_box, as attributes in a JSON object cannot share names (no more matches are possible)."
+    ],
+    "text": "The above cases are for objects in queries. Similar opportunities also exist for arrays. In this work, we systematically explore these opportunities and categorize them into basic groups.\n\nHowever, without a priori knowledge about the input, a naïve way of implementing the above fast-forward ideas still needs to traverse the entire data stream in detail to find out the opportunities and to mark the boundaries of data segments (e.g., an object) for fast-forwarding. This essentially becomes a łchicken-eggž issue.\n\nPracticality. To resolve the issue, we need an alternative yet much faster solution to implementing the fast-forward. For that purpose, we propose a bit-parallel solution that leverages bitwise and SIMD operations to perform the fast-forward actions. It includes i) a new streaming model for integrating the fast-forward optimizationsÐrecursive-descent streaming, ii) an abstraction for partitioning the data stream into basic unitsÐstructural intervals, and iii) a set of bit-parallel algorithms implementing various fast-forward cases.\n\nWith bit-parallel fast-forward, the streaming no longer needs to scan the characters one by one, instead, it processes a word-size of characters all at once. In fact, some recent works, like simdjson [40], Mison [41], and Pison [34], also leverage the bit-parallelism in JSON data processing, but their uses are limited to locating the metacharacters and they all fall into the preprocessing scheme.\n\nBased on the above techniques, a streaming framework for JSON data, called JSONSki, is implemented. It offers a set of bit-parallel fast-forward functions that can be naturally integrated into the streaming analytics. To demonstrate its efficiency, we compared JSONSki with several existing JSON tools using real-world datasets and standard path queries. The results have shown that JSONSki outperforms JPStream [35], a state-of-the-art streaming library, and simdjson [40], a popular SIMD-based parser substantially, in both the large and small record processing scenarios.\n\nobject ::= { } \\| { attributes }\n\nattributes ::= attribute \\| attribute, attributes attribute ::= attribute-name : value\n\narray ::= [ ] \\| [ elements ]\n\nelements ::= element \\| element, elements\n\nelement ::= value\n\nvalue ::= object \\| array \\| primitive\n\nFigure 2: JSON Grammar\n\nIn summary, this work makes a three-fold contribution:",
+    "blockRange": [
+      40,
+      52
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION"
+    ],
+    "text": "• First, it systematically reveals the fast-forward opportunities in the semi-structured data streaming (Section 3).\n\n• Second, it presents a bit-parallel solution for implementing fast-forward optimizations with high-efficiency (Section 4).\n\n• Finally, this work compares the proposed solution with some state-of-the-art JSON data processing tools and confirms its performance superiority (Section 5).",
+    "blockRange": [
+      53,
+      55
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1 INTRODUCTION",
+      "• Finally, this work compares the proposed solution with some state-of-the-art JSON data processing tools and confirms its performance superiority (Section 5)."
+    ],
+    "text": "Next, we provide more background of this work.",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0018",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 2 BACKGROUND",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "2 BACKGROUND"
+    ],
+    "text": "We first introduce the basics of semi-structured data, then present the details of the two basic processing schemes.\n\nSemi-Structured Data. Unlike relational data (stored in tables), semi-structured data do not have to follow a strict schema. In fact, the data is self-contained with its type information, structures, and values, thus exposing more flexibility. There are two major styles of semi-structured data: i) tag-based data, like XML, and ii) programming language-based data, like JSON. The former carries data in a hierarchy of pair tags, such as \\<id>6536\\</id>. XML was popular in the early days of web development. However, recent trends [15, 52] show that it is getting replaced by JSON.\n\nJSON, originated from JavaScript, has a compact format. As Figure 2 shows, it has two basic structures: an objectÐa list of attributes enclosed by a pair of parentheses, such as {\"id\":653, \"name\":\"John\"}, where a colon separates an attribute name and its value, and an arrayÐan ordered list of elements enclosed by a pair of brackets, like [653, \"John\"]. Moreover, an attribute value or an array element itself can be an object or array. Thus, they can form a complex multi-level structure, like the Tweet object in Figure 1. More details of JSON syntax are given by its standard [5]. We refer to the root-level object or array as a JSON record. Depending on the application, a JSON data stream may consist a single large JSON record or a sequence of small records.\n\nQueries. Semi-structured data can be queried with path expressions, which specify the paths from the root of a record to one or multiple object attributes. Since the root (an object or an array) is anonymous, a path query uses a \\$ sign to refer to it. For array-type attributes, the query may carry index constraints. For example, \\$.places[0:2] refers to the first two elements in the places array. To select all array elements, the wildcard ∗ could be used, like \\$.places[∗]. More details about path queries are available in [32].\n\nAs mentioned earlier, to evaluate JSON path queries, there are preprocessing and streaming schemes.\n\nPreprocessing scheme first builds an in-memory data structure for each record, before evaluating queries. For example, most existing\n\nFigure 3: Preprocessing-based Query Evaluation\n\nobj(anonymous) <u>\\$.place.name</u>\n\n“coordinates” “user” <u>“place”</u>\n\n[0] [1] “id” <u>“name”</u> “box”\n\n40.7… -73.9… 625… “Manhattan” “type” “pos”\n\n“Ploygon” …\n\n(a) parse tree\n\n{“coo…”:[4…, -7…], ”user”:{”id”:6…}, ”place”:{“name”:”M…\n\n0000…00100…0000…00000000010000000…000000000010000000000…\n\n0000…00000…0000…00000000000000010…000000000000000000100…\n\n(b) leveled bitmaps\n\n{“coo…”:[4…, -7…], ”user”:{”id”:6…}, ”place”:{<u>“name”</u>:”M…\n\nMATCHED\n\n2 name\n\nplace\t{ 2 state: 3\n\nSTART 1 0 3 ACCEPT { 1\n\nUNMATCHED\tsyntax query\n\nstate machine\tstack stack\n\nFigure 4: Streaming Query Evaluation\n\nJSON tools, such as JSON-C [7], RapidJSON [11], FastJSON [2], Gson [6], and simdjson [40], first build a parse tree, then traverse it top down to evaluate path queries, as illustrated in Figure 3-(a).\n\nInstead of creating a parse tree, Mison [41] and Pison [34] build bitmaps for colons and commas at each level of a JSON record, called leveled bitmaps. The colon bitmap helps locate the object attributes, while the comma bitmap helps find the array elements. Figure 3-(b) shows the colon bitmaps for the top-two levels of a JSON record. With them, the evaluation can quickly traverse the object attributes or array elements to match the query.\n\nRegardless which data structure is constructed, preprocessing scheme introduces a significant delay upfront. Moreover, the built data structure itself may consume memory substantially, especially for data streams with large records.\n\nStreaming scheme avoids the above issues by combining parsing and the query evaluation into a single pass [13, 35]. It immediately consumes the data as it is being traversed and its structures are being parsed. The key idea is to employ two stacks: a query stack for tracking the matching progress at different levels of a record and a syntax stack for recognizing the syntactical structures [35]. Figure 4 illustrates the basic idea. The state machine captures the query’s matching logic. The syntax stack shows the current syntactical level in the record. The query stack shows that it has reached state 2 at the current level. After the token łnamež is consumed, the current state would become 3 (an accept state), indicating a match.\n\nWithout the in-memory data structure construction, streaming evaluation’s efficiency tends to be higher than the preprocessing scheme. However, its existing designs [13, 35] need to scan the\n\n[Key] ∆(q, c, K , ∗) → (δ (q, K ), c, q : ∗) [Val] ∆(q, c, V , q′ : ∗) → (q′, c, ∗)\n\n[Ary-S] ∆(q, c, [, ∗) → (δ (q, [), 0, qc : ∗) [Ary-E] ∆(q, c, ], q′c′ : ∗) → (q′, c′, ∗)\n\n[Com] ∆(q, c, ,, ∗) → (q, c + 1, ∗)\n\nFigure 5: Transition Rules of Query Automaton\n\ninput in detail to recognize every token and syntactical structure in the data stream, which fundamentally limits its efficiency. In the following, we will demonstrate that it is possible to fast-forward through the data stream without comprehensive parsing.",
+    "blockRange": [
+      58,
+      92
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0020",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 3 STREAMING WITH FAST-FORWARDING",
+    "blockRange": [
+      93,
+      93
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "3 STREAMING WITH FAST-FORWARDING"
+    ],
+    "text": "This section first introduces a new basic streaming model, then presents the fast-forward ideas under this model.",
+    "blockRange": [
+      94,
+      94
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0022",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 3.1 Streaming ModelÐRecursive Descent",
+    "blockRange": [
+      95,
+      95
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "3.1 Streaming ModelÐRecursive Descent"
+    ],
+    "text": "The existing design [35] for streaming evaluation of path query is a dual-stack automaton based on 13 transition rules. This formal design makes it less intuitive to integrate various fast-forward ideas which are diverse and ad-hoc by nature. Though it might be possible to do so in theory, the resulted design would be complex and hard to maintain. For these reasons, we propose a new streaming model which is more amenable to the fast-forward optimizations.\n\nThe key to the new model is to employ a recursive-descent parser to drive the query matching automaton. It simplifies the transition rules as the syntax stack becomes a call stack which is automatically managed by the runtime system. Also, fast-forward logic can be easily added into the recursive functions. Next, we describe two major parts: query automaton and recursive-descent streaming.\n\nQuery Automaton. A path expression, like \\$.place.name, can be treated as a regular expression, so that the matching progress can be captured by a finite state machine [30, 35, 46]. Figure 4 shows a four-state machine, where ○1 is the START state, ○3 is the ACCEPT state, and ○0 is the UNMATCHED state. Unlike regular expressions, a path expression needs to be matched according to their levels in the data record, so a stack is needed for holding the current state at each level. Together, they form a pushdown automaton. For queries with array index constraints (like pos[2:4]), a counter will be associated with the state at the corresponding level to match the specified range. More details regarding this conversion can be found in our prior work [35].\n\nThe query automaton consumes five types of tokens: K, V , [, ], and ,, where K is an attribute name, like łplacež, V represents all possible values of an attribute, and the others are metacharacters in JSON. Note that the comma tokens are only those used to separate array elements; the others are filtered out during the streaming.\n\nFigure 5 lists the transition rules of the query automaton, one for each type of tokens, and each rule is in the format:",
+    "blockRange": [
+      96,
+      100
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## ∆(state, counter, token, stack) → (state, counter, stack)",
+    "blockRange": [
+      101,
+      101
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "∆(state, counter, token, stack) → (state, counter, stack)"
+    ],
+    "text": "Rule [Key] says, when an attribute name K is consumed, the automaton pushes the current state q onto the stack (stack elements are separated by colons), then updates the current state based on the state transition δ (q, K). Rule [Val] pops the stack top q′ and\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\tLin Jiang and Zhijia Zhao",
+    "blockRange": [
+      102,
+      103
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0026",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "∆(state, counter, token, stack) → (state, counter, stack)"
+    ],
+    "text": "|  | Algorithm 1 Recursive-Descent Streaming 1: function object() |  |\n| --- | --- | --- |\n| 2: |  | consume(ł{ž, qa.isAccept) /\\* qa: query automaton \\*/ |\n| 3: | if notEmpty() then |  |\n| 4: | while true do |  |\n| 5: |  | attribute = consumeAttrName(qa.isAccept) |\n| 6: | consume(ł:ž, qa.isAccept) |  |\n| 7: |  | qa.transition(attribute) /\\* update query automaton \\*/ |\n| 8: | type = getAttributeType() |  |\n| 9: | switch type do |  |\n| 10: |  | case łobjectž: object() break |\n| 11: |  | case łarrayž: array() break |\n| 12: |  | case łprimitivež: primitive() |\n| 13: |  | qa.transition(V) /\\* V denotes all values \\*/ |\n| 14: | if hasMoreAttributes() then |  |\n| 15: |  | consume(ł,ž, qa.isAccept) |\n| 16: | else break |  |\n| 17: 18: | consume(ł}ž, qa.isAccept) 19: function array() |  |\n| 20: | consume(ł[ž, qa.isAccept) |  |",
+    "blockRange": [
+      104,
+      104
+    ],
+    "page": 4,
+    "table": {
+      "rows": 18,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "∆(state, counter, token, stack) → (state, counter, stack)"
+    ],
+    "text": "21: qa.transition(ł[ž)",
+    "blockRange": [
+      105,
+      105
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "∆(state, counter, token, stack) → (state, counter, stack)"
+    ],
+    "text": "| 22: | if notEmpty() then |  |\n| --- | --- | --- |\n| 23: | while true do |  |\n| 24: | type = getElementType() |  |\n| 25: | switch type do |  |\n| 26: |  | case łobjectž: object() break |\n| 27: |  | case łarrayž: array() break |\n| 28: |  | case łprimitivež: primitive() |\n| 29: | if hasMoreElements() then |  |\n| 30: | qa.transition(ł,ž) |  |\n| 31: |  | consume(ł,ž, qa.isAccept) |\n| 32: | else break |  |\n| 33: | consume(ł]ž, qa.isAccept) |  |",
+    "blockRange": [
+      106,
+      106
+    ],
+    "page": 4,
+    "table": {
+      "rows": 12,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "∆(state, counter, token, stack) → (state, counter, stack)"
+    ],
+    "text": "34: qa.transition(ł]ž, qa.isAccept)\n\nuses it for the current state, upon receiving a value token V . Rules [Ary-S] and [Ary-E] work in a similar way, when brackets are consumed, except for two differences: First, when ł[ž is consumed, [Ary-S] pushes the current counter along with the current state onto the stack, then it resets the counter to zero, indicating the start of a new array. Correspondingly, when ł]ž is consumed, the stack top is popped out, and both the state and counter are reassigned with those values from the stack top. Finally, upon consuming a ł,ž (in an array), rule [Com] simply increments the counter.\n\nNext, we explain how the query automaton can be driven by a recursive-descent parser.\n\nRecursive-Descent Streaming. Recursive-descent parsing utilizes recursive functions to simplify the parser design [43]. It defines a function for each non-terminal in the grammar to recognize the corresponding structure(s). For non-terminals that are recursively defined, their functions naturally become recursive functions.\n\nJSON has are two major non-terminals: object and array, after inlining other non-terminals (see Figure 2). Algorithm 1 presents\n\n34 are about the [Ary-S] and [Ary-E] transitions. Finally, Line 30 corresponds to the [Com] transition. In addition, to output matches, the parser also checks the query automaton for the matching status (qa.isAccept). If it is in the ACCEPT state, the corresponding token would be outputted when it is consumed (e.g., at Line 2 and 5).\n\nWe name the above algorithm recursive-descent streaming. Next, we present the fast-forward ideas under this model.",
+    "blockRange": [
+      107,
+      113
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 3.2 Opportunities for Fast-Forward",
+    "blockRange": [
+      114,
+      114
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "3.2 Opportunities for Fast-Forward"
+    ],
+    "text": "By default, our streaming model processes the input token by token, so every token needs to be recognized and consumed. Moreover, these tokens are fed into the query automaton to make transitions. This actually may not be always necessary. Next, we show a series of cases where the streaming can fast-forward over certain data segmentsÐtheir details need not to be fully examined, including the tokenization and syntactical analysis, not to mention query automaton updates. We next explain the intuitions behind this idea. One intuition is about the data type, which can be inferred from the query, but has not yet been leveraged by the prior streaming model. For example, from \\$.place.name, we can infer that place is an object, as it has an attribute name. By contrast, expression \\$.places[2:4].name implies that places is an array. In this way, we can obtain the type of each attribute name in the path expression, except that at the last level (the inner-most level), which could be of any type. Based on such type information, the streaming may fast-forward over data segments with unmatched types. Besides that, the streaming may also leverage other query information, such as attribute names (e.g., place) and index constraints (e.g., [2:4]) to fast-forward over irrelevant syntactical structures.\n\nNext, we categorize the fast-forward opportunities into five groups based on their intuitions.\n\nG1: Fast-Forward to a Type-Specific Attribute or Element. An object consists of a list of attributes (see Figure 2), and the value of each attribute could be an object, an array, or a primitive. Based on the attribute type inferred from the query, we may fast-forward to the attribute of the matched type, except for the primitive. Because a primitive always appears at the last level of the path expression, thus the inference cannot find out if it is primitive or of other types. As Figure 6-(a) shows, based on the type of interest (an object), the streaming directly fast-forwards to the second attribute.\n\nSimilar scenarios also occur when the streaming traverses an array with elements of heterogeneous types. In this case, it may fast-forward to the element of matched type. Note that for queries with index constraints, we need to make sure that fast-forward does not exceed the specified index range.\n\nG2: Fast-Forward over an Unmatched Attribute Value. For an attribute with matched type, the streaming extracts its name and feeds it to the query automaton to update the matching status. If the automaton fails to make matching progressÐreaching the\n\ntheir functions. Both recursively call to themselves and to each other.\n\nUNMATCHED state (state 0 in Figure 4), it would be unnecessary\n\nThanks to the recursive design, the two functions are easy to followÐ to further examine the attribute value. Depending on its type, the\n\nthey recognize the structures of objects and arrays following their grammar rules. To achieve streaming query evaluation, we embed the query automaton transitions into the recursive descent parsing (highlighted in blue). Line 7 and 13 correspond to the [Key] and [Val] transitions in Figure 5, respectively. Similarly, Line 21 and\n\nstreaming may fast-forward over an object, an array, or a primitive. Figure 6-(b) shows an example where the streaming fast-forwards over the value of user, which fails to match łplacež.\n\nG3: Fast-Forward over a Value and Output It. Once the query automaton reaches an ACCEPT state, the streaming would yield\n\ngo over a primitive and output it\n\n“name”\n\n(a)\t(b)\n\ngo to an object attribute go over an object\n\n{“coo…”:[4…, -7…], ”user”:{”id”:6…}, ”place”:{\n\n(e)\n\ngo over two array elements\n\n[{“id”:4…, ”user”:”J…”}, {”id”:3…, ”user”:\n\n(c)\n\n:”M …”, “b…”:{“t…”:”P…”, “p…”:[…]} } … (d)\n\ngo to the end of the current object\n\n}, {”id”:1… \\$[2:4].user\n\n\\$.place.name\n\n”L…”\n\nFigure 6: Examples of Basic Fast-Forward Cases\n\nTable 1: Five Groups of Fast-Forward Functions∗\n\nFunction Description (pos: current streaming position) goToObjAttr() move pos to the start of next object attribute goToAryAttr() move pos to the start of next array attribute goToObjElem() move pos to the start of next object element G1\n\ngoToAryElem() move pos to the start of next array element goToObjElem(K ) move pos · · · object elem. within K elements goToAryElem(K ) move pos · · · array elem. within K elements goOverObj() move pos to the end of next object\n\nG2 goOverAry() move pos to the end of next array goOverPriAttr() move pos to the end of next primitive attribute goOverPriElem() move pos to the end of next primitive element goOverObj(out) output an object and move pos to its end\n\nG3 goOverAry(out) output an array and move pos to its end goOverPriAttr(out) output a prim. attr. and move pos to its end goOverPriElem(out) output a prim. elem. and move pos to its end G4 goToObjEnd() move pos to the end of the current object goOverElem(K ) move pos to the end of next K elements\n\nG5\n\ngoToAryEnd() move pos to the end of the current array\n\n∗This is not a full list of functions; more functions are in Section 4.2.\n\nan output (an attribute value or array element). In this case, the streaming may fast-forward the outputted part; the output details need not to be examined. Figure 6-(c) shows such a case where the query has been fully matched, so the streaming fast-forwards over the matched value and outputs it.\n\nG4: Fast-Forward to the End of Current Object. In an object, once an attribute name is matched, the streaming may fast-forward over all following attributes of this object, as a JSON object cannot own duplicated attribute names, meaning no matches could be found in the remaining attributes. Figure 6-(d) shows a case where the streaming fast-forwards to the end of the object place after a prior attribute name has been matched.\n\nG5: Fast-Forward over Out-of-Range Elements. Finally, some queries may carry array index constraints, like a range [2:4]. They expose opportunities to fast-forward over array elements out of the specified range. Figure 6-(e) shows that the streaming fast-forwards over the first two array elements as the query requests the third and the forth array elements (i.e., [2:4]). Similarly, fast-forward is also possible after the end of the specified range is reached.\n\nTable 1 lists the above fast-forward cases as functions in five groups. Assume a global variable, pos, is kept during the streaming to mark the current position in the input, then fast-forward can be achieved by advancing pos to the corresponding target position. Before showing how these functions can be implemented, we first illustrate how they can be naturally integrated into the streaming.",
+    "blockRange": [
+      115,
+      152
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 3.3 Integration of Fast-Forward Functions",
+    "blockRange": [
+      153,
+      153
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "3.3 Integration of Fast-Forward Functions"
+    ],
+    "text": "Due to space limits, in the following, we use the object() function in the recursive-descent streaming to illustrate the integration of fast-forward functions (see Algorithm 2).\n\nFirst, the query automaton infers the attribute type of interest (Line 3), based on which, the streaming fast-forwards to the attribute of matched type (Line 6-9). If no more type-matched attributes exist, fast-forward reaches the end of the current object, leading to an early return of object() (Line 12). After the query automaton consumes the attribute name (Line 15), if it reaches the UNMATCHED state, it fast-forwards over the attribute value based on its type (Line 17-21). Otherwise, if the query automaton reaches the ACCEPT state, then the outputting-related functions would be called to output the value without examining its details (Line 22-26). Finally, either in the case of ACCEPT or MATCHED (made matching progress), the streaming would fast-forward to the end of the current object (Line 32-33), because only one attribute could be matched at each level.\n\nSimilarly, the fast-forward functions can also be integrated into the array() function in the recursive-descent streaming.\n\nNote that some of the existing JSON parsers provide syntactical validation on the input. The use of fast-forward actions may affect this feature in the sense that the fast-forwarded data segments might not be fully validated due to the nature of fast-forwarding. As shown later, our implementations of fast-forward cases still offer certain validations like the parentheses/brackets pairing.\n\nSo far, we have presented the basic ideas of fast-forward, without showing their implementation details. In fact, the key challenge lies in implementing the fast-forward functions efficiently, which we will address in the next section.",
+    "blockRange": [
+      154,
+      158
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 4 BIT-PARALLEL FAST-FORWARDING",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4 BIT-PARALLEL FAST-FORWARDING"
+    ],
+    "text": "The basic question in implementing the fast-forward functions (e.g., going over an object) is the following:\n\nhow can the target position of fast-forward be identified?\n\nConventionally, this is a parsing problem. For example, to go over an object, the object needs to be recognized first, which requires tokenization and syntactical analysis. If the fast-forward functions are implemented in this way, the only benefit they bring would be skipping some query automaton updates. The main streaming cost, detailed parsing, would remain. To resolve this dilemma, we show a much faster way to implementing fast-forward functionsÐa highly bit-parallel solution, which bypasses the conventional parsing. The keys to this solution include an abstraction for partitioning the semi-structured data stream into basic units, structural intervals, and a counting-based pairing strategy for identifying the nesting levels and boundaries of objects and arrays.\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\n\nAlgorithm 2 Streaming with Fast-Forwarding (Partial)",
+    "blockRange": [
+      160,
+      164
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 1: function object()",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1: function object()"
+    ],
+    "text": "2: consume(ł{ž, qa.isAccept) /\\* qa: query automaton \\*/\n\n3: type_expected = qa.typeExpected() /\\* infer the type \\*/",
+    "blockRange": [
+      166,
+      167
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0038",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1: function object()"
+    ],
+    "text": "| 4: | if notEmpty() then |\n| --- | --- |\n| 5: | while true do |\n| 6: | switch type_expected do /\\* fast-forward \\*/ |\n| 7: | case łobjectž: goToObjAttr() break |\n| 8: | case łarrayž: goToAryAttr() break |\n| 9: | case łunknownž: |",
+    "blockRange": [
+      168,
+      168
+    ],
+    "page": 6,
+    "table": {
+      "rows": 6,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1: function object()"
+    ],
+    "text": "10:\tif hasMoreAttributes() == false then /\\* if object ends \\*/ 11:\tconsume(ł}ž, qa.isAccept)\n\n12:\treturn\n\n13:\tattribute = consumeAttrName(qa.isAccept)\n\n14:\tconsume(ł:ž, qa.isAccept)\n\n15:\tqa.transition(attribute) /\\* update query automaton \\*/\n\n16:\ttype = getAttributeType()",
+    "blockRange": [
+      169,
+      174
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0040",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1: function object()"
+    ],
+    "text": "| 17: | if qa.status == UNMATCHED then |\n| --- | --- |\n| 18: | switch type do |\n| 19: | case łobjectž: goOverObj() break |\n| 20: | case łarrayž: goOverAry() break |\n| 21: | case łprimitivež: goOverPriAttr() |\n| 22: | else if qa.status == ACCEPT then |\n| 23: | switch type do |\n| 24: | case łobjectž: goOverObj(out) break |\n| 25: | case łarrayž: goOverAry(out) break |\n| 26: | case łprimitivež: goOverPriAttr(out) |\n| 27: | else if qa.status == MATCHED then |\n| 28: | switch type do |\n| 29: | case łobjectž: object() break |\n| 30: | case łarrayž: array() break |\n| 31: | case łprimitivež: primitive() |\n| 32: | if qa.status != UNMATCHED then |",
+    "blockRange": [
+      175,
+      175
+    ],
+    "page": 6,
+    "table": {
+      "rows": 16,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "1: function object()"
+    ],
+    "text": "33:\tgoToObjEnd()\n\n34:\tqa.transition(V) /\\* V denotes all values \\*/\n\n35:\tif hasMoreAttributes() then\n\n36:\tconsume(ł,ž, qa.isAccept)\n\n37:\telse break\n\n38: consume(ł}ž, qa.isAccept)",
+    "blockRange": [
+      176,
+      181
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 4.1 Structural Intervals",
+    "blockRange": [
+      182,
+      182
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.1 Structural Intervals"
+    ],
+    "text": "Designing bit-parallel algorithms is notoriously challenging due to the low-level bit-manipulations. This is compounded by the recursive and nested structures of the data stream. To reduce the design complexity, we propose to partition the data stream into some basic data segments.\n\nDefinition 4.1. Given the current streaming position pos and a metacharacter of interest α, the structural interval for α is the sequence of consecutive characters between pos (inclusive) and the following closest α (exclusive).\n\nDepending on the metacharacter of interest, there are different kinds of structural intervals, as demonstrated in Figure 7. Note that pseudo-metacharacters inside strings should be excluded.\n\nA critical property of structural intervals is that they can be constructed and accessed efficiently with bit-parallelism.\n\nBit-Parallel Construction. Given the current streaming position pos, and a metacharacter α, the constructor builds an interval bitmap for characters in the data stream, such that only those bits within the interval are set to 1s, as illustrated by the ł[ž interval bitmap in Figure 8. The size of an interval bitmap is a word, denoted\n\nLin Jiang and Zhijia Zhao\n\nFigure 7: Examples of Structural Intervals\n\npos\n\n{ \"coordinates” : [40.7…, -73.9…], ”user” : {\"id” : 6253282}, … “:” interval\n\n“[” interval\n\n“,” interval\n\n“{” interval",
+    "blockRange": [
+      183,
+      194
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0044",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.1 Structural Intervals"
+    ],
+    "text": "<table>\n<tr><th rowspan=\"3\">pos { \"coordinates” : [40.7…, -73.9…], ”user” : {\"id” : 6253282}, …0111111111111111110000…0 “[” interval bitmap (64-bit)<br>0111111111111111111111…1 1111111111111111111000…0<br>destroyed (64-bit) “{” interval bitmap (64-bit)</th></tr>\n<tr></tr>\n<tr></tr>\n</table>\n\n**Figure 8: Example of Interval Bitmap**",
+    "blockRange": [
+      195,
+      195
+    ],
+    "page": 6,
+    "table": {
+      "rows": 3,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.1 Structural Intervals"
+    ],
+    "text": "as W . For example, on a 64-bit machine, the bitmap consists of 64 bits, representing 64 consecutive characters in the data stream.\n\nIf a structural interval spans multiple words, such as the ł{ž interval in Figure 7, the constructor builds interval bitmaps word by word, as shown in Figure 8. Note that an interval bitmap should be constructed after the prior one has been used and destroyed, to comply with the streaming design.\n\nFunction builtInterval(pos, char) in Algorithm 3 describes the construction process. First, it builds a bitmap for the given metacharacter (Line 3). The basic idea [34, 40, 41] is shown by function builtMetacharBitmap(char). Here, we need to remove all the pseudo-metacharacters. To achieve this, a string bitmap is created (Line 17), then a logic AND is taken between the string bitmap and the raw metacharacter bitmap (Line 20). After this, the constructor marks the start position (Line 4), resets bits up to the start position to 0s (Line 5-6), marks the end position (Line 7), and generates the interval bitmap with a bitmap subtraction (Line 8).\n\nIn addition, Algorithm 3 also presents an alternative constructor, nextInterval(char), for quickly building a series of structural intervals, and function intervalEnd(interval) for obtaining the end position of an interval. The latter uses leading-zero counting instruction to locate the mirrored end position 2, then converts it to the actual end. All the above designs expose bit-parallelism.\n\nNext, we will show how the structural intervals can be leveraged for implementing the fast-forward functions.",
+    "blockRange": [
+      196,
+      200
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 4.2 Fast-Forward Algorithms",
+    "blockRange": [
+      201,
+      201
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "We start with the main design, then present the algorithm in detail for each group of fast-forward functions.\n\nMain Design. Conceptually, the data stream is processed interval by interval to find the target position of fast-forward. However, as an interval may span multiple words, the data stream is actually processed word by word (see Section 4.1). First, every W characters (word size) in the data stream are converted into relevant interval bitmaps. Then, based on these bitmaps, fast-forward employs a\n\n2In fact, a metacharacter bitmap is always created in mirrored way [34 ,40 ,41].\n\nAlgorithm 3 Structural Interval Construction and Access\n\n1: /\\* Build an interval bitmap for a metacharacter \\*/\n\n2: function buildInterval(pos, char)\n\n3: bitmap = buildMetacharBitmap(char)\n\n4: b_start = 1 << pos /\\* mask start position \\*/\n\n5: mask_start = b_startˆ(b_start ś 1) /\\* mask bits up to start \\*/\n\n6: bitmap = bitmap & ∼mask_start /\\* reset bits up to start to 0s \\*/ 7: b_end = bitmap & śbitmap /\\* mask end position \\*/\n\n8: b_interval = b_end ś b_start /\\* create the interval bitmap \\*/\n\n9: return b_interval\n\n10:\n\n11: /\\* Construct the bitmap for a given metacharacter \\*/\n\n12: function buildMetacharBitmap(char)\n\n13: if bitmap_char != null then /\\* to avoid rebuilding \\*/\n\n14: return bitmap_char\n\n15: /\\* construct a bitmap to mask all the characters inside strings \\*/ 16: if bitmap_string == null then\n\n17: bitmap_string = buildStringBitmap() /\\* from [34, 40] \\*/\n\n18: bitmap_char = buildRawCharBitmap(char)\n\n19: /\\* remove metacharacters in strings \\*/\n\n20: bitmap_char = bitmap_char & bitmap_string\n\n21: return bitmap_char\n\n22:\n\n23: /\\* Build an interval bitmap between first two 1s in a bitmap \\*/\n\n24: function nextInterval(char)\n\n25: bitmap = buildMetacharBitmap(char)\n\n26: b_start = bitmap & śbitmap /\\* get rightmost 1 \\*/\n\n27: bitmap = bitmap & (bitmap ś 1) /\\* remove rightmost 1 \\*/\n\n28: b_end = bitmap & śbitmap /\\* get rightmost 1 again \\*/\n\n29: b_interval = (b_end ś b_start) /\\* create the interval bitmask \\*/ 30: return b_interval\n\n31:\n\n32: /\\* Get the position of the end of an interval (i.e., rightmost 1) \\*/\n\n33: function intervalEnd(interval)\n\n34: pos = lzcnt(interval) /\\* position of leftmost 1 \\*/\n\n35: pos = wordSize() ś pos /\\* mirror the position \\*/\n\n36: return pos\n\nFigure 9: Pairing Properties within and across Objects\n\n3 unpaired “{”s 1 “}”\n\n(a) { … [ … { … { … } … { … } … } … ] … } object ends\n\nobject starts\n\ntwo closest “{”s\n\n3 unpaired “{”s\t4 “}”s\n\n(b) … { … { … [ … { … { … } … { … } … } … ] … } … } … { …\n\ntwo closest “{”s\n\ncounting-based pairing strategy to locate the end of an object or array. The strategy is backed up by the following property of JSON: LEMMA 4.2. In a nested JSON object, assume α and β are two closest ł {žs, and the number of ł}žs between them is nclose . Also assume the number of unpaired ł {žs before α, including α, is nopen . Then, based on the pairing between ł {ž and ł }ž, it is obvious that nclose < nopen . A similar conclusion can be drawn for a nested JSON array regarding ł [ž and ł ]ž.\n\nFigure 9-(a) shows an example: between the two closest ł{žs marked on the bottom, nclose = 1, while nopen = 3.\n\nBased on Lemma 4.2, we can infer the following pairing property for a data stream with multiple JSON objects.\n\nAlgorithm 4 G2 Fast-Forward Functions\n\n1: function goOverObj()\n\n2: consume(ł{ž)",
+    "blockRange": [
+      202,
+      252
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0048",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "| 3: | num\\_{ = 1 /\\* number of unpaired \"{\" \\*/ |\n| --- | --- |\n| 4: | while true do |\n| 5: | if interval == null then |\n| 6: | interval = buildInterval(pos,ł{ž) |",
+    "blockRange": [
+      253,
+      253
+    ],
+    "page": 7,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "7: else\n\n8:\tinterval = nextInterval(ł{ž)\n\n9: bitmap\\_} = getMetacharBitmap(ł}ž)\n\n10: bitmap\\_} = bitmap\\_} & interval /\\* get \"}\"s within interval \\*/",
+    "blockRange": [
+      254,
+      257
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0050",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "| 11: | num\\_} = \\_\\_popcnt(bitmap\\_}) /\\* count ł}žs in this interval \\*/ |\n| --- | --- |\n| 12: | if num\\_} < num\\_{ then |\n| 13: | num\\_{ = num\\_{ ś num\\_} + 1 |\n| 14: | else /\\* enough or more ł}žs found \\*/ |\n| 15: | pos = getPosition(bitmap\\_}, num\\_{) /\\* object end \\*/ |\n| 16: 17: | break 18: function goOverPriAttr() |\n| 19: | interval = buildInterval(pos, ł,ž) |\n| 20: | bitmap\\_} = getMetacharBitmap(ł}ž) |\n| 21: | bitmap\\_} = bitmap\\_} & interval |\n| 22: | if bitmap\\_} == 0 then /\\* current object does not end \\*/ |\n| 23: | pos = intervalEnd(interval) |",
+    "blockRange": [
+      258,
+      258
+    ],
+    "page": 7,
+    "table": {
+      "rows": 11,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "24: else\n\n25: pos = getPosition(bitmap\\_}, 1) ś 1\n\nTHEOREM 4.3. Consider an object in a JSON stream, assume α is a ł {ž within the object, and β is its closest next ł {ž. Also assume the number of ł }žs between them is nclose , and the number of unpaired ł {žs in this object before α, including α, is nopen . Then, if nclose ≥ nopen , the object ends between α and β. A similar conclusion can be drawn for a JSON stream with multiple arrays regarding ł [ž and ł ]ž. Figure 9-(b) shows an example: between the two closest ł{žs marked on the bottom, nclose = 4, while nopen = 3. As a result, the object of interest, which is from Figure 9-(a), ends between the two referred ł{žs. In fact, based on the value of nopen , we can locate where the object endsÐthe third ł}ž between the two referred ł{žs. Based on the above insights, we first discuss the algorithm for fast-forward functions in G2 group, then move to the discussions of algorithms for other function groups.\n\nAlgorithms of G2 Functions. Algorithm 4 shows the algorithms of two representative functions. Take function goOverObj() as an example. The algorithm first consumes the beginning ł{ž and sets the number of unpaired ł{žs to 1 (Line 2-3). Then, it builds the ł{ž interval (Line 5-8), and counts the number of ł}žs in this interval (Line 9-11). If that is less than the number of unpaired ł{žs so far, the latter would be updated by subtracting the number of ł}žs, plus the new one at the beginning of this interval (Line 13). If there are more ł}žs, the object must end within this interval, and its ending ł}ž should be the num\\_{-th one (Line 15).\n\nThe algorithm for goOverPriAttr() builds a comma interval first (Line 21), then collects the ł}žs within this interval (Line 22-23). If no ł}ž exists in this interval, it sets the streaming position pos with the interval end; otherwise, it moves the pos to the position before the object ends (Line 24-27). The algorithm for goOverAry() and goOverPriElem() can be designed similarly, except that all the occurrences of parentheses are replaced with brackets.\n\nAlgorithms of G1 Functions. Algorithm 5 shows the algorithm of a representative function goToObjAttr(). To fast-forward to an\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\tLin Jiang and Zhijia Zhao",
+    "blockRange": [
+      259,
+      265
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0052",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "|  | Algorithm 5 G1 Fast-Forward Functions 1: function goToObjAttr() /\\* Go to the next attribute \\*/ |\n| --- | --- |\n| 2: | while hasMoreAttributes() do |\n| 3: | interval = buildInterval(pos, ł:ž) |\n| 4: | pos = intervalEnd(interval) + 1 |\n| 5: | type = getAttributeType() |\n| 6: | switch type do |\n| 7: | case łprimitivež: goOverPriAttrs() break |\n| 8: | case łobjectž: break while-loop |\n| 9: 10: | case łarrayž: goOverAry() 11: function goOverPriAttrs() /\\* Go over primitive attributes \\*/ |\n| 12: | interval = buildInterval(pos, ł{ž, ł[ž) |\n| 13: | bitmap\\_} = getMetacharBitmap(ł}ž) |\n| 14: | bitmap\\_} = bitmap\\_} & interval |\n| 15: | if bitmap\\_} == 0 then /\\* object has not ended \\*/ |\n| 16: | pos = intervalEnd(interval) |",
+    "blockRange": [
+      266,
+      266
+    ],
+    "page": 8,
+    "table": {
+      "rows": 14,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "17: else\n\n18: pos = getPosition(bitmap\\_}, 1)\n\nattribute of object-type, the algorithm builds a colon interval to quickly reach the next attribute (Line 3-4). This allows it to check the type of its value without extracting the attribute name (Line\n\n5). If the value is not an object, the algorithm calls a fast-forward function to go over the value. The algorithm stops when it reaches the object-type attribute or the end of the object.\n\nThe algorithms for other G1 functions are similar, except that for going to a type-specific array element, there is no need to construct the colon intervals, and for queries with index constraints, the fast-forward should track a counter to stay within the range.\n\nIn addition, Algorithm 5 also shows an enhanced fast-forward function goOverPriAttrs() to go over some primitive attributes together. The idea is to move as far as possible till it reaches the",
+    "blockRange": [
+      267,
+      272
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0054",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "<table>\n<tr><th></th><th>next ł{ž or ł[ž (Line 12). If the current object has not ended (Line 15), then it has successfully went through these primitive attributes.</th></tr>\n<tr><td colspan=\"2\">Otherwise, it goes to the end of the object (Line 18). A function</td></tr>\n<tr><td></td><td>goOverPriElems() can be implemented similarly to fast-forward</td></tr>\n<tr><td colspan=\"2\">over a sequence of primitive elements in an array.</td></tr>\n</table>",
+    "blockRange": [
+      273,
+      273
+    ],
+    "page": 8,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0055",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "4.2 Fast-Forward Algorithms"
+    ],
+    "text": "Algorithms of G3 Functions. Their algorithms are similar to those for G2 functions, except that they also output the characters that have been fast-forwarded. We can simply embed the outputting statements into the G2 functions at the interval level.\n\nAlgorithm of G4 Function. Function goToObjEnd(), in fact, can be implemented like goOverObj(), because both of them want to reach the end of an object. The only difference is that goToObjEnd() occurs inside an object (between two attributes), while goOverObj() occurs right before an object. By removing the consume(\"{\") at Line 2 in Algorithm 4, we can get the algorithm for goToObjEnd(). Algorithms of G5 Functions. Function goOverElems(K) can be implemented by traversing the comma intervals with an index counter. For each element, a fast-forward function is called based on its type. Function goToAryEnd() can be implemented similarly like goToObjEnd() except that the parenthesis bitmaps are replaced with the bracket bitmaps.\n\nSo far, we have presented the algorithms for all the five groups of fast-forward functions listed in Table 1.\n\nTable 2: Methods in Evaluation\n\nJPStream A state-of-the-art JSON streaming library [35]\n\nRapidJSON A popular conventional JSON parser from Tencent [11]\n\nsimdjson A popular SIMD-based JSON parser [40]\n\nPison A structural index-based JSON preprocessor [34]\n\nJSONSki JSON streaming with bit-parallel fast-forward",
+    "blockRange": [
+      274,
+      282
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0056",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 5 EVALUATION",
+    "blockRange": [
+      283,
+      283
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5 EVALUATION"
+    ],
+    "text": "This section evaluates the proposed streaming with bit-parallel fast-forwarding and compares it with the existing methods.",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0058",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 5.1 Methodology",
+    "blockRange": [
+      285,
+      285
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.1 Methodology"
+    ],
+    "text": "We implemented the fast-forward functions discussed above and the recursive descent streaming in C++. Together, they are referred to as JSONSki. JSONSki supports basic JSONPath notations, including root (ł\\$ž), child operator (ł.ž or ł[]ž), array index (ł[n]ž), index range (ł[m:n]ž), and wildcard (ł\\*ž). One missing operator in the current version is descendant elements (ł..ž), which may limit fast-forward capabilities, as the types of the descendant elements cannot be inferred. We plan to add support for this operator in the future. All the bitwise and SIMD instructions that JSONSki utilizes are commonly available on modern CPUs.\n\nThough JSONSki invokes fast-forward functions based on the path queries, developers may exploit these fast-forward functions for more opportunities in their own JSON analytics.\n\nProcessing Scenarios. We cover two common scenarios of JSON data processing: (i) a single large record; and (ii) a sequence of small records. The second scenario exposes task-level parallelism, while the first scenario does not. All inputs are preloaded into the memory before the processing. Each input with small records is stored in an array, along with an offset array for starting positions.",
+    "blockRange": [
+      286,
+      288
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0060",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.1 Methodology"
+    ],
+    "text": "**Table 3: Feature Comparison among Methods**\n\n|  |  | Processing Speculative | Bitwise |  |\n| --- | --- | --- | --- | --- |\n| Method | Strategy |  | Parallelism Parallelism Fast-forward |  |\n| JPStream | Streaming | ✓ | ś | ś |\n|  | RapidJSON Preprocessing | ś | ś | ś |\n|  | simdjson Preprocessing | ś | ✓ | ś |\n|  | Pison Preprocessing | ✓ | ✓ | ś |\n| JSONSki | Streaming | ś | ✓ | ✓ |",
+    "blockRange": [
+      289,
+      289
+    ],
+    "page": 8,
+    "table": {
+      "rows": 7,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.1 Methodology"
+    ],
+    "text": "Methods. We compare JSONSki with several representative JSON tools: JPStream [35], simdjson [40], RapidJSON [11], and Pison [34]. Tables 2 and 3 list these methods and their relevant features. Note that, though simdjson and Pison use bitwise and SIMD parallelism, their uses are limited to the identification of metacharacters. On the other hand, JPStream and Pison support speculative execution, allowing them to process a single (large) record in parallel. The current design of JSONSki lacks speculation, though we are not aware of any parts of its design prevent it from adopting speculation optimization. In our evaluation, we enable speculation for JPStream and Pison in the single large record processing scenario; many small records can already be processed in parallelÐspeculation only hurts the performance for its extra costs.\n\nJSONSki: Streaming Semi-structured Data with Bit-Parallel Fast-Forwarding\tASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\n\nTable 4: Dataset Statistics\n\nData #objects #arrays #attr #prim. #sub depth\n\nTT 2.39M 2.29M 26.5M 24.3M 150K 11\n\nBB 1.91M 4.88M 40.7M 35.8M 230K 7\n\nGMD 10.3M 43K 29.0M 21.0M 4.44K 9\n\nNSPL 613 3.50M 1.66K 84.2M 1.74M 9\n\nWM 333K 34K 8.19M 9.92K 275K 4\n\nWP 17.3M 6.53M 53.2M 35.0M 137K 12\n\nDatasets. The datasets are collected from real-world applications, including tweets stream from Twitter (TT) developer API [14], product dataset from Best Buy (BB) [1], National Statistics Postcode Lookup (NSPL) dataset from United Kingdom [9], Google Maps Directions (GMD) dataset [3], Walmart (WM) product dataset [10], and Wikipedia (WP) entity dataset [16]. Table 4 lists the structural statistics. For easier comparison, we made each dataset roughly the same sizeÐ1GB. Most datasets are in two formats: one single large record or a series of small records. The column #sub lists the number of small records in each dataset.",
+    "blockRange": [
+      290,
+      300
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0062",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.1 Methodology"
+    ],
+    "text": "**Table 5: JSONPath Queries**\n\n| ID | Query structure | #matches |\n| --- | --- | --- |\n| TT1 | \\$[\\*].en.urls[\\*].url | 88,881 |\n| TT2 | \\$[\\*].text | 150,135 |\n| BB1 | \\$.pd[\\*].cp[1:3].id | 459,332 |\n| BB2 | \\$.pd[\\*].vc[\\*].cha | 8,857 |\n|  | GMD1 \\$[\\*].rt[\\*].lg[\\*].st[\\*].dt.tx | 1,716,752 |\n|  | GMD2 \\$[\\*].atm | 270 |\n|  | NSPL1 \\$.mt.vw.co[\\*].nm | 44 |\n|  | NSPL2 \\$.dt[\\*][\\*][2:4] | 3,509,764 |\n| WM1 | \\$.it[\\*].bmpr.pr | 15,892 |\n| WM2 | \\$.it[\\*].nm | 272,499 |\n| WP1 | \\$[\\*].cl.P150[\\*].ms.pty | 15,603 |\n| WP2 | \\$[10:21].cl.P150[\\*].ms.pty Path Queries. Table 5 lists all the JSONPath queries used in the | 35 |",
+    "blockRange": [
+      301,
+      301
+    ],
+    "page": 9,
+    "table": {
+      "rows": 13,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.1 Methodology"
+    ],
+    "text": "evaluation. For each dataset, we constructed two queries. The last column lists the number of matches. Together, they provide a good coverage of the common path query structures, as well as different levels of complexity and selectivity. Similar query structures have been used for evaluation by the prior work [34, 35, 41].\n\nAll experiments ran on a server with two Intel 2.1GHz Xeon E5-2620 v4 CPUs and 128GB RAM. The CPUs support 64-bit ALU instructions and 256-bit SIMD instruction set. This server runs on CentOS 7 and is installed with G++ 7.4.0. All C++ programs were compiled with ł-O3ž flag.",
+    "blockRange": [
+      302,
+      303
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 5.2 Overall Performance",
+    "blockRange": [
+      304,
+      304
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.2 Overall Performance"
+    ],
+    "text": "We first compare the performance of different methods under the two basic processing scenarios.\n\nPerformance on Single Large Records. First, we evaluated all the\n\nFirst, the results clearly show that JPStream and RapidJSON run significantly slower than the other methods. This is mainly due to the character-by-character processing and the lack of bitwise and SIMD parallelism. By contrast, simdjson, Pison, and JSONSki simultaneously process a batch of characters. In specific, JSONSki runs 12.3× faster than JPStream, confirming the importance of adopting bit-parallelism in semi-structured data streaming.\n\nAmong the methods with bit-parallelism, JSONSki achieves 4.8× speedup over simdjson and 3.1× over Pison, on average. These benefits mainly come from three aspects: First, JSONSki not only utilizes bit-parallelism for identifying metacharacters, but also uses it for locating the boundaries of objects and arrays (see Section 4). Second, JSONSki can fast-forward over a large ratio of the data stream, without examining its details (see Section 3.2). Third, with streaming design, JSONSki consumes the data within the caches. By contrast, both simdjson and Pison need to first construct some data structure (a parse tree or indexing bitmaps) before evaluating the queries. Note that Pison can also skip parsing some parts of the data stream in detail, however, to achieve that, it still needs to build the structural indices for the entire data stream beforehand.\n\nNote that for a single record, JSONSki has to traverse it in serial due to the dependences involved. In comparison, both JPStream and Pison support speculative execution to break dependences. When the speculation is enabled, the results show that the single-threaded JSONSki still beats JPStream with 16 threads by about 28%, but runs slower than Pison with 16 threads by 48%. We expect the slowdown would be addressed after speculation is added to JSONSki.\n\nIn addition, we noticed that JSONSki takes significantly less time (around 0.01s) in two cases: NSPL1 and WP2. It turns out that the queries find all matches in the early part of the data stream, so JSONSki fast-forwards a high ratio of data stream, which will be discussed in detail in Section 5.3.\n\nPerformance on Small Records. Figure 11 reports the execution time in processing a sequence of small records using a single thread. Overall, the performance results are similar to those on the large ones, except that most methods become slightly faster, thanks to the better cache localityÐsmall records may fit into the caches. Note that JSONSki runs a bit longer on average (from 0.40s to 0.41s), due to the exclusion of two cases (NSPL1 and WP2) which are not applicable to the small-record scenario.\n\nFigure 12 reports the time of parallel execution using 16 threads, where each thread is assigned to process one small record each time. The results indicate that JSONSki achieves 9.5× and 3.0× speedups over JPStream and Pison, respectively. Also, comparing with the serial performance (Figure 11), we find that JPStream, Pison, and JSONSki, scale reasonably well on the 16-core machine, realizing speedups of 11.9×, 11.8×, and 10.3×, respectively.\n\nMemory Overhead. The memory cost is also critical to applications of semi-structured data. Figure 13 presents the memory footprints of different methods in processing a large record. For their streaming design, JPStream and JSONSki only take around 1GB (their memory consumption is actually configurable by adjusting the input buffer\n\nmethods on the single large record of each dataset (1GB per record).\n\nFigure 10 reports the total execution time. For preprocessing-based methods, it includes preprocessing and querying time. For JPStream and Pison, Figure 10 also reports their parallel execution time using 16 speculative threads (the same as the #cores).\n\nsize). While the other methods need a substantial amount of extra memory for holding the preprocessing results, like a parse tree (simdjson and RapidJSON) or structural indices (Pison). On average, their memory costs are around 2-3GB.\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\n\nLin Jiang and Zhijia Zhao\n\nRapidJSON JPStream simdjson Pison JSONSki JPStream(16) Pison(16)\t1.92 8\t4.90 6\t5.07 1.24 4\t0.40 0.51\n\nTime (s) 2\t0.27 0\n\nTT1 TT2 BB1 BB2 GMD1 GMD2 NSPL1 NSPL2 WM1 WM2 WP1 WP2 Mean\n\nFigure 10: Performance on a Single Large Record (JPStream(16) and Pison(16) use 16 speculative threads)\n\nRapidJSON JPStream simdjson Pison JSONSki\n\n8\n\n6\t4.54\n\n4.19\n\n4\t1.70 1.41\n\n2\t0.08 0.21\t0.1 Time (s)\t0.41 0\n\nTT1 TT2 BB1 BB2 GMD1 GMD2 NSPL2 WM1 WM2 WP1 Mean\n\nFigure 11: Sequential Performance on a Series of Small Records\n\nJPStream(16) Pison(16) JSONSki(16)\n\n0.8\n\n0.12\n\n0.6\n\n0.38\n\nTime (s) 0.4\n\n0.04\n\n0.2\n\n0\n\nTT1 TT2 BB1 BB2 GMD1 GMD2 NSPL2 WM1 WM2 WP1 Mean\n\nFigure 12: Parallel Performance on a Series of Small Records\n\nRapidJSON simdjson Pison JPStream JSONSki\n\n5000\n\n4000\n\n3000\n\n2000\n\n1000\n\nMemmory (MB)\n\n0\n\nTT1 BB1 GMD1 NSPL1 WM1 WP1 Mean\n\nFigure 13: Memory Footprint Comparison",
+    "blockRange": [
+      305,
+      351
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 5.3 Benefits Breakdown",
+    "blockRange": [
+      352,
+      352
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.3 Benefits Breakdown"
+    ],
+    "text": "To examine the benefits of JSONSki, we define fast-forward ratioÐthe ratio between the characters fast-forwarded and the total data stream length, to estimate the effectiveness of fast-forward. Table 6 reports these ratios under different fast-forward function groups in the scenario of single large record processing.\n\nFirst, as the last column of Table 6 shows, the overall fast-forward ratios for all five groups of functions are very high across all the evaluated queriesÐall above 95%. This confirms the effectiveness of fast-forward in practice. For less than 5% characters that are not fast-forwarded, they are mostly the attribute names and some metacharacters that have to be extracted for the matching purpose. Second, the results reveals the uneven contributions of different fast-forward functions to the overall fast-forward ratio. Non-trivial\n\n(All methods use a single thread)",
+    "blockRange": [
+      353,
+      355
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0068",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.3 Benefits Breakdown"
+    ],
+    "text": "**Table 6: Fast-Forward Ratios by Function Groups**\n\n| Query | G1 | G2 | G3 | G4 | G5∗ | Overall |\n| --- | --- | --- | --- | --- | --- | --- |\n| TT1 | 12.80% | 78.22% | 0.22% | 8.20% | ś | 99.44% |\n| TT2 | 0.00% | 1.17% | 2.28% | 95.62% | ś | 99.07% |\n| BB1 | 14.34% | 0.72% | 0.49% | 82.19% | 0.75% | 98.49% |\n| BB2 | 89.24% | 8.73% | 0.02% | < 0.01% | ś | 97.99% |\n| GMD1 | 13.18% | 0.04% | 1.06% | 83.13% | ś | 97.41% |\n| GMD2 | 0.02% | 99.97% | < 0.01% | 0.00% | ś | 99.99% |\n| NSPL1 | < 0.01% | < 0.01% | < 0.01% | 99.99% | ś | 99.99% |",
+    "blockRange": [
+      356,
+      356
+    ],
+    "page": 10,
+    "table": {
+      "rows": 8,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.3 Benefits Breakdown"
+    ],
+    "text": "NSPL2 83.45% 0.00% 1.55% < 0.01% 10.94% 95.94%",
+    "blockRange": [
+      357,
+      357
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0070",
+    "type": "table",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.3 Benefits Breakdown"
+    ],
+    "text": "| WM1 | 97.97% | 0.13% | 0.01% | 1.66% | ś | 99.77% |\n| --- | --- | --- | --- | --- | --- | --- |\n| WM2 | < 0.01% | 0.33% | 1.90% | 96.56% | ś | 98.79% |",
+    "blockRange": [
+      358,
+      358
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 7
+    }
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.3 Benefits Breakdown"
+    ],
+    "text": "WP1 1.47% 83.08% 0.01% 14.77% ś 99.33% WP2 < 0.01% 0.02% < 0.01% 0.01% 99.96% 99.99% ∗G5 functions are only for queries with index constraints\n\nFigure 14: Scalability Comparison (BB1)\n\n1000 RapidJSON JPStream\toom\n\nsimdjson Pison\n\n100 JSONSki\n\n10\n\n1\n\nExec. Time (s)\n\n0.1\n\n250MB 500MB 1GB 2GB 4GB 8GB 16GB 32GB 72GB Data Stream Size\n\n(Both axes are in log scale; simdjson supports up to 4GB.)\n\ncontributions (> 5%) are bolded in Table 6. For example, under TT1, G2 functions achieve a ratio of 78.22%, while G3 functions only fast-forward over 0.22% of the data. In general, the contributions of functions highly depend on the matching process. Except for G3 functions, all other four groups of fast-forward functions made non-trivial contributions in at least one query. For G3 functions, their effectiveness highly depends on the querying selectivity, as they are designed for outputting. For queries with relatively lower selectivity, their contributions tend to be higher.\n\nJSONSki: Streaming Semi-structured Data with Bit-Parallel Fast-Forwarding\tASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland",
+    "blockRange": [
+      359,
+      371
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0072",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 5.4 Scalability",
+    "blockRange": [
+      372,
+      372
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "5.4 Scalability"
+    ],
+    "text": "Finally, we briefly demonstrate the scalability of JSONSki in terms of input size of a single large record. We constructed a data stream of the BB dataset with its size ranging from 250MB to 72GB (the tested machine has 128GB memory). Figure 14 reports the execution time of different methods under query BB1. The results show that, as the data stream size increases, the execution time of JSONSki tends to grow linearly just like the other methods. In addition, we find that the two processing-based methods (RapidJSON and Pison) failed to scale up to an input of 72GB; both of them suffered from the out-of-memory error. The other processing-based method simdjson only supports JSON records up to 4GB.",
+    "blockRange": [
+      373,
+      373
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0074",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 6 RELATED WORK",
+    "blockRange": [
+      374,
+      374
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "6 RELATED WORK"
+    ],
+    "text": "This section discusses existing work on semi-structured data under three topics: i) character-by-character processing, ii) bit-parallel processing, and iii) fast-forwarding and filtering.\n\nCharacter-by-Character Processing. Most existing works on raw semi-structured data processing follows a character-by-character processing style. For XML querying, existing methods are either based on automata [22, 28, 30, 46, 53], arrays [37], or stacks [26, 38]. Similarly, most existing JSON query evaluators [2, 7 , 8, 11] convert each JSON record into in-memory tree structure before getting the substructure of interests.\n\nHowever, as discussed earlier, preprocessing may introduce an upfront delay and requires extra memory. To address such issues, streaming scheme has been proposed, first for XML data [30, 36, 46] then for JSON data, such as JSONSurfer [13] and JPStream [35]. More details about the streaming design have been provided as background in Section 2.\n\nBit-Parallel Processing. Recently, some works utilize SIMD and bitwise parallelism to accelerate semi-structured data processing. Mison [41] leverages bit-parallelism to create structural indices for a single JSON record. To improve the scalability, Pison [34] proposes customized parallelization techniques (e.g., speculation) to build indices in parallel for a single JSON record. Some of these ideas are inspired by NoDB [18, 19, 33, 39], which builds structural index on raw CSV files. Unlike the above methods, simdjson [40] adopts bitwise processing to speed up the parsing tree generation. All the above methods use bit-parallelism to build in-memory data structures during the preprocessing. By contrast, JSONSki leverages bit-parallelism to accelerate the fast-forward during the streaming. Besides JSON, bitwise parallelism has also been applied for other data processing, like regular expression matching [24], finite-state machine [49], bit-stream processing [48], substring searching [24, 47], XML parsing [42], delimiter-separated data parsing [50], and data processing in some database systems [17, 23, 27, 45].\n\nFast-Forwarding and Filtering. To boost the performance of JSON data processing, Sparser [47] filters out certain JSON records before parsing and querying, based on the substrings appeared in the query. If a JSON record contains no specified substrings, it would be filtered out. Clearly, its effectiveness depends on the query selectivity. If a query can find matches in most records, the filtering only brings limited benefits (or even slows it down). Note that this filtering is orthogonal to the fast-forward in this work. The former\n\nis inter-record and is unaware of the record structure, while the latter is intra-record and is based on the record structure.\n\nAs introduced earlier, Mison [41] and Pison [34] also try to skip some detailed parsing. They achieve this by building structural indices for the entire record beforehand (see Section 2).\n\nFor XML data, some earlier work mentioned fast-forward, but the contexts and the high-level ideas are different from this work. First, XHints [31] proposes to insert artificial łhintsž into the XML data stream to indicate the portions to be fast-forwarded. However, this solution sacrifices the generality, as the łhintsž carry special semantics beyond the XML syntax. Alternatively, Amagasa and others [20] propose to fast-forward XML elements that fail to match the path queries, similar to our G2 functions. To do so, they designed a streamlined parser to fast-forward XML attributes.\n\nThough the above works explored ideas similar to fast-forward, there are several special challenges this work needs to address in the streaming context. First, unlike prior works where bitmaps (indices) are constructed for the entire record step by step, streaming scheme lacks a łglobal viewž Ðit is only aware of the characters that it has already processed. This requires creating bitmaps in the absence of well-defined start and end positions of objects, arrays, and etc. To deal with the łmissing contextsž, we introduced structural intervals, which are essentially partial bitmaps with varying lengths.\n\nSecond, in the preprocessing scheme, the bitmaps (indices) are complete, which makes the fast-forward straightforward: jump to a colon (in an object) to match a field or count the commas in an array to match the elements. By contrast, due to the unavailability of the \"global bitmaps\", the fast-forward algorithms in the streaming scheme needs to be customized under different \"partial contexts\"Ðas shown by the diversity of fast-forward functions in this work.\n\nAt last, it is non-trivial to integrate the fast-forward ideas into the existing streaming processor (JPStream) due to its formal design. To fill this gap, this work designed a new streaming model based on recursive-descent parsing to easily adopt fast-forward ideas.",
+    "blockRange": [
+      375,
+      385
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0076",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## 7 CONCLUSION",
+    "blockRange": [
+      386,
+      386
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "7 CONCLUSION"
+    ],
+    "text": "Streaming query evaluation is a promising scheme for processing semi-structured data. However, its conventional design requires to parse the entire data stream in detail. In this work, we reveal a series of opportunities of fast-forward over substructures of the data stream that are irrelevant to the query evaluation. To tap into its full potential, we propose a set of bit-parallel algorithms for realizing different fast-forward cases. Based on these, we developed JSONSki, a new JSON streaming framework. Our evaluation shows that JSONSki is able to fast-forward over 95% of the data stream for common query structures, bringing significant speedups over the existing streaming and non-streaming methods.",
+    "blockRange": [
+      387,
+      387
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0078",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## ACKNOWLEDGMENTS",
+    "blockRange": [
+      388,
+      388
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "We thank all anonymous reviewers for their constructive comments and our shepherd Dr. Linhai Song for his time and efforts in helping with the paper revision. This material is based upon work supported by the National Science Foundation under Grant No. 1751392. Any opinions, findings, and conclusions or recommendations expressed in this material are those of the authors and do not necessarily reflect the views of the National Science Foundation.\n\nASPLOS ’22, February 28 ś March 4, 2022, Lausanne, Switzerland\tLin Jiang and Zhijia Zhao",
+    "blockRange": [
+      389,
+      390
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0080",
+    "type": "heading",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA"
+    ],
+    "text": "## REFERENCES",
+    "blockRange": [
+      391,
+      391
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "Zhijia Zhao zhijia@cs.ucr.edu University of California, Riverside USA",
+      "REFERENCES"
+    ],
+    "text": "[1] [n. d.]. Best Buy Developer API. [https://bestbuyapis.github.io/api-](https://bestbuyapis.github.io/api-documentation/) [documentation/](https://bestbuyapis.github.io/api-documentation/). Retrieved: 2019-05-01.\n\n[2] [n. d.]. A fast JSON parser/generator for Java. [https://github.com/alibaba/fastjson/](https://github.com/alibaba/fastjson/). Retrieved: 2020-05-01.\n\n[3] [n. d.]. Google Map Directions API. [https://developers.google.com/maps/](https://developers.google.com/maps/documentation/directions/start/)[documentation/directions/start/](https://developers.google.com/maps/documentation/directions/start/). Retrieved: 2019-07-01.\n\n[4] [n. d.]. The home of the U.S. Government’s open data. [https://www.data.gov/](https://www.data.gov/). Retrieved: 2019-07-01.\n\n[5] [n. d.]. Introducing JSON. [https://www.json.org/](https://www.json.org/). Retrieved: 2019-07-01.\n\n[6] [n. d.]. A Java serialization/deserialization library to convert Java Objects into JSON and back. [https://github.com/google/gson](https://github.com/google/gson). Retrieved: 2020-05-10.\n\n[7] [n. d.]. JSON-C - A JSON implementation in C. [https://github.com/json-c/json-c/](https://github.com/json-c/json-c/). Retrieved: 2020-05-01.\n\n[8] [n. d.]. Main Portal page for the Jackson project. [https://github.com/FasterXML/](https://github.com/FasterXML/jackson/) [jackson/](https://github.com/FasterXML/jackson/). Retrieved: 2020-05-01.\n\n[9] [n. d.]. National Statistics Postcode Lookup UK. [https://data.gov.uk/dataset/](https://data.gov.uk/dataset/national-statistics-postcode-lookup-uk/) [national-statistics-postcode-lookup-uk/](https://data.gov.uk/dataset/national-statistics-postcode-lookup-uk/)[. Retrieved: 2019-07-01.](https://developer.walmartlabs.com/docs)\n\n[10] [n. d.]. Product Lookup API. [https://developer.walmartlabs.com/docs](https://developer.walmartlabs.com/docs). Retrieved: 2019-05-10.\n\n[11] [n. d.]. RapidJSON. [http://rapidjson.org/](http://rapidjson.org/)[. Retrieved: 2020-05-01.](https://nodejs.dev/)\n\n[12] [n. d.]. Run JavaScript Everywhere. [https://nodejs.dev/](https://nodejs.dev/)[. Retrieved: 2019-07-01.](https://github.com/jsurfer/JsonSurfer/) [13] [[n. d.].](https://github.com/jsurfer/JsonSurfer/) A streaming JsonPath processor in Java. [https://github.com/jsurfer/](https://github.com/jsurfer/JsonSurfer/) [JsonSurfer/](https://github.com/jsurfer/JsonSurfer/). Retrieved: 2020-05-01.\n\n[14] [n. d.]. Twitter Developer API. [https://developer.twitter.com/en/docs/](https://developer.twitter.com/en/docs/). Retrieved: 2019-07-01.\n\n[15] [n. d.]. [Why JSON will continue to push XML out of the pic-](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture) [ture.](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture) [https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture) [xml-out-of-the-picture](https://www.ctl.io/developers/blog/post/why-json-will-continue-to-push-xml-out-of-the-picture). Retrieved: 2019-07-01.\n\n[16] [n. d.]. Wikimedia Miscellaneous Files. [https://archive.org/details/wikidata-json-](https://archive.org/details/wikidata-json-20150202)[20150202](https://archive.org/details/wikidata-json-20150202). Retrieved: 2020-05-20.\n\n[17] Azza Abouzied, Daniel J Abadi, and Avi Silberschatz. 2013. Invisible loading: access-driven data transfer from raw files into database systems. In Proceedings of the 16th International Conference on Extending Database Technology. 1ś10. [18] Ioannis Alagiannis, Renata Borovica, Miguel Branco, Stratos Idreos, and Anastasia Ailamaki. 2012. NoDB: efficient query execution on raw data files. In Proceedings of the 2012 ACM SIGMOD International Conference on Management of Data. 241ś252.\n\n[19] Ioannis Alagiannis, Renata Borovica-Gajic, Miguel Branco, Stratos Idreos, and Anastasia Ailamaki. 2015. NoDB: efficient query execution on raw data files. Commun. ACM 58, 12 (2015), 112ś121.\n\n[20] Toshiyuki Amagasa, Mana Seino, and Hiroyuki Kitagawa. 2013. Energy-efficient XML stream processing through element-skipping parsing. In 2013 24th Interna- tional Workshop on Database and Expert Systems Applications. IEEE, 254ś258. [21] Amazon. 2021. Extracting Data from JSON. [https://docs.aws.amazon.com/athena/](https://docs.aws.amazon.com/athena/latest/ug/extracting-data-from-JSON.html) [latest/ug/extracting-data-from-JSON.html](https://docs.aws.amazon.com/athena/latest/ug/extracting-data-from-JSON.html). Retrieved: 2021-07-01.\n\n[22] Iliana Avila-Campillo, Todd J Green, Ashish Gupta, Makoto Onizuka, Demian Raven, and Dan Suciu. 2002. XMLTK: An XML toolkit for scalable XML stream processing. Database Research Group (CIS) (2002),2.\n\n[23] Spyros Blanas, Kesheng Wu, Surendra Byna, Bin Dong, and Arie Shoshani. 2014. Parallel data analysis directly on scientific file formats. In Proceedings of the 2014 ACM SIGMOD international conference on Management of data. 385ś396.\n\n[24] Robert D Cameron, Thomas C Shermer, Arrvindh Shriraman, Kenneth S Herdy, Dan Lin, Benjamin R Hull, and Meng Lin. 2014. Bitwise data parallelism in regular expression matching. In 2014 23rd International Conference on Parallel Architecture and Compilation Techniques (PACT). IEEE, 139ś150.\n\n[25] [Arijit Chakraborty. [n. d.]. An Introduction to REST and JSON.](https://blogs.oracle.com/cloud-platform/an-introduction-to-rest-and-json) [https://blogs.](https://blogs.oracle.com/cloud-platform/an-introduction-to-rest-and-json) [oracle.com/cloud-platform/an-introduction-to-rest-and-json](https://blogs.oracle.com/cloud-platform/an-introduction-to-rest-and-json). Retrieved: 2019-07-01.\n\n[26] Songting Chen, Hua-Gang Li, Junichi Tatemura, Wang-Pin Hsiung, Divyakant Agrawal, and K Selçuk Candan. 2006. Twig2Stack: bottom-up processing of generalized-tree-pattern queries over XML documents. In Proceedings of the 32nd international conference on Very large data bases. 283ś294.\n\n[27] Yu Cheng and Florin Rusu. 2014. Parallel in-situ data processing with speculative loading. In Proceedings of the 2014 ACM SIGMOD international conference on Management of data. 1287ś1298.\n\n[28] Yanlei Diao, Peter Fischer, Michael J Franklin, and Raymond To. 2002. Yfilter: Efficient and scalable filtering of XML documents. In Data Engineering, 2002. Proceedings. 18th International Conference on. IEEE, 341ś342.\n\n[29] [Chris Esplin. [n. d.]. Firebase Data Modeling.](https://howtofirebase.com/firebase-data-modeling-939585ade7f4) [https://howtofirebase.com/firebase-](https://howtofirebase.com/firebase-data-modeling-939585ade7f4) [data-modeling-939585ade7f4](https://howtofirebase.com/firebase-data-modeling-939585ade7f4). Retrieved: 2019-07-01.\n\n[30] Todd J Green, Gerome Miklau, Makoto Onizuka, and Dan Suciu. 2003. Process- ing XML streams with deterministic automata. In International Conference on Database Theory. Springer, 173ś189.\n\n[31] Akhil Gupta and Sudarshan S Chawathe. 2004. Skipping Streams with XHints. Technical Report.\n\n[32] Stefan Gössner. [n. d.]. JSONPath - XPath for JSON. [http://goessner.net/articles/](http://goessner.net/articles/JsonPath/) [JsonPath/](http://goessner.net/articles/JsonPath/). Retrieved: 2018-07-01.\n\n[33] Stratos Idreos, Ioannis Alagiannis, Ryan Johnson, and Anastasia Ailamaki. 2011. Here are my data files. here are my queries. where are my results?. In Proceedings of 5th Biennial Conference on Innovative Data Systems Research.\n\n[34] Lin Jiang, Junqiao Qiu, and Zhijia Zhao. 2020. Scalable structural index con- struction for JSON analytics. Proceedings of the VLDB Endowment 14,4(2020), 694ś707.\n\n[35] Lin Jiang, Xiaofan Sun, Umar Farooq, and Zhijia Zhao. 2019. Scalable Processing\n\nof Contemporary Semi-Structured Data on Commodity Parallel Processors - A\n\nCompilation-based Approach. In Proceedings of the Twenty-Fourth International\n\nConference on Architectural Support for Programming Languages and Operating\n\nSystems (Providence, RI, USA) (ASPLOS ’19). ACM, New York, NY, USA, 79ś92. [https://doi.org/10.1145/3297858.3304008](https://doi.org/10.1145/3297858.3304008)\n\n[36] Lin Jiang and Zhijia Zhao. 2017. Grammar-aware Parallelization for Scalable\n\nXPath Querying. In Proceedings of the 22nd ACM SIGPLAN Symposium on Princi- ples and Practice of Parallel Programming. 371ś383.\n\n[37] Vanja Josifovski, Marcus Fontoura, and Attila Barta. 2005. Querying XML streams. The VLDB Journal 14, 2 (2005), 197ś210.\n\n[38] Arseny Kapoulkine. [n. d.]. pugixml: a Light-weight, simple and fast XML parser\n\nfor C++ with XPath support. [http://pugixml.org/](http://pugixml.org/). Retrieved: 2019-07-01.\n\n[39] Manos Karpathiotakis, Miguel Branco, Ioannis Alagiannis, and Anastasia Aila- maki. 2014. Adaptive query processing on RAW data. Proceedings of the VLDB Endowment 7, 12 (2014), 1119ś1130.\n\n[40] Geoff Langdale and Daniel Lemire. 2019. Parsing gigabytes of JSON per second. The VLDB Journal 28, 6 (2019), 941ś960.\n\n[41] Yinan Li, Nikos R. Katsipoulakis, Badrish Chandramouli, Jonathan Goldstein, and\n\nDonald Kossmann. 2017. Mison: A Fast JSON Parser for Data Analytics. PVLDB\n\n10, 10 (2017), 1118ś1129. [https://doi.org/10.14778/3115404.3115416](https://doi.org/10.14778/3115404.3115416)\n\n[42] Dan Lin, Nigel Medforth, Kenneth S. Herdy, Arrvindh Shriraman, and Robert D. Cameron. 2012. Parabix: Boosting the efficiency of text processing on commodity\n\nprocessors. In 18th IEEE International Symposium on High Performance Computer\n\nArchitecture, HPCA 2012, New Orleans, LA, USA, 25-29 February, 2012. 373ś384. [https://doi.org/10.1109/HPCA.2012.6169041](https://doi.org/10.1109/HPCA.2012.6169041)\n\n[43] C Louden Kenneth. 1997. Compiler Construction: Principles and Practice. Course\n\nTechnology (1997).\n\n[44] [MongoDB. [n. d.]. MongoDB Extended JSON.](https://docs.mongodb.com/manual/reference/mongodb-extended-json/) [https://docs.mongodb.com/manual/](https://docs.mongodb.com/manual/reference/mongodb-extended-json/) [reference/mongodb-extended-json/](https://docs.mongodb.com/manual/reference/mongodb-extended-json/). Retrieved: 2019-07-01.\n\n[45] Tobias Mühlbauer, Wolf Rödiger, Robert Seilbeck, Angelika Reiser, Alfons Kem- per, and Thomas Neumann. 2013. Instant loading for main memory databases. Proceedings of the VLDB Endowment 6, 14 (2013), 1702ś1713.\n\n[46] Peter Ogden, David Thomas, and Peter Pietzuch. 2013. Scalable XML query pro- cessing using parallel pushdown transducers. Proceedings of the VLDB Endowment\n\n6, 14 (2013), 1738ś1749.\n\n[47] Shoumik Palkar, Firas Abuzaid, Peter Bailis, and Matei Zaharia. 2018. Filter Before\n\nYou Parse: Faster Analytics on Raw Data with Sparser. Proceedings of the VLDB\n\nEndowment 11, 11 (2018), 1576ś1589.\n\n[48] Junqiao Qiu, Lin Jiang, and Zhijia Zhao. 2020. Challenging Sequential Bitstream\n\nProcessing via Principled Bitwise Speculation. In Proceedings of the Twenty-Fifth\n\nInternational Conference on Architectural Support for Programming Languages and\n\nOperating Systems. 607ś621.\n\n[49] Junqiao Qiu, Zhijia Zhao, and Bin Ren. 2016. Microspec: Speculation-centric\n\nfine-grained parallelization for FSM computations. In Proceedings of the 2016\n\nInternational Conference on Parallel Architectures and Compilation. 221ś233.\n\n[50] Elias Stehle and Hans-Arno Jacobsen. 2020. ParPaRaw: Massively Parallel Parsing\n\nof Delimiter-Separated Raw Data. Proc. VLDB Endow. 13, 5 (Jan. 2020), 616ś628. [https://doi.org/10.14778/3377369.3377372](https://doi.org/10.14778/3377369.3377372)\n\n[51] Twitter. 2021. Data dictionary: Standard v1.1. [https://developer.twitter.com/en/](https://developer.twitter.com/en/docs/twitter-api/v1/data-dictionary/object-model/geo)[docs/twitter-api/v1/data-dictionary/object-model/geo](https://developer.twitter.com/en/docs/twitter-api/v1/data-dictionary/object-model/geo). Retrieved: 2021-07-01.\n\n[52] TwoBitHistory. [n. d.]. The Rise and Rise of JSON. [https://twobithistory.org/](https://twobithistory.org/2017/09/21/the-rise-and-rise-of-json.html)[2017/09/21/the-rise-and-rise-of-json.html](https://twobithistory.org/2017/09/21/the-rise-and-rise-of-json.html). Retrieved: 2019-07-01.\n\n[53] Ying Zhang, Yinfei Pan, and Kenneth Chiu. 2010. A parallel xpath engine based on\n\nconcurrent NFA execution. In 2010 IEEE 16th International Conference on Parallel\n\nand Distributed Systems. IEEE, 314ś321.",
+    "blockRange": [
+      392,
+      463
+    ],
+    "page": 12
+  }
+]

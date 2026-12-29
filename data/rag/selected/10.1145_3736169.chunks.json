@@ -1,0 +1,650 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Benchmarking WebAssembly for Embedded Systems",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Benchmarking WebAssembly for Embedded Systems"
+    ],
+    "text": "[KONRAD MORON,](https://orcid.org/0009-0001-2506-097X) Computer Science and Mathematics, Hochschule München University of Applied Sciences, Munich, Germany and Technische Universität München, Munich, Germany\n\n[STEFAN WALLENTOWITZ,](https://orcid.org/0000-0003-3182-4929) Computer Science and Mathematics, Hochschule München University of Applied Sciences, Munich, Germany\n\nWebAssembly is a modern, low-level virtual machine with designed for improved application performance in web browsers. Recently, WebAssembly gained interest for its use outside the web, for example as a replace- ment for serverless container runtimes. A number of non-web WebAssembly implementations are actively supported, some of which target microcontrollers, IoT devices, and embedded systems. Such hardware plat- forms have strict resource constraints which may render the usage of WebAssembly impossible or too costly, for example, due to its performance overhead and memory requirements. However, it is currently unclear what performance to expect of WebAssembly on low-resource microcontrollers compared with machine code and alternative application virtual machines. To answer this question, we evaluated the processing overhead and memory characteristics of WebAssembly application virtual machines on microcontrollers, and compared it to native execution, and the established application virtual machines: MicroPython and Lua. Furthermore, we analyzed the feature-set and architecture of the WebAssembly implementations in more detail, and mea- sured the performance impact different runtime features have. We found that WebAssembly, despite its high extensibility and versatility in supported source languages, application paradigms, and target hardware, de- livers very competitive performance. We conclude that WebAssembly can find wider industry usage for em- bedded systems and could replace other more costly or less flexible virtualization techniques, such as Java.\n\nCCS Concepts: • Computer systems organization → Embedded software; • Software and its engineer- ing → Interpreters; Runtime environments; Scripting languages; • General and reference → Evaluation; Additional Key Words and Phrases: Application virtual machine, edge computing, containerization",
+    "blockRange": [
+      1,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference Format:",
+    "blockRange": [
+      5,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference Format:"
+    ],
+    "text": "Konrad Moron and Stefan Wallentowitz. 2025. Benchmarking WebAssembly for Embedded Systems. ACM Trans. Arch. Code Optim. 22, 3, Article 83 (September 2025), 21 pages. https://doi.org/10.1145/3736169",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      7,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "Application development for low-resource embedded systems faces several challenges [36]: Language features, such as scheduling, concurrency, or dynamic memory management, are constrained or unavailable; The hardware/software interface of different embedded systems are heterogeneous, making software non-portable between devices [69]; And ensuring security and safety of a platform is challenging, especially when multiple, potentially interfering programs are\n\nNew Paper, Not an Extension of a Conference Paper.\n\nAuthors’ Contact Information: Konrad Moron, Computer Science and Mathematics, Hochschule München University of\n\nApplied Sciences, Munich, Germany and Technische Universität München, Munich, Bayern, Germany; e-mail: Konrad. moron@tum.de; Stefan Wallentowitz, Computer Science and Mathematics, Hochschule München University of Applied Sciences, Munich, Germany; e-mail: stefan.wallentowitz@hm.edu.\n\n[This work is licensed under a Creative Commons Attribution 4.0 International License.](https://creativecommons.org/licenses/by/4.0) © 2025 Copyright held by the owner/author(s).\n\nACM 1544-3973/2025/09-ART83\n\n[https://doi.org/10.1145/3736169](https://doi.org/10.1145/3736169)\n\nrunning on one device, as most embedded systems do not isolate software faults [37, 50]. Software for datacenters, cloud-platforms, or workstations avoids these challenges partly because of strict standardization and established abstraction layers such as operating systems.\n\nOne option to overcome these challenges are application virtual machines [63]. Application virtual machines execute programs of either a virtual instruction set or source code, each by im- plementing the middleware for translation between the semantics of the underlying hardware and the implemented virtual machine. Application virtual machines increase the flexibility of software development, as they no longer have to account for the differences of heterogeneous target hard- ware [23]. Since programs are executed virtually, applications can be isolated from each other by checking the legality of code at runtime. This effectively prevents unprivileged accesses to memory and other resources, and protects the system from faulty or malicious applications [50]. Applica- tion virtual machines are not widely used on low-resource systems because they incur considerable processing and memory overhead compared with native execution. This can be especially prob- lematic on embedded devices, which may not have the required memory. For example, the virtual machine used on \"Java Cards\", a type of smart card capable of executing Java, is heavily modified compared with established Java implementations, so that it can run on the hardware of a smart card. While being an established industry solution for smart cards, Java Card is not suited as a general framework for arbitrary embedded system applications as it is proprietary and designed for secure elements [49].\n\nWebAssembly (WASM) is a modern, low-level bytecode application virtual machine that is gaining momentum and interest for its use on embedded systems and IoT devices [61, 73]. Appli- cations are written in one of many source languages and compiled to WASM before being executed by a virtual machine. WebAssembly’s low-level semantics allow it to be support a wide variety of source languages and heterogeneous hardware platforms. Being a bytecode-level instruction set that multiple languages can be compiled to, it is similar to the well-known Java virtual machine (JVM) [41]. Java’s higher-level semantics have made it difficult to use on constrained hardware.\n\nThe performance of microcontroller-compatible WebAssembly implementations have not been compared with alternative application virtual machines that also target low-resource microcon- trollers. Furthermore, it is not clear which WebAssembly runtime offers the best performance on embedded systems for typical workloads, and how they should be configured to yield optimal performance regarding memory use and computational speed.\n\nWe address these questions by evaluating the features and performance of available, microcontroller-focused WebAssembly runtimes. We further compare modern WebAssembly in- terpreter runtimes with established application virtual machine interpreters that are targeted at embedded systems, in particular MicroPython [17] and Lua [32]. Finally, we examine binary tran- lation runtime options for WebAssembly, which tackle the tradeoff of portability and performance.",
+    "blockRange": [
+      8,
+      19
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1.1 Structure of This Work",
+    "blockRange": [
+      20,
+      20
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "1.1 Structure of This Work"
+    ],
+    "text": "Section 3 gives an overview of the WebAssembly module model and execution model. Evaluated application virtual machines, which include different WebAssembly implementations and other runtimes, are outlined in Section 4. The interpretation execution modes of each runtime are eval- uated for computational and memory overhead in Section 5. We then take a more detailed look at WebAssembly runtimes on embedded systems and the impact of ahead-of-time (AoT) compila- tion on performance in Section 6. Section 7 concludes our work.",
+    "blockRange": [
+      21,
+      21
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 Related Work",
+    "blockRange": [
+      22,
+      22
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "2 Related Work"
+    ],
+    "text": "Application virtual machines are a well-established technology for executing code with high portability and security. As introduced before, the Java adoption for resource-constraint systems JavaCard has been introduced in 1996. JavaCard is a subset of Java, tailored for smart cards and despite ambitions from the JavaCard Forum to make it a general-purpose platform for the internet of things [1], it has not seen widespread adoption. Embedded Java implementations such as JamaicaVM [2] are targeting very specific use-cases and are generally less well accessible.\n\nAs popular alternatives to Java, Lua, and MicroPython have gained some traction in embedded systems. Lua is a lightweight, embeddable scripting language that is used in a wide range of appli- cations, from embedded systems [20] to game development [33]. MicroPython is a lean implemen- tation of Python 3 for microcontrollers [16] that has seen some popularity in IoT applications [24]. WebAssembly is different in that it is a pure virtual machine, not tied to a specific program- ming language. It is designed to be a universal target for languages like C, C++, Rust, Go, As- semblyScript, and others. While originally designed for the browser environment, WebAssembly has seen adoption in non-web environments [43, 48] and in the last years also on embedded sys- tems [40, 56, 69, 74]. Beyond the application of WebAssembly in IoT deployments and edge com- puting, there is also research on how to improve the performance of WebAssembly interpreters, the code generation [60] and even hardware acceleration [38, 59].\n\nWith the variety of options and the broad availability of open source implementations, it is desireable to have a comparison of WebAssembly runtimes as well as a comparison to established application virtual machines. There has been work on the analysis of MicroPython performance on embedded system [34] and in particular in comparison to natively compiled languages [51], and only very limited comparison of Lua and Micropython [54].\n\nOver the recent years, WebAssembly benchmarking has come to focus, inside the browser [35, 77] and also increasingly outside the browser: Reference [70] characterizes available standalone, i.e., non-web WebAssembly virtual machines and profiles them on high-performance workstation for comparison. Their work is not focused on WASM’s performance and characteristics on embed- ded systems but a general, non-web environment. Reference [29] empirically studies WebAssem- bly binaries gathered from multiple sources. Their work studies real-world WASM binaries for at- tributes such as source language or memory layout. Reference [61] outlines the state of WebAssem- bly on non-web environments, and compares the performance of standalone WebAssembly to web- browser’s execution engines for WASM and JavaScript. Reference [22] analyzes WebAssembly use as a serverless container runtime for low-latency domains such as edge-computing. Reference [28] are benchmarking on mobile/IoT devices, but there mobile/IoT devices are smartphone class with a lot different capabilities and characteristics.\n\nContrary to the state of the art, we provide an extensive comparison of MicroPython, Lua, and WebAssembly for embedded systems with established benchmarks for embedded systems. To our knowledge, there has been no comparable work.",
+    "blockRange": [
+      23,
+      27
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 WebAssembly",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "3 WebAssembly"
+    ],
+    "text": "WebAssembly is a modern binary instruction set for a virtual stack-based machine [73]. It was originally designed as a fast, portable, and small virtual code format for use in web browsers in con- junction with JavaScript. However, it is not restricted to the original use case, as each environment WebAssembly is executed on can provide an API for interaction. For example, web browsers offer an execution environment with functionality for the interoperability of JavaScript with WASM [68]. Similarly, the WebAssembly System Interface (WASI) acts as a general abstraction layer for use in multiple non-web environments [25].\n\nA WebAssembly application consists of a set of modules, all of which declare imported and ex- ported items, such as functions, global variables, tables, and memories. Using exports, a module can make functionality available to the runtime environment, also called the embedder. Using im- ports, a module can interact with the embedder, for example, by opening and writing files using Listing 1: Add.c and Add.wasm.\n\ncorresponding imported functions. Because WebAssembly is a stack-based instruction architec- ture, operations consume their arguments from the stack and push their output to the stack. Note that the stack is implicit, and an execution environment might not use an actual stack for its im- plementation. Next to the stack, WASM modules have byte-addressable vectors called memories, tables that contain values of reference type for indirect dispatch, and per-module global variables that can be modified and read by code. A notable attribute of WASM is that it runs inside a memory- isolated environment and a module’s semantics and structure are type-checked for soundness. For instance, the signature of a function is ensured to match the call site’s assumptions. Unlike most other bytecode formats, all of WASM’s control instructions target well-defined structures, mirror- ing lexical control flow. Upon entering new scopes, such as if/else blocks or loops, new labels get introduced to the execution state. Control flow instructions and branches can then only jump to labels currently in scope, and not to arbitrary bytecode positions. The semantics of each label is based on its lexical environment: For blocks and if/else constructs the label points to the end of each construct, while loops are labeled with the beginning of the loop.\n\nWebAssembly bytecode can be displayed in WebAssembly text format (wat) which formats a module’s abstract syntax as s-expressions. We can convert between WASM bytecode and the text format, the latter being easier for humans to read and work with. A simple C-program with its WASM compilation result formatted in wat is shown in Listing 1.\n\nWebAssembly is not only designed to be platform-independent, but it is also independent of the source language it can be compiled from. This allows for a wide variety of source languages to support WASM compilation and interoperation [13]. WebAssembly’s low-level nature and the absence of garbage collection or a memory model make it more popular as a target for low-level languages like C, rather than for feature-rich, high-level languages [29, 58]. The language agnostic semantics of WebAssembly separate it from interpreted languages. Instead, WASM is an interme- diate format, similar to Java bytecode [41], that can fit the requirements of many source languages and target platforms. Unlike Java bytecode, WebAssembly supports a wider ranger of source lan- guages [13]. The JVM was originally designed for the execution of Java programs and supports high-level constructs such as dynamic dispatch and classes [41]. As a result, popular languages targeting Java bytecode make use of similar, dynamic, or object-oriented features [66]. With the ability to virtualize programs in existing languages, the use cases of WebAssembly overlap with universal virtualization technologies such as containerization and operating systems [46].",
+    "blockRange": [
+      29,
+      33
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Evaluated Runtimes",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "4 Evaluated Runtimes"
+    ],
+    "text": "As motivated earlier, the goal of this work is to evaluate the performance of promising We- bAssembly runtimes for embedded systems and systematically compare them to other established application virtual machines. The baseline for the comparison is native code, and in this work, we, in particular, focus on embedded benchmarks written in C. As our interest is in particular in the properties of application virtual machines, we do not consider other native code runtimes such as TinyGo [4] or Rust for Embedded [7, 57].\n\nFor the selection of the runtimes, we have set a few criteria: The runtimes must be open source, so that we can evaluate their performance and features in a reproducible way. They must be ac- tively maintained, and most importantly must be targeted at baremetal embedded systems to allow for a good portability and to separate the effects from an operating system and the runtime.\n\nBoth [70] and [69] identified five standalone WebAssembly runtimes, and [14] reports the six most popular standalone WebAssembly runtimes. In total, we considered the following WASM application virtual machines for evaluation:\n\nWasmtime: Wasmtime [9] is Bytecode Alliance’s standalone high-performance runtime. It uses\n\nthe Cranelift [8] code generator to emit native machine code. Since Wasmtime does not support ARM-32 or RISC-V, and requires an operating system, we excluded it from our evaluation.\n\nWasmer: Wasmer [71] supports Cranelift, LLVM [42], and a single-pass JiT compiler for the high-performance execution of WebAssembly code. It also requires an operating system and currently only supports x86, aarch64, and RV-64, which are not implemented by most microcontrollers.\n\nWizard: Wizard [65] is a standalone WebAssembly research interpreter. Unfortunately, it is not\n\neasy to retarget it to most embedded systems as it is written in its own language, Virgil, and currently only support x86 targets.\n\nWasm3: Wasm3 [67] is a standalone WASM runtime that supports a wide range of ISA’s, including RISC-V and ARM-32, does not depend on an operating system, and has minimal memory require- ments. It purposefully supports embedded systems and achieves its low memory requirements by opting for a simple interpreter, instead of compiling WebAssembly to native code. We included Wasm3 in our evaluation.\n\nWAMR: WebAssembly Micro Runtime [11] is Bytecode Alliance’s lightweight standalone run- time. It complements Wasmtime by targeting small, low-resource platforms, like embedded sys- tems, IoT- or edge-devices. It offers native compilation features, which can be optionally enabled depending on available resources. Because WAMR can run directly on hardware, with no operat- ing system, and has low resource requirements, we included it in our evaluation. WAMR offers the following execution modes: A fast- and classic-interpreter, AoT-compilation, and fast- as well as llvm-JiT modes. We evaluate both interpreters and AoT-compilation.\n\nWasmEdge: WasmEdge [12] targets cloud, edge- and serverless computing platforms. It is a high-performance runtime that supports just-in-time and AoT compilation to native machine code. It has support for RV64 and Arm, but requires an operating system or microkernel to run. Because WasmEdge does not support running bare-metal on a microcontroller, and requires at least 4GB\n\nof RAM when using a microkernel, we excluded it from evaluation.\n\nWazero: Wazero [64] is a standalone WebAssembly runtime written in Go. While not depending\n\non any external libraries, such as Cranelift or LLVM, Go does not support compiling to bare-metal architectures [26], so we could not evaluate it for embedded systems.\n\nWAVM: WAVM [5] uses LLVM to compile WebAssembly modules to native machine code. It sup- ports Windows, MacOS, and Linux. Because it requires an operating system, we did not include it in our evaluation.\n\nWARDuino: WARDuino [27] is a straight-forward in-place interpreter implementation, which is\n\ninteresting for its debugging capabilities. It self-reports to be 36 times slower than wasm3 [39], which may make it uncompetitive with alternative runtimes.\n\nWasmi: Wasmi [21] is a lightweight WebAssembly interpreter for constrained systems. It is writ- ten in Rust and supports the official WebAssembly C API [72].\n\n83:6",
+    "blockRange": [
+      35,
+      53
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## K. Moron and S. Wallentowitz",
+    "blockRange": [
+      54,
+      54
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0016",
+    "type": "table",
+    "breadcrumb": [
+      "K. Moron and S. Wallentowitz"
+    ],
+    "text": "**Table 1. Runtime Characteristics**\n\n| Application-VM | GitHub Stars | Evaluated Version | Initial Release |\n| --- | --- | --- | --- |\n| Lua | 8.1K | v5.4.4 (0x5d708c3f) | 1993 |\n| MicroPython | 18.5K | v1.20.0 (0x294baf52) | 2014 |\n| Wasm3 | 7K | v0.5.0 (0x772f8f46) | 2020 |\n| WAMR | 4.6K | v1.2.2 (0xf69ff705) | 2019 |\n| WARDuino | 84 | v0.6.1 (0x0c7f92a) | 2022 |\n| Wasmi | 1.7K | v0.40.0 (0xf384f28) | 2018 |",
+    "blockRange": [
+      55,
+      55
+    ],
+    "page": 6,
+    "table": {
+      "rows": 7,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "K. Moron and S. Wallentowitz"
+    ],
+    "text": "Of available standalone WASM runtimes, WAMR, Wasm3, Wasmi, and WARDuino are suitable for embedded systems. Of these, WAMR and Wasm3 are the most widely used and dominate Wasmi and WARDuino in memory usage/execution speed metrics. In addition, we analyzed Lua [30] and MicroPython [16], which are established application virtual machines for microcontrollers [6, 50, 55]. The compared application virtual machines with their exact version used for our evaluation are laid out in Table 1. We compared the performance of all application virtual machines and outline the feature-set, and architecture of selected runtimes in more detail for the reader.\n\nIn the remain of this section, we will provide an overview of the architecture of selected run- times, and discuss their features and limitations. This is useful as a general reference and to under- stand the results of the evaluation in the following sections.",
+    "blockRange": [
+      56,
+      57
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0018",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 WebAssembly Micro Runtime",
+    "blockRange": [
+      58,
+      58
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 WebAssembly Micro Runtime"
+    ],
+    "text": "The WebAssembly Micro Runtime is a standalone WebAssembly implementation by Bytecode Al- liance that targets bare-metal, low resource targets [11]. It is fully compliant to the current We- bAssembly MVP by supporting all specified features. WAMR also supports multiple unspecified and post-MVP features that developers can make use of, making it one of the most versatile run- times for constrained targets. WebAssembly being a recent development, WebAssembly Micro Runtime has a short history with an initial release in 2019, and version 1.0.0 being published in 2022 [11].\n\n4.1.1 Features. Highlights of WAMR’s feature set for the use on embedded systems, especially compared with Wasm3, include [11]:\n\n(1) JiT compilation: Eager- and lazy JiT compilation of WebAssembly functions leveraging LLVM in WAMR’s “llvm-JiT” mode, or a small-footprint “fast-JiT” mode. WAMR supports a tiered JiT, which first executed code using the fast-JiT mode, and concurrently optimizes them with LLVM.\n\n(2) AOT compilation: Allows compiling WebAssembly modules to object files containing native machine code ahead of execution.\n\n(3) Libc bindings: Allows WebAssembly modules to import libc or WASI functions that are im- plemented by the target.\n\n(4) Intermodule dependencies: WAMR automatically resolves imports and exports across loaded modules.\n\n(5) WebAssembly threading support: Implements and resolves pthread or wasi-thread imports.\n\n(6) In Place Execution: AOT modules can be executed from flash storage.\n\n(7) Posix Socket support: WebAssembly modules can import wasi socket functions.\n\n(8) WebAssembly application frameworks: Supplemental frameworks built on top of WAMR for managing and running applications.",
+    "blockRange": [
+      59,
+      68
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 WebAssembly Micro Runtime",
+      "(8) WebAssembly application frameworks: Supplemental frameworks built on top of WAMR for managing and running applications."
+    ],
+    "text": "Fig. 1. WebAssembly Micro Runtime architecture.\n\nThe ability to automatically bind exported WebAssembly functions to the imports of another module provides a mechanism for secure program interaction, as each module is executed within its own sandbox. This effectively allows for secure, automatic inter-program communication with- out the need of an operating system.\n\n4.1.2 Architecture. WebAssembly Micro Runtime splits its internal state into modules, module instances, execution environments, and ancillary data structures [10, 11, 75, 76]. Figure 1 visualizes the most important relations of WAMR’s internals. WebAssembly is executed with reference to an execution environment that owns the current WebAssembly stack. The execution environment references a module instance, that owns instantiated WebAssembly linear memory, functions, and global data. The module instance refers to a loaded WebAssembly module, which owns the com- piled function code, metadata such as exports, imports, and function types. The data owned by a WebAssembly module does not typically change during execution, and it can be shared between multiple module instances. When enabling JiT or AoT support, a WASM module may own the na- tive code generated during compilation. WAMR’s AoT and JiT compiler leverage LLVM to compile WebAssembly modules into machine instructions for any supported backend. WebAssembly Mi- cro Runtime’s architecture allows developers to execute multiple loaded WebAssembly modules, which coexist in memory, concurrently. Figure 1 omits or merges many references between data structures that are present in the actual implementation for brevity.\n\nThe linear memory region owned by a WebAssembly module instance is typically further di- vided into sections according to conventions by the WebAssembly compiler and linker. A linear memory region is typically subdivided into a data region, an auxiliary stack that is used to pass data structures to functions, an optional app heap managed by WAMR should the WebAssembly module not host its own allocator, and the heap owned and managed by the WebAssembly module itself. The layout of memory accessible to WebAssembly applications is further detailed in Figure 2. Whether the app heap or the module’s internal heap is used to allocate dynamic memory depends on how the WebAssembly module was compiled. If developers import native functions from libc, such as malloc, when linking WebAssembly code, WAMR will execute in what we refer to as semihosted mode. In this mode, libc is implemented in native C that will be linked against 83:8",
+    "blockRange": [
+      69,
+      72
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## K. Moron and S. Wallentowitz",
+    "blockRange": [
+      73,
+      73
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "K. Moron and S. Wallentowitz"
+    ],
+    "text": "Dynamic Memory (malloc)\n\nbytes bytes\n\nModule's Linear Memory\n\nApp Heap Module's\n\nData Aux Stack\tlibc Heap\n\n(semihosting) (non-semihosting\n\nWASM\n\nOperand\n\nStack\n\nWAMR Metadata\tCopied during native call Arguments\n\n/Results\n\nWASM Module\n\nInstance\n\nExecution\n\nEnvironment\n\nNative\n\nStack\n\nArguments\n\n/Results\n\nFig. 2. WebAssembly memory layout in WAMR.\n\ncorresponding imports of the WASM module. This has the advantage that memory usage and processing overhead is lowered, but reduces portability of WebAssembly programs, as they are relying on imported functions. When this mode is not used, libc is implemented as WebAssembly bytecode and manages its own heap. In this case, WAMR has to allocate full pages of memory to the module instance, which introduces memory overhead since each page’s length is 64KiB. In semihosted mode, WAMR uses the exported section labels to reduce page length below a multiple of 64KiB, which requires non-spec compliant assumptions about the compiled WASM module. The disadvantage of semihosting is that the module cannot be executed should libc bindings not be available on the embedder.\n\nIn addition to linear memory regions and global data, WebAssembly code is executed using an operand stack that is owned by WAMR’s execution environment. When WebAssembly invokes a native import, or when a native function invokes a WebAssembly export, the arguments are copied between the native- and WebAssembly stack. Note that the execution stack is not neces- sarily structured as described in the WebAssembly specification: when using the interpreter in the’fast’ configuration, the execution stack contains register files that each operation indexes into.",
+    "blockRange": [
+      74,
+      95
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 Discussion",
+    "blockRange": [
+      96,
+      96
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 Discussion"
+    ],
+    "text": "WAMR offers a variety of optional features that make it a compelling choice for use on low-resource systems [69]. Other microcontroller compatible WebAssembly runtimes, like Wasm3 [67], take a more minimalistic approach, only implementing the core WASM feature set, basic WASI bindings, and not supporting JiT or AOT compilation and automatic inter-module dependencies.\n\nAdvanced features of WAMR, especially JiT and AOT compilation, may also undo the security and safety advantages of WebAssembly’s application sandboxing and inherent memory isolation. When using either feature, the runtime no longer interprets virtual WebAssembly instructions but directly executes native code. A malicious or faulty WebAssembly module may compromise the entire system when JiT or AOT compilation is used. Historically, JiT compilers offer a greater attack surface to errors or malicious attacks, and it is difficult to ensure JiT compiled code is properly isolated from the rest of the system [78].\n\nFor example, if WAMR’s native code compiler does not generate proper bounds checking on WebAssembly store instructions, a faulty module could write to another module’s memory and cause it to crash. Developers will not always be able to utilize these features, especially in safety- and security critical domains.\n\n\n![image](images/10.1145_3736169/image_001.png)\n\n\n![image](images/10.1145_3736169/image_002.png)\n\n\n![image](images/10.1145_3736169/image_003.png)\n\nWAMR benefits from the platform- and language independent design of WebAssembly, mak- ing application development very flexible. WebAssembly is designed to suit a variety of target platforms such as web browsers, cloud devices, embedded systems, and more. This is achieved by specifying a low-level instruction set and memory hierarchy that mirrors many native RISC instruction set architectures. Applications from languages such as C, C++, JavaScript, Python, and more, can be compiled to WebAssembly - although language specific features need to be compiled and included in the resulting module or resolved through imports at runtime. WebAssembly vir- tualization on embedded systems allows developers to build applications by combining languages from different domains such as edge computing, compute-heavy tasks, networking, cryptogra- phy, and so on. WebAssembly imposes minimal restrictions on virtualized applications due to its language-agnostic, low level semantics [13].\n\nHowever, WebAssembly can also incur both memory and processing overhead [69]. WASM in- structions perform simple computations, which requires more bytecodes to be executed to com- plete complex tasks and thus incurs a higher interpretation overhead [52]. By not specifying ab- stract language features, WebAssembly modules may need to include their own runtime, such as a memory allocator, which increases module size and memory usage [61]. Lastly, WebAssembly memory regions are allocated in multiples of 64KB: tasks that may require less memory will be executed with unused memory, unless runtime-specific features are used to lower memory region size. Some of these restrictions can be mitigated by WAMR, for example by use of the semihosted mode (see Section 5.2).",
+    "blockRange": [
+      97,
+      104
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 Wasm3",
+    "blockRange": [
+      105,
+      105
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Wasm3"
+    ],
+    "text": "Wasm3 [67] is a standalone WebAssembly interpreter that also targets microcontrollers and embed- ded systems. It can be used in place of WebAssembly Micro Runtime as it also has a small memory footprint, efficient interpreter, and few program dependencies. Wasm3 is largely developed and maintained by one person, who authored over 70% of total GitHub commits.\n\n4.3.1 Features. Wasm3 offers fewer features than WebAssembly Micro Runtime, the author fo- cuses on implementing a very optimized interpreter instead of developing features such as AoT or JiT compilation. Not all WebAssembly core proposals are implemented by Wasm3, 5 out of 8 stan- dardized and finished WebAssembly proposals are not yet implemented, including the reference type extension that allows for function reference manipulation. Despite its philosophy, Wasm3 offers some additional features on top of basic WebAssembly support:\n\n(1) Lightweight codebase: Few dependencies and a tiny codebase make Wasm3 easy to manually extend and modify.\n\n(2) Libc bindings: Wasm3 ships with WASI bindings and implementations of many C library functions that can be dynamically linked at runtime.\n\n(3) Customized interpreter configuration: The interpreter can be configured by adjusting data structures and optimization settings, allowing developers to customize Wasm3 to target hardware.",
+    "blockRange": [
+      106,
+      110
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Wasm3",
+      "(3) Customized interpreter configuration: The interpreter can be configured by adjusting data structures and optimization settings, allowing developers to customize Wasm3 to target hardware."
+    ],
+    "text": "4.3.2 Architecture. Internally, Wasm3 assigns data to M3Runtime, M3Module, and M3Function structs. Wasm3’s API consists of utility functions that take a pointer to either of these opaque structs and modify or extract content. For example, to link a new native function, the host calls m3_LinkRawFunction, providing it with the module to link against. Separating runtime data into structs that are passed via pointers allows the host program to execute WebAssembly code in Fig. 3. Wasm3 architecture.\n\nparallel, similar to WebAssembly Micro Runtime. Since the WebAssembly operand stack is shared between all modules and function invocations belonging to a single M3Runtime, as shown in Figure 3, it is not possible to share WASM memory regions, code, and metadata between parallel host threads as can be done in WAMR. Instead, a new runtime and module would need to be allocated to avoid concurrency errors. As mentioned in Section 4.3.1, Wasm3’s codebase consists of standard C code with relatively little complexity and dependencies. As such, it can be easily used as a base for extension.\n\n4.3.3 Discussion. Wasm3 supports considerably fewer features than WebAssembly Micro Run- time because of the development’s focus on a lightweight, efficient WebAssembly implementation. While this results in lower complexity and a flexible codebase, Wasm3 is not suitable for uses where the full WASM feature set is utilized because of unimplemented core proposals. Systems that consist of multiple components may require an automated, dynamic linking facility such as featured in WAMR. Furthermore, while WASM3’s memory consumption is lower than WAMR’s in the general case, its memory usage is usually higher than WAMR in semihosted configuration, which Wasm3 does not support.",
+    "blockRange": [
+      111,
+      113
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 Lua",
+    "blockRange": [
+      114,
+      114
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Lua"
+    ],
+    "text": "Lua is a lightweight, efficient scripting language that can easily be embedded in C applications, designed and maintained by PUC-Rio [30]. We evaluated the standard Lua runtime in version 5.4, which is straightforward to port to bare-metal C programs. There are other commonly used, alternative Lua implementations such as LuaJIT [47] with their own features, strengths, and weaknesses.\n\nThe Lua runtime executes programs written in the Lua programming language, a dynamically typed, procedural language with support for associative arrays and automatic garbage collection [53]. Lua is an established embedded scripting language with a relatively long history since it’s initial release in 1993 [33] and many real-world uses.\n\n4.4.1 Features. Some highlights of Lua’s feature’s that make it a viable framework for program virtualization on embedded systems includes:\n\n(1) Dynamic loading: Lua supports the dynamic loading of native shared libraries and other modules.\n\n(2) Co-routines: Lua supports co-routines at the language level using cooperative preemption, enabling programs to run concurrently, but not in parallel.\n\n(3) A customizable standard library: The host program can choose what parts of the library to implement and extend it with custom APIs.\n\n(4) Dynamic language features: The Lua language supports a comparatively high level of lan- guage abstraction through facilities such as first class functions, closures, dynamic error handling, associative arrays, and more.\n\n(5) Garbage collection: Lua offers incremental or generational garbage collection for freeing unused memory.",
+    "blockRange": [
+      115,
+      122
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 Lua",
+      "(5) Garbage collection: Lua offers incremental or generational garbage collection for freeing unused memory."
+    ],
+    "text": "Lua’s dynamic features and garbage collection allow developers to develop programs for em- bedded systems without having to keep track of manual memory allocations and de-allocations while being able to rely on preexisting data structures. Dynamic loading and the extensibility of the Lua language by the host allow developers to create domain-specific program environments: If a program is executed on a device with a temperature sensor, its features can be exposed to the code at runtime, and it can reflect on the sensor’s availability. Lua’s co-routines allow for higher throughput execution when yielding on blocking tasks such as I/O.\n\n4.4.2 Architecture. Lua’s execution environment, including global state, code, and temporary values, is owned by a ’lua_State’ pointer. The C host application can manage multiple states and interact with them in parallel, because the Lua implementation is fully reentrant. Using a state, the host environment can load new Lua code and add it to the existing state. By default, loaded Lua programs can access and share all global state, including variables. Lua’s standard library offers a module system for loading Lua and C dependencies at runtime. This is enabled by having shared libraries export Lua-compatible, wrapped functions. Once found, the C shared object files will be linked to the native host program dynamically before adding their function declarations to the Lua environment [53].\n\nWhile Lua 5 uses register files for storing intermediate values instead of a stack, it manages an ancillary stack for data exchange between the native C host functions and Lua code [32]. When Lua calls a native function, all arguments are pushed to the ancillary stack and can be popped or modified by C code. The native function returns values to Lua by pushing them onto the same stack. Throughout Lua’s history, PUC-Rio has reduced the runtime’s dependence on a C standard library, making Lua compatible with any ANSI-C compliant host program. For example, if the host does not support allocation though malloc, the Lua runtime can be provided custom allocation functions to use instead [30].\n\n4.4.3 Discussion. Lua was initially designed as an extension language for host applications, which could embed Lua as a scripting language through by exposing a C API [31]. The language established itself as a popular scripting language to interact with, extend, or otherwise modify larger systems [44]. It is less typical for large, self-contained applications to be entirely written in Lua, although technically possible.\n\nThe design and features of the Lua programming language make it a flexible choice for devel- oping dynamic scripts. The language provides abstractions for powerful data structures such as dictionaries/associative arrays, closures, and exposes mechanisms to overload operators and built- in functions, or to extend custom types. Lua’s runtime provides an efficient C implementation of high-level language features, which reduces the size and overhead of Lua code that heavily relies on such abstractions. Lua programs not relying on complex features may, however, be limited by the increased interpreter’s code size, more complex memory model, and garbage collection.\n\nLua’s design, which emphasizes script development, is not perfectly suited for the development of large systems and applications that are composed of many independently developed units. Be- cause it is dynamically typed, more work is required to test and ensure the correctness of large codebases [45]. Lua also permits code, such as a library or module, to modify the global environ- ment, which includes imported modules and foreign functions [53], which could break existing code by the inclusion of new subsystems or libraries. If developers need to virtualize complex systems, WebAssembly may be a better choice than Lua.",
+    "blockRange": [
+      123,
+      128
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.5 MicroPython",
+    "blockRange": [
+      129,
+      129
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 MicroPython"
+    ],
+    "text": "MicroPython is a small, efficient implementation of Python 3 that targets microcontrollers and other low-resource hardware [16]. MicroPython implements a modified version of the Python 3 programming language and does not provide the entirety of Python’s standard library. As a result, programs must usually be written for, or ported to MicroPython with idiomatic Python programs relying on features unsupported by MicroPython [15]. Nonetheless, MicroPython is one of the most popular choices for executing scripts on constrained devices, having over 6 thousand GitHub forks [17]. With an initial release of v1.0 in 2014, MicroPython sits in between the releases of Lua and WAMR.\n\n4.5.1 Features. Many of MicroPython’s features allows for fine-tuning the runtime with regard to available hardware capabilities and resources by configuring language features. This allows developers to reduce resource usage by restricting MicroPython support to only a subset of its usual Python 3 dialect.\n\n(1) Configurable garbage collection: Garbage collection can be statically enabled or disabled with feature macros and further configured at execution time by Python and C code.\n\n(2) Subset of the Python 3 library: MicroPython ships with support of commonly used Python modules such as io, json, sys, or math, which must be manually enabled.\n\n(3) Dynamic loading of native- and Python modules: MicroPython can load modules from a file system, embedded in the static binary, or over a network connection.\n\n(4) Tunable language implementation: Developers can enable or disable Python language fea- tures with feature macros to tune performance, for instance, disabling unbound integers.",
+    "blockRange": [
+      130,
+      135
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 MicroPython",
+      "(4) Tunable language implementation: Developers can enable or disable Python language fea- tures with feature macros to tune performance, for instance, disabling unbound integers."
+    ],
+    "text": "MicroPython fully manages its memory allocations. The host program initializes the runtime with a pre-allocated array that is then owned by the virtual machine’s custom heap implementation. Both ancillary data structures and Python values are allocated on MicroPython’s heap, so that not calls to ’malloc’ are ever performed. This results on no dynamic memory usage, as visible in Section 5.2, but also requires developers to estimate memory usage in advance.\n\n4.5.2 Architecture. MicroPython (see Figure 4) is not primarily designed as an extension lan- guage to embed in host applications like Lua. Internally, MicroPython keeps its state in a global variable shared between all parts of the runtime. The global state includes the heap and its meta- data, interpreter state such as all loaded modules, the main module, and the currently executing Python thread. The use of Python threads enables concurrent, but not parallel, execution of Python code sharing global data. MicroPython ensures no concurrent execution can cause undefined be- havior by guarding the interpreter with a lock that is shared globally between all Python threads. Unlike WAMR and Lua, which allow the parallel execution of code by creation of separate runtime states or execution environments, the MicroPython runtime cannot be shared between multiple host threads.\n\nPython code can interact with native C code by wrapping C functions in Python modules. The native code must either be statically compiled and included in the binary, or embedded in .mpy files to be loaded at runtime similar to how Python modules are loaded. MicroPython needs to have software support for the current hardware’s ISA, if native code is loaded dynamically as part of precompiled .mpy files, which is currently limited to x86, arm, and xtensa [18]. Plain Python modules can be loaded dynamically, or included statically in the binary image as frozen content.\n\nFig. 4. MicroPython Architecture.\n\n4.5.3 Discussion. MicroPython is an established and widely available runtime for many devel- opment boards and microcontrollers [19]. The GitHub repository includes in-tree ports for dozens of boards with various chips and architectures including the esp32, esp8266, and stm32 families. While its implementation of Python allows for the flexible development of applications by devel- opers with varying experience, it is more complicated to embed in host programs, port to new hardware, and is missing features such as parallel interpreter execution, which runtimes such as WAMR can take advantage of. Likewise, MicroPython limits memory allocation to its own heap, while both Lua and WAMR can be configured at runtime to allocate memory using either mal- loc or custom allocators. Nonetheless, the support for fine-tuning language features by the use of feature macros allows MicroPython to fit devices with varying available resources: On small, low- cost systems basic Python features like unbound integers, iterators, and garbage collection may be disabled to save resources. This of course weakens the advantage of portability that interpretation has over native execution, as end users have to write Python programs with the respective device configuration in mind.",
+    "blockRange": [
+      136,
+      140
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Evaluating Interpreters on Embedded Systems",
+    "blockRange": [
+      141,
+      141
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "5 Evaluating Interpreters on Embedded Systems"
+    ],
+    "text": "In this section, we compare WAMR’s interpreter execution mode and Wasm3 to each other inter- preter introduced in Section 4 with regard to their overhead in both memory consumption and processing speed.",
+    "blockRange": [
+      142,
+      142
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 Methodology",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Methodology"
+    ],
+    "text": "We have chosen the Embench benchmark suite [3] as a representative set of benchmark ker- nels that represent embedded system workload characteristics. Contrary to synthetic benchmarks, those benchmarks expose properties that are characteristic for embedded systems. They are care- fully chosen to represent the workload of embedded systems, including cryptographic, DSP, and AI from the upcoming Embench 2.0 release. Each benchmark is a standalone program that is executed in a loop, and the total execution time is measured and compared.\n\nFig. 5. Static memory usage of embench benchmarks in different interpreters compared with native code.\n\nAs the benchmarks are written in C, we had to transform them to Python and Lua to be compa- rable. For a few benchmarks, it was hard to do this, as they use pointer arithmetic, and we wanted to keep the benchmarks as close to the original as possible. While filtering out the benchmarks that could not be translated, we made sure that the subset still provides a good representation of the suite, in particular with respect to coverage of compute, control-flow, and memory intensity.\n\nEach of the benchmark programs were profiled and all runtime configurations for measuring the following static and runtime characteristics: (i) program text section size, (ii) program data section size, (iii) first run execution delay (includes runtime initialization), (iv) second run execution delay (excludes runtime initialization), (v) native stack usage, and (vi) native libc heap usage.\n\nEach runtime was configured to use the fastest available parameters (no debug functionality etc.), in their default configurations at balanced optimization level -O2 and with the same compiler to ensure that they can be compared; AOT or JiT compilers were not used to execute benchmarks, see Section 6 for an evaluation of WAMR’s AoT feature on target hardware.\n\n5.1.1 Profiling Setup. We executed each benchmark as native code and interpreted by each runtime on an STM32L4R9-DISCO [62] evaluation board. The device features an STM32L4 micro- processor based on the Arm Cortex-M4 core, which supports the Armv7 architecture, can access 512KB of internal SRAM and contains a dedicated floating point unit (FPU). The processor was set to an 80MHz cpu clock configuration. The runtime software was compiled against newlib using the ’arm-eabi-none’ gcc compiler toolchain in ’nosys’ configuration. For recording heap measure- ments, each libc allocation and de-allocation was traced using the Arm’s ITM functionality and sent to the host using a 2.5MHz SWO pin. We disabled memory tracing when capturing execution delay to ensure the results remain unaffected by its overhead. To account for potentially redundant allocations in the second benchmark execution, we only traced memory for runtime initialization and the first code invocation. Benchmarks performing IO, such as fasta, communicated via a 115200 UART connection that was set up using the same initialization procedure for each program. All measurements were generated and recorded using the same middleware in every configuration; we did not rely on debugging- or profiling capabilities included in WAMR, Lua, or MicroPython.",
+    "blockRange": [
+      144,
+      149
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 Results",
+    "blockRange": [
+      150,
+      150
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Results"
+    ],
+    "text": "The first interesting property to compare is the static memory footprint: Figure 5 compares the text- and data segment sizes of each tested configuration for the set of benchmarks: each evalu- ated runtime does not differ much between each benchmark configuration, because most required Fig. 6. Relative execution time of each of the benchmarks in the embench benchmark suite (native = 1.0).\n\n\n![image](images/10.1145_3736169/image_004.png)\n\nFig. 7. Dynamic memory usage of embench benchmarks in different interpreters.\n\ndata- and code comes from the underlying runtime. Since MicroPython’s heap has to be statically allocated, it is included in the resulting data segment’s size. Beside this observation, the data seg- ment size is primarily the bytecode of the virtual machine program. In a setup where multiple programs are executed or programs get larger, the text segment size containing the runtime will still stay constant.\n\nThe execution time in Figure 6 measures the required time to initialize each runtime, load the code, and execute it. The execution of the benchmarks hides the initialization and loading time and it does not have a notable impact. Each of the measurements is relative to the native execution. As clearly visible, the interpreter runtime approach has a significant impact on the execution time of the benchmarks, as expected. Extreme outliers are cut off in the chart for better readability.\n\nIt can be observed that the MicroPython runtime has by far the highest execution delay, while Lua is in the best case comparable to the WAMR classic interpreter, which is an in-place interpreter. But both wasm3 and the WAMR fast interpreter that translate the bytecode to an intermediate representation are faster in all cases.\n\nFinally, Figure 7 shows the dynamic memory usage of each runtime for the benchmarks. The dynamic memory usage is the sum of the stack usage and heap usage. As mentioned earlier, it is small in the case of MicroPython, as the heap is statically pre-allocated in the data segment. It is interesting to note that the WebAssembly runtimes seem to have a low variation in their dynamic memory usage compared with Lua.\n\n83:16",
+    "blockRange": [
+      151,
+      158
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## K. Moron and S. Wallentowitz",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "K. Moron and S. Wallentowitz"
+    ],
+    "text": "**Table 2. Mean Relative Characteristics**\n\n|  | micropython | lua | wasm3 | wamr | wamr-fast |\n| --- | --- | --- | --- | --- | --- |\n| Execution time | 635.99 | 176.04 | 36.86 | 86.29 | 43.34 |\n|  | (σ = 575.52) | (σ = 115.98) | (σ = 7.99) | (σ = 23.36) | (σ = 10.92) |\n| Static memory size | 4.15 | 4.92 | 2.83 | 3.40 | 3.51 |\n|  | (σ = 0.42) | (σ = 0.51) | (σ = 0.24) | (σ = 0.30) | (σ = 0.31) |\n| Dynamic memory usage | 23.81 | 141.33 | 116.86 | 70.45 | 94.88 |\n|  | (σ = 10.88) | (σ = 126.70) | (σ = 34.75) | (σ = 19.02) | (σ = 27.61) |\n| Total memory usage | 4.60 | 8.07 | 5.56 | 4.99 | 5.67 |\n|  | (σ = 0.59) | (σ = 2.41) | (σ = 0.55) | (σ = 0.52) | (σ = 0.54) |",
+    "blockRange": [
+      160,
+      160
+    ],
+    "page": 16,
+    "table": {
+      "rows": 9,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "K. Moron and S. Wallentowitz"
+    ],
+    "text": "To complete the comparison, we calculated the mean and standard deviation of the relative char- acteristics of each runtime, as shown in Table 2: As observed before, MicroPython is the slowest runtime, in an order of magnitude compared with the fastest runtimes. Yet, the memory footprint in terms of total static and dynamic memory usage are the smallest. Lua is faster, but still half as fast as WAMR in classic interpreter mode. wasm3 and WAMR in fast interpreter mode are the fastest at the cost of higher memory usage, but still below the memory usage of Lua.\n\nOverall, WebAssembly delivered good runtime performance in both runtimes, with wasm3 being the best choice. Anyhow, as in the nature of interpreters, the impact on execution time is still significant compared with native execution. An alternative mode as compromise is explored in the remain of this article.",
+    "blockRange": [
+      161,
+      162
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Evaluation of Ahead-of-Time Compilation",
+    "blockRange": [
+      163,
+      163
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "6 Evaluation of Ahead-of-Time Compilation"
+    ],
+    "text": "Another option for WebAssembly runtimes is to compile WebAssembly modules AoT to native code. This approach can reduce the computational overhead significantly while still preserving isolation properties, but at the cost of decreased portability. AoT compilation is independent of compiling the original WebAssembly module with semihosting, so we benchmarked either com- bination of the features. Because Embench manages its own heap, no additional dynamic depen- dencies are introduced when compiling semihosted modules. Realistically, for Embench, the stan- dalone configuration, which compiles libc to WASM, would not be used as it introduces memory overhead without any advantages. We nonetheless included the standalone configuration in our profiling setup for evaluating WAMR’s semihosting features.",
+    "blockRange": [
+      164,
+      164
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0045",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1 Results",
+    "blockRange": [
+      165,
+      165
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Results"
+    ],
+    "text": "Figure 8 shows the static memory usage of the benchmarks in the previously evaluated WebAssem- bly interpreters compared with the AoT compiled WebAssembly and the native code. It can be seen that the AoT compiled WebAssembly has a larger footprint, which is due to the extra code to han- dle calls from the AoT compiled code. The semihosting configuration of WAMR shows how the lack of duplication of libc code reduces the memory footprint.\n\nFigure 9 shows the relative execution time of the benchmarks with the WebAssembly inter- preters and the AoT runtime. The AoT runtime is significantly faster than interpreters. The semi- hosting configuration of WAMR is slightly faster than the standalone configuration in cases with many libc function calls, which seems surprising with compiled code, but is an effect by less han- dling of guarded memory accesses from those functions.\n\nFig. 8. Static memory usage of embench benchmarks in different WebAssembly runtimes compared with native code.\n\nFig. 9. Relative execution time of each of the WebAssembly runtimes (native = 1.0).",
+    "blockRange": [
+      166,
+      169
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "6.1 Results"
+    ],
+    "text": "**Table 3. Mean, Normalized Embench Results**\n\n|  | wamr-aot | wamr-aot-semi |\n| --- | --- | --- |\n| Execution time | 2.39 | 2.19 |\n|  | (σ = 0.72) | (σ = 0.70) |\n| Static memory size | 4.54 | 4.20 |\n|  | (σ = 0.39) | (σ = 0.36) |\n| Dynamic memory usage | 89.54 | 44.16 |\n|  | (σ = 24.70) | (σ = 13.93) |\n| Total memory usage | 6.55 | 5.13 |\n|  | (σ = 0.65) | (σ = 0.42) |",
+    "blockRange": [
+      170,
+      170
+    ],
+    "page": 17,
+    "table": {
+      "rows": 9,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Results"
+    ],
+    "text": "Finally, Table 3 shows the mean results across all benchmarks. While the statistics reveal a significant standard deviation the overhead is down to as low as 70%. On the dynamic memory usage, the AoT compiled without semihosting shows a significant large memory overhead due the separate allocation and data structures inside the WebAssembly modules.\n\n\n![image](images/10.1145_3736169/image_005.png)\n\nSummarized, AoT compilation of WebAssembly modules are an interesting option when tar- geting a low number of different embedded system architectures. But a strict requirement is that the executed code is trusted, as it may circumvent isolation mechanisms otherwise. When both criteria are met, the AoT with semihosting is a compelling setup.",
+    "blockRange": [
+      171,
+      173
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0049",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Discussion",
+    "blockRange": [
+      174,
+      174
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "7 Discussion"
+    ],
+    "text": "WebAssembly is a promising technology for application virtualization on embedded systems. Un- like other application virtual machines, such as Lua or MicroPython, WebAssembly is program- ming language agnostic and offers greater flexibility for application development. WASM allows developers to virtualize existing programs in systems programming languages such as C, Rust, and more, which is enabled by WebAssembly’s low-level semantics. Furthermore, WASM is not a scripting- or extension language like Lua, and supports the idiomatic development of large-scale systems with its support of various programming languages.\n\nDespite the high degree of flexibility and abstraction WASM offers, the performance of low-resource standalone runtimes remains competitive with alternative systems. It is important to consider that the performance of a runtime depends on the features the interpreted program relies on. Programs that make heavy use of features that are natively supported by Python or Lua are likely to have better relative performance on these platforms than those that only perform simple calculations covered by the low-level semantics of WebAssembly. Since applications for embed- ded system’s make less frequent use of high-level features like dynamic dispatch, inheritance, or closures, they are less likely to suffer from such overhead than typical cloud- or workstation ap- plications might.\n\nWe observed that WebAssembly Micro Runtime’s memory overhead is lower than that of Wasm3 while offering equal or better computational performance. In addition, WAMR is more actively maintained at the time of writing, fully implements the WebAssembly specification, and offers extra features such as AoT and JiT compilation. Wasm3’s biggest advantage seems to be its light- weight and simple codebase. Section 6 suggests that the computational performance of executing WebAssembly code can match that of native code when AoT compiled. Memory overhead does re- main a concern in all tested configurations, even slightly increasing with usage of AoT compilation. Embedded systems can make use of importing computationally intensive functions and libc from the host program to reduce memory and processing overhead of WAMR, as observed in Section 5. In conclusion, WebAssembly is a very promising technology for use on low-resource hardware and embedded systems that offers competitive performance compared with alternative applica- tion virtual machines while having greater flexibility. The limitation of this work is in the focus on benchmark kernels. With future work, WebAssembly needs to be evaluated in real time sce- narios of dynamically loadable, autoscaling, and concurrent user- and IoT applications. However, the focus of this work was to provide a systematic comparison of WebAssembly with other inter- preters in the embedded system space along with the comparison of interpreted and AoT compiled WebAssembly code.\n\nThe results indicate that WebAssembly is preferable and in case the embedded system architect trusts the loaded WebAssembly module, they should prefer AoT with semihosting. Otherwise, even WebAssembly interpreters are faster than Micropython or Lua. It has to be noted that the results are based on a single ARM platform and the benchmarks are neither exhaustive and have been ported from C to Python and Lua. While we reviewed the ported code, an optimized code could perform better.\n\n[The source code of this work and all scripts to reproduce the results are available at https://](https://github.com/hm-aemy/wasm-profiling) [github.com/hm-aemy/wasm-profiling.](https://github.com/hm-aemy/wasm-profiling)",
+    "blockRange": [
+      175,
+      179
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      180,
+      180
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "[[1] Java Card Forum. 2018. Java Card for the Internet of Things. Retrieved 2024-10-20 from https://javacardforum.com/](https://javacardforum.com/javacard-for-the-internet-of-things-v2/) [javacard-for-the-internet-of-things-v2/](https://javacardforum.com/javacard-for-the-internet-of-things-v2/)\n\n[[2] aicas GmbH. 2023. JamaicaVM. aicas GmbH. Retrieved 2024-10-20 from https://www.aicas.com/wp/productsservices/](https://www.aicas.com/wp/productsservices/jamaicavm/) [jamaicavm/](https://www.aicas.com/wp/productsservices/jamaicavm/)\n\n[3] David Patterson, Jeremy Bennett, Mary Bennett, Hélène Chelin, David Harris, Jennifer Hellar, William Jones, Konrad Moron, Paolo Savini, Roger Shepherd, Ray Simar, Zachary Susskind, and Stefan Wallentowitz. 2025. Embench IOT 2.0\n\nand DSP 1.0: Modern embedded computing benchmarks. Computer 58, 5 (2025), 37–47. DOI:[10.1109/MC.2024.3511352](https://doi.org/10.1109/MC.2024.3511352) [4] TinyGo Authors. 2024. TinyGo. Retrieved 2024-10-20 from https://tinygo.org/\n\n[[5] Andrew Scheidecker. 2019. WAVM. WAVM organization. Retrieved 2024-05-25 from https://github.com/WAVM/](https://github.com/WAVM/WAVM) [WAVM](https://github.com/WAVM/WAVM)\n\n[6] AspenCore. 2023. Embedded Survey 2023 Research Report. Technical Report. AspenCore. Retrieved 2024-05-20 from [https://www.embedded.com/embedded-survey/](https://www.embedded.com/embedded-survey/)\n\n[7] Abhiram Balasubramanian, Marek S Baranowski, Anton Burtsev, Aurojit Panda, Zvonimir Rakamarić, and Leonid Ryzhyk. 2017. System programming in rust: Beyond safety. In Proceedings of the 16th Workshop on Hot Topics in\n\nOperating Systems. 156–161.\n\n[[8] Bytecode Alliance. 2018. Cranelift. (2018). Retrieved 2024-05-25 from https://github.com/bytecodealliance/wasmtime/](https://github.com/bytecodealliance/wasmtime/tree/main/cranelift) [tree/main/cranelift](https://github.com/bytecodealliance/wasmtime/tree/main/cranelift)\n\n[[9] Bytecode Alliance. 2019. Wasmtime. (2019). Retrieved 2023-04-27 from https://github.com/bytecodealliance/](https://github.com/bytecodealliance/wasmtime) [wasmtime](https://github.com/bytecodealliance/wasmtime)\n\n[[10] Bytecode Alliance. 2023. WAMR Wasm Function Documentation. (2023). Retrieved 2023-05-24 from https://github.](https://github.com/bytecodealliance/wasm-micro-runtime/blob/main/core/iwasm/doc/wasm_function.MD) [com/bytecodealliance/wasm-micro-runtime/blob/main/core/iwasm/doc/wasm_function.MD](https://github.com/bytecodealliance/wasm-micro-runtime/blob/main/core/iwasm/doc/wasm_function.MD)\n\n[[11] Bytecode Alliance. 2023. WebAssembly Micro Runtime. (May 2023). Retrieved 2023-05-24 from https://github.com/](https://github.com/bytecodealliance/wasm-micro-runtime) [bytecodealliance/wasm-micro-runtime](https://github.com/bytecodealliance/wasm-micro-runtime)\n\n[12] Cloud Native Computing Foundation. 2021. WasmEdge. (2021). Retrieved 2024-05-25 from https://wasmedge.org/\n\n[[13] Colin Eberhardt. 2022. The State of WebAssembly 2022. (June 2022). Retrieved 2024-05-25 from https://blog.scottlogic.](https://blog.scottlogic.com/2022/06/20/state-of-wasm-2022.html) [com/2022/06/20/state-of-wasm-2022.html](https://blog.scottlogic.com/2022/06/20/state-of-wasm-2022.html)\n\n[[14] Colin Eberhardt. 2023. The State of WebAssembly 2023. (Oct. 2023). Retrieved 2024-05-25 from https://blog.scottlogic.](https://blog.scottlogic.com/2023/10/18/the-state-of-webassembly-2023.html) [com/2023/10/18/the-state-of-webassembly-2023.html](https://blog.scottlogic.com/2023/10/18/the-state-of-webassembly-2023.html)\n\n[[15] Damien George. 2019. MicroPython Differences to CPython. (2019). Retrieved 2023-05-25 from https://github.com/](https://github.com/micropython/micropython/wiki/Differences) [micropython/micropython/wiki/Differences](https://github.com/micropython/micropython/wiki/Differences)\n\n[16] Damien George. 2023. MicroPython. (2023). Retrieved 2023-05-25 from https://micropython.org/\n\n[[17] Damien George. 2023. MicroPython GitHub Repository. (2023). Retrieved 2023-05-25 from https://github.com/](https://github.com/micropython/micropython) [micropython/micropython](https://github.com/micropython/micropython)\n\n[[18] Damien George. 2023. MicroPython Native Machine Code in .Mpy Files. (July 2023). Retrieved 2023-07-07 from https:](https://docs.micropython.org/en/latest/develop/natmod.html) [//docs.micropython.org/en/latest/develop/natmod.html](https://docs.micropython.org/en/latest/develop/natmod.html)\n\n[[19] Damien George. 2023. MicroPython Ports. (2023). Retrieved 2023-05-26 from https://github.com/micropython/](https://github.com/micropython/micropython/tree/master/ports) [micropython/tree/master/ports](https://github.com/micropython/micropython/tree/master/ports)\n\n[20] Alex de Magalhães Machado and Antônio Augusto Fröhlich. 2010. A LUA VIRTUAL MACHINE FOR RESOURCE- CONSTRAINED EMBEDDED SYSTEMS. In IADIS International Conference Applied Computing 2010. 175–182.\n\n[[21] Robin Freyler. 2024. Wasmi - WebAssembly Interpreter. Wasmi Labs. Retrieved 2025-01-18 from https://github.com/](https://github.com/wasmi-labs/wasmi) [wasmi-labs/wasmi](https://github.com/wasmi-labs/wasmi)\n\n[22] Philipp Gackstatter, Pantelis A. Frangoudis, and Schahram Dustdar. 2022. Pushing serverless to the edge with we- bassembly runtimes. In 2022 22nd IEEE International Symposium on Cluster, Cloud and Internet Computing (CCGrid). IEEE, Taormina, Italy, 140–149. DOI:[https://doi.org/10.1109/CCGrid54584.2022.00023](https://doi.org/10.1109/CCGrid54584.2022.00023)\n\n[23] Gabriel Gaspar, Peter Fabo, Michal Kuba, Juraj Dudak, and Eduard Nemlaha. 2020. MicroPython as a development platform for IoT applications. In Intelligent Algorithms in Software Engineering, Radek Silhavy (Ed.). Vol. 1224. Springer International Publishing, Cham, 388–394. DOI:[https://doi.org/10.1007/978-3-030-51965-0_34](https://doi.org/10.1007/978-3-030-51965-0_34)\n\n[24] Gabriel Gaspar, Peter Fabo, Michal Kuba, Jana Flochova, Juraj Dudak, and Zuzana Florkova. 2020. Development of IoT applications based on the MicroPython platform for industry 4.0 implementation. In 2020 19th International Conference\n\non Mechatronics-mechatronika (ME). IEEE, 1–7.\n\n[[25] Dan Gohman. 2019. WebAssembly System Interface. Techreport. Bytecode Alliance. Retrieved 2022-08-17 from https:](https://github.com/bytecodealliance/wasmtime/blob/main/docs/WASI-overview.md) [//github.com/bytecodealliance/wasmtime/blob/main/docs/WASI-overview.md](https://github.com/bytecodealliance/wasmtime/blob/main/docs/WASI-overview.md)\n\n[[26] Google. 2024. Go Wiki: Minimum Requirements. (2024). Retrieved 2024-05-25 from https://go.dev/wiki/](https://go.dev/wiki/MinimumRequirements) [MinimumRequirements](https://go.dev/wiki/MinimumRequirements)\n\n[27] Robbert Gurdeep Singh and Christophe Scholliers. 2019. WARDuino: A Dynamic WebAssembly Virtual Machine for\n\n[Programming Microcontrollers. Association for Computing Machinery, New York, NY, USA, 27–36. DOI:https://doi.](https://doi.org/10.1145/3357390.3361029)[org/10.1145/3357390.3361029](https://doi.org/10.1145/3357390.3361029)\n\n[28] David Herrera, Hanfeng Chen, Erick Lavoie, and Laurie Hendren. 2018. Numerical computing on the web: Benchmark- ing for the future. In Proceedings of the 14th ACM SIGPLAN International Symposium on Dynamic Languages (DLS 2018). Association for Computing Machinery, New York, NY, USA, 88–100. DOI:[https://doi.org/10.1145/3276945.3276968](https://doi.org/10.1145/3276945.3276968)\n\n[29] Aaron Hilbig, Daniel Lehmann, and Michael Pradel. 2021. An empirical study of real-world webassembly binaries. In\n\nProceedings of the Web Conference 2021. ACM. DOI:[https://doi.org/10.1145/3442381.3450138](https://doi.org/10.1145/3442381.3450138)\n\n[30] Roberto Ierusalimschy, Luiz Henrique de Figueiredo, and Waldemar Celes. 2007. The evolution of lua. In Proceedings\n\n[of the Third ACM SIGPLAN Conference on History of Programming Languages. ACM, San Diego California. DOI:https:](https://doi.org/10.1145/1238844.1238846) [//doi.org/10.1145/1238844.1238846](https://doi.org/10.1145/1238844.1238846)\n\n[31] Roberto Ierusalimschy, Luiz Henrique De Figueiredo, and Waldemar Celes. 2018. A look at the design of lua. Commun. ACM 61, 11 (Oct. 2018), 114–123. DOI:[https://doi.org/10.1145/3186277](https://doi.org/10.1145/3186277)\n\n[32] Roberto Ierusalimschy, Luiz Figueiredo, and Waldemar Celes. 2005. The Implementation of Lua 5.0. J. UCS 11 (Jan. 2005), 1159–1176.\n\n[33] Roberto Ierusalimschy, Luiz Henrique, and Waldemar Celes. 2001. The evolution of an extension language: A history of lua. Proceedings of V Brazilian Symposium on Programming Languages (June 2001).\n\n[34] Valeriu Manuel Ionescu and Florentina Magda Enescu. 2020. Investigating the performance of micropython and C on ESP32 and STM32 microcontrollers. In 2020 IEEE 26th International Symposium for Design and Technology in Electronic\n\nPackaging (SIITME). IEEE, 234–237.\n\n[35] Abhinav Jangda, Bobby Powers, Emery D. Berger, and Arjun Guha. 2019. Not so fast: Analyzing the performance of webassembly vs. native code. In 2019 USENIX Annual Technical Conference (USENIX ATC 19). USENIX Association, [Renton, WA, 107–120. Retrieved from https://www.usenix.org/conference/atc19/presentation/jangda](https://www.usenix.org/conference/atc19/presentation/jangda)\n\n[36] R. P. Jasinski, M. R. Moroz, and V. A. Pedroni. 2012. The impact of operating system adoption in an embedded project: [A case study. In 2012 VIII Southern Conference on Programmable Logic. IEEE, Bento Goncalves, 1–7. DOI:https://doi.](https://doi.org/10.1109/SPL.2012.6211777)[org/10.1109/SPL.2012.6211777](https://doi.org/10.1109/SPL.2012.6211777)\n\n[37] Chung Hwan Kim, Taegyu Kim, Hongjun Choi, Zhongshu Gu, Byoungyoung Lee, Xiangyu Zhang, and Dongyan Xu. 2018. Securing real-time microcontroller systems through customized memory view switching. In Proceedings 2018\n\n[Network and Distributed System Security Symposium. Internet Society, San Diego, CA. DOI:https://doi.org/10.14722/](https://doi.org/10.14722/ndss.2018.23107)\n\n[ndss.2018.23107](https://doi.org/10.14722/ndss.2018.23107)\n\n[38] Jinyeol Kim, Raehyeong Kim, Jongwon Oh, and Seung Eun Lee. 2024. Hardware-based webassembly accelerator for embedded system. Electronics 13,20(2024),3979.\n\n[39] Tom Lauwaerts, Robbert Gurdeep Singh, and Christophe Scholliers. 2024. WARDuino: An embedded WebAssembly virtual machine. Journal of Computer Languages 79(2024),101268.\n\n[40] Borui Li, Hongchang Fan, Yi Gao, and Wei Dong. 2022. Bringing web to resource-constrained iot devices for seamless device-cloud integration. In Proceedings of the 20th Annual International Conference on Mobile Systems, Applications and Services. 261–272.\n\n[41] Tim Lindholm, Frank Yellin, Gilad Bracha, and Alex Buckley. 2013. The Java® Virtual Machine Specification. (Feb. [2013). Retrieved 2022-07-09 from https://docs.oracle.com/javase/specs/jvms/se7/html/index.html](https://docs.oracle.com/javase/specs/jvms/se7/html/index.html)\n\n[42] LLVM Foundation. 2024. LLVM. (2024). Retrieved 2024-05-25 from https://llvm.org/\n\n[43] Ju Long, Hung-Ying Tai, Shen-Ta Hsieh, and Michael Juntao Yuan. 2020. A lightweight design for serverless function as a service. IEEE Software 38, 1 (2020), 75–80.\n\n[44] lua-users contributors. 2023. Lua Uses. (May 2023). Retrieved 2023-05-24 from http://lua-users.org/wiki/LuaUses\n\n[45] André Murbach Maidl, Fabio Mascarenhas, and Roberto Ierusalimschy. 2014. Typed lua: An optional type system for lua. In Proceedings of the Workshop on Dynamic Languages and Applications. ACM, Edinburgh United Kingdom, 1–10. DOI:[https://doi.org/10.1145/2617548.2617553](https://doi.org/10.1145/2617548.2617553)\n\n[46] Pankaj Mendki. 2020. Evaluating webassembly enabled serverless approach for edge computing. In 2020 IEEE Cloud\n\nSummit. IEEE, Harrisburg, PA, USA, 161–166. DOI:[https://doi.org/10.1109/IEEECloudSummit48914.2020.00031](https://doi.org/10.1109/IEEECloudSummit48914.2020.00031)\n\n[47] Mike Pall. 2022. LuaJIT. (2022). Retrieved 2023-05-24 from https://luajit.org/\n\n[48] Tobias Nießen, Michael Dawson, Panos Patros, and Kenneth B Kent. 2020. Insights into webassembly: Compilation performance and shared code caching in node. js. In EVOKE CASCON 2020. ACM, 163–172.\n\n[[49] Oracle. 2019. Java Card Data Sheet. Retrieved 2022-08-23 from https://www.oracle.com/technetwork/java/javacard/](https://www.oracle.com/technetwork/java/javacard/overview/java-card-data-sheet-19-01-07-5250140.pdf) [overview/java-card-data-sheet-19-01-07-5250140.pdf](https://www.oracle.com/technetwork/java/javacard/overview/java-card-data-sheet-19-01-07-5250140.pdf)\n\n[50] Gregor Peach, Runyu Pan, Zhuoyi Wu, Gabriel Parmer, Christopher Haster, and Ludmila Cherkasova. 2020. eWASM: Practical software fault isolation for reliable embedded devices. IEEE Transactions on Computer-Aided Design of Inte- grated Circuits and Systems 39, 11 (Nov. 2020), 3492–3505. DOI:[https://doi.org/10.1109/tcad.2020.3012647](https://doi.org/10.1109/tcad.2020.3012647)\n\n[51] Ignas Plauska, Agnius Liutkevičius, and Audron˙e Janaviči¯ut˙e. 2022. Performance evaluation of c/c++, micropython, rust and tinygo programming languages on esp32 microcontroller. Electronics 12,1(2022),143.\n\n[52] Todd A. Proebsting. 1995. Optimizing an ANSI C interpreter with superoperators. In Proceedings of the 22nd ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages - POPL ’95. ACM Press, San Francisco, Califor- nia, United States, 322–332. DOI:[https://doi.org/10.1145/199448.199526](https://doi.org/10.1145/199448.199526)\n\n[53] PUC-Rio. 2023. Lua 5.4 Reference Manual. (2023). Retrieved 2023-05-24 from https://www.lua.org/manual/5.4/\n\n[54] Filip Rak and Jozef Wiora. 2021. Comparison of ESP programming platforms. Computer Science and Information Tech- nologies 2, 2 (2021), 77–86.\n\n[55] Filip Rak and Jozef Wiora. 2021. Comparison of ESP programming platforms. Comput. Sci. Inf. Technol. 2, 2 (July 2021), 77–86. DOI:[https://doi.org/10.11591/csit.v2i2.p77-86](https://doi.org/10.11591/csit.v2i2.p77-86)\n\n[56] Partha Pratim Ray. 2023. An overview of webassembly for iot: Background, tools, state-of-the-art, challenges, and future directions. Future Internet 15,8(2023),275.\n\n[57] Karl Rikte. 2018. Using Rust as a Complement to C for Embedded Systems Software Development. LU-CS-EX 2018-25\n\n(2018).\n\n[[58] Andreas Rossberg. 2022. GC Proposal for WebAssembly. Techreport. W3C. Retrieved from https://github.com/](https://github.com/WebAssembly/gc/blob/main/README.md) [WebAssembly/gc/blob/main/README.md](https://github.com/WebAssembly/gc/blob/main/README.md)\n\n[59] Matthias Rupp, Jonathan Schröter, and Stefan Wallentowitz. 2024. Accelerating WebAssembly interpreters in embed- ded systems through hardware-assisted dispatching. In International Conference on Architecture of Computing Systems. Springer, 207–220.\n\n[60] Fabian Scheidl. 2020. Valent-blocks: Scalable high-performance compilation of webassembly bytecode for embedded systems. In 2020 International Conference on Computing, Electronics & Communications Engineering (iCCECE). IEEE, 119–124.\n\n[61] Benedikt Spies and Markus Mock. 2021. An evaluation of WebAssembly in non-web environments. In 2021 XLVII\n\nLatin American Computing Conference (CLEI). IEEE. DOI:[https://doi.org/10.1109/clei53233.2021.9640153](https://doi.org/10.1109/clei53233.2021.9640153)\n\n[[62] STMicroelectronics. 2023. Discovery Kit with STM32L4R9AI MCU. (2023). Retrieved 2023-05-26 from https://www.st.](https://www.st.com/en/evaluation-tools/32l4r9idiscovery.html) [com/en/evaluation-tools/32l4r9idiscovery.html](https://www.st.com/en/evaluation-tools/32l4r9idiscovery.html)\n\n[63] Antero Taivalsaari and Tommi Mikkonen. 2018. A taxonomy of IoT client architectures. IEEE Software 35, 3 (May 2018), 83–88. DOI:[https://doi.org/10.1109/ms.2018.2141019](https://doi.org/10.1109/ms.2018.2141019)\n\n[64] Tetrate.io. 2023. Wazero. (2023). Retrieved 2024-05-25 from https://wazero.io/\n\n[65] Ben L. Titzer. 2022. A fast in-place interpreter for WebAssembly. Proceedings of the ACM on Programming Languages\n\n6, OOPSLA2 (2022), 646–672.\n\n[[66] Brian Vermeer. 2020. JVM Ecosystem Report 2020. (Feb. 2020). Retrieved from https://snyk.io/blog/jvm-ecosystem-](https://snyk.io/blog/jvm-ecosystem-report-2020/) [report-2020/](https://snyk.io/blog/jvm-ecosystem-report-2020/)\n\n[67] Volodymyr Shymanskyy. 2023. Wasm3. (2023). Retrieved 2023-05-24 from https://github.com/wasm3/wasm3\n\n[[68] W3C. 2022. WebAssembly JavaScript Interface. (April 2022). Retrieved from https://www.w3.org/TR/2022/WD-wasm-](https://www.w3.org/TR/2022/WD-wasm-js-api-2-20220419/) [js-api-2-20220419/](https://www.w3.org/TR/2022/WD-wasm-js-api-2-20220419/)\n\n[69] Stefan Wallentowitz, Bastian Kersting, and Dan Mihai Dumitriu. 2022. Potential of webassembly for embedded sys- tems. In 2022 11th Mediterranean Conference on Embedded Computing (MECO). IEEE, 1–4.\n\n[70] Wenwen Wang. 2022. How far we’ve come – a characterization study of standalone WebAssembly runtimes. In 2022\n\n[IEEE International Symposium on Workload Characterization (IISWC). IEEE. DOI:https://doi.org/10.1109/iiswc55918.](https://doi.org/10.1109/iiswc55918.2022.00028) [2022.00028](https://doi.org/10.1109/iiswc55918.2022.00028)\n\n[71] Wasmer. 2018. Wasmer. (2018). Retrieved 2023-04-27 from https://github.com/wasmerio/wasmer\n\n[[72] WebAssembly Community Group. WebAssembly C and C++ API. (n.d.). Retrieved from https://github.com/](https://github.com/WebAssembly/wasm-c-api) [WebAssembly/wasm-c-api](https://github.com/WebAssembly/wasm-c-api)\n\n[[73] WebAssembly Community Group. 2023. WebAssembly Specification. (April 2023). Retrieved 2023-04-27 from https:](https://webassembly.github.io/spec/core/_download/WebAssembly.pdf) [//webassembly.github.io/spec/core/\\_download/WebAssembly.pdf](https://webassembly.github.io/spec/core/_download/WebAssembly.pdf)\n\n[74] Elliott Wen and Gerald Weber. 2020. Wasmachine: Bring the edge up to speed with a webassembly os. In 2020 IEEE\n\n13th International Conference on Cloud Computing (CLOUD). IEEE, 353–360.\n\n[[75] Xin Wang and Wenyong Huang. 2023. Understand the WAMR Stacks. (March 2023). Retrieved 2023-05-24 from https:](https://bytecodealliance.github.io/wamr.dev/blog/understand-the-wamr-stacks/) [//bytecodealliance.github.io/wamr.dev/blog/understand-the-wamr-stacks/](https://bytecodealliance.github.io/wamr.dev/blog/understand-the-wamr-stacks/)\n\n[[76] Xin Wang and Wenyong Huang. 2023. The WAMR Memory Model. (March 2023). Retrieved 2023-05-24 from https:](https://bytecodealliance.github.io/wamr.dev/blog/the-wamr-memory-model/) [//bytecodealliance.github.io/wamr.dev/blog/the-wamr-memory-model/](https://bytecodealliance.github.io/wamr.dev/blog/the-wamr-memory-model/)\n\n[77] Yutian Yan, Tengfei Tu, Lijian Zhao, Yuchen Zhou, and Weihang Wang. 2021. Understanding the performance of webassembly applications. In Proceedings of the 21st ACM Internet Measurement Conference (IMC ’21). Association for Computing Machinery, New York, NY, USA, 533–549. DOI:[https://doi.org/10.1145/3487552.3487827](https://doi.org/10.1145/3487552.3487827)\n\n[78] Michalis Athanasakis, Elias Athanasopoulos, Michalis Polychronakis, Georgios Portokalidis, and Sotiris Ioannidis. 2015. The devil is in the constants: Bypassing defenses in browser JIT Engines. In Proceedings of the Network and Distributed System Security (NDSS) Symposium.\n\nReceived 29 May 2024; revised 28 January 2025; accepted 11 April 2025",
+    "blockRange": [
+      181,
+      273
+    ],
+    "page": 19
+  }
+]

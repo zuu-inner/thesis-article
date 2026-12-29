@@ -1,0 +1,868 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT"
+    ],
+    "text": "## Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+    "blockRange": [
+      1,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "Vrije Universiteit Amsterdam\tVrije Universiteit Amsterdam\tVrije Universiteit Amsterdam\n\nThe Netherlands\tThe Netherlands\tThe Netherlands",
+    "blockRange": [
+      2,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "| l3.wagner@student.vu.nl | m.mayer@student.vu.nl | a.marino@student.vu.nl |\n| --- | --- | --- |\n| Alireza Soltani Nezhad | Hugo Zwaan | [Ivano Malavolta](https://orcid.org/0009-0004-2611-6420) |\n| Vrije Universiteit Amsterdam | Vrije Universiteit Amsterdam | Vrije Universiteit Amsterdam |",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "The Netherlands\tThe Netherlands\tThe Netherlands\n\na.soltaninezhad@student.vu.nl\th.zwaan@student.vu.nl\ti.malavolta@vu.nl",
+    "blockRange": [
+      5,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### ABSTRACT\t1 INTRODUCTION",
+    "blockRange": [
+      7,
+      7
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "ABSTRACT\t1 INTRODUCTION"
+    ],
+    "text": "Context. WebAssembly (WASM) is a low-level bytecode format that The Internet of Things (IoT) refers to the system of networks of phys- is gaining traction among Internet of Things (IoT) devices. Because ical devices which allow for detailed data collection, processing, and of IoT devices’ resources limitations, using WASM is becoming a exchange [30]. Generally, IoT devices feature sensors, low powered popular technique for virtualization on IoT devices. However, it processing units and delegate computationally intensive tasks to is unclear if the promises of WASM regarding its efficient use of centralized servers, most likely in the cloud. While centralized cloud energy and performance gains hold true.\tparadigms are likely to remain prevalent in the industry for most Goal. This study aims to determine how different source program- use-cases, some IoT applications simply cannot rely on persistent ming languages and runtime environments affect the energy con- network connections due to performance or security issues [17].sumption and performance of WASM binaries.\tThese concerns, eventually resulted in the idea of Edge Computing, Method. We perform a controlled experiment where we compile which bypasses the traditional data offload in favor of a distributed three benchmarking algorithms from four different programming architectural style [2]. Leveraging IoT devices for processing data languages (i.e., C, Rust, Go, and JavaScript) to WASM and run them close to the source or even locally can only be supported via heavily using two different WASM runtimes on a Raspberry Pi 3B.\toptimized and lightweight software. However, ease of deployment Results. The source programming language significantly influences and platform compatibility also play a crucial role for such dis- the performance and energy consumption of WASM binaries. We tributed designs to be a viable solution in the real world. As a result, did not find evidence of the impact of the runtime environment. virtualization and containerization technologies like Docker are However, certain combinations of source programming language now commonly employed in the IoT ecosystem [17]. In this context, and runtime environment leads to a significant improvement of its the need for performant and energy efficient containers is even energy consumption and performance.\tmore pressing than that for their cloud counterparts.\n\nConclusions. IoT developers should choose the source programming\tDue to the intrinsic limitations of IoT devices, technologies that language wisely to benefit from better performance and a reduc- reduce boot-up overhead, memory footprint, and overall container tion in energy consumption. Specifically, Javy-compiled JavaScript size, such as WebAssembly (WASM), show greater potential than should be avoided, while C and Rust are better options. We found traditional implementations meant for more powerful machines no conclusive results for the choice of the WASM runtime.\t[31 ]. WASM refers to both an assembly-like low level language and to its corresponding binary format. It was first introduced as ACM Reference Format:\n\na cross-platform compilation target for languages that are tradi- Linus Wagner, Maximilian Mayer, Andrea Marino, Alireza Soltani Nezhad,\n\ntionally not executed on the web, e.g., C/C++, and developed as an Hugo Zwaan, and Ivano Malavolta. 2023. On the Energy Consumption\n\nand Performance of WebAssembly Binaries across Programming Languages open standard by W3C [32]. More specifically, most modern web\n\nand Runtimes in IoT . In Proceedings of the International Conference on browsers now allow for WASM module loading through JavaScript\n\nEvaluation and Assessment in Software Engineering (EASE ’23), June 14–16, which unlocks the potential for close-to-native performance in the 2023, Oulu, Finland. ACM, New York, NY, USA, 11 pages. https://doi.org/10. browser web application Virtual Machine (VM). Its sandboxed ex-[1145/3593434.3593454](https://doi.org/10.1145/3593434.3593454)\tecution environment and portability made WASM also a perfect candidate for non-web use-cases and embeddings such as for IoT\n\nPermission to make digital or hard copies of all or part of this work for personal or devices.\n\nclassroom use is granted without fee provided that copies are not made or distributed\n\nfor profit or commercial advantage and that copies bear this notice and the full citation\tIn order to support WASM execution outside web browsers, de- on the first page. Copyrights for components of this work owned by others than the velopers can rely on different runtimes. A runtime simply consists\n\nauthor(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or of an implementation of the WASM specification which also binds\n\nrepublish, to post on servers or to redistribute to lists, requires prior specific permission\n\nand/or a fee. Request permissions from permissions@acm.org.\tthe execution to a specific system interface (e.g., POSIX or WASI) EASE ’23, June 14–16, 2023, Oulu, Finland\tor JavaScript VM (e.g. Node) by providing basic services such as\n\n© 2023 Copyright held by the owner/author(s). Publication rights licensed to ACM. memory management and I/O. Being platform-agnostic, the WASM\n\nACM ISBN 979-8-4007-0044-6/23/06. . . \\$15.00\n\n[https://doi.org/10.1145/3593434.3593454](https://doi.org/10.1145/3593434.3593454)\tspecification makes this technology extremely flexible and allows\n\nfor runtime implementations that are tailored for specific use-cases. Next to the choice of the runtime, source languages can also af- fect the compiled binary execution performance. In practice, the runtime characteristics of the final executable might depend on several factors, such as the maturity of the compiler and support for language-specific optimizations or features such as garbage col- lection [25]. Therefore, while WASM ensures cross-compatibility for different languages, it is crucial for developers to be aware of the current limitations in the compilation process. Because so many factors are involved, it is challenging to reason about sustainability and performance implications of WASM-based implementations for typical IoT computing tasks. With this research, we aim to un- derstand the viability of this technology in real-world applications with respect to energy efficiency and performance.\n\nThe goal of this study is to analyze WASM as a compilation tar- get for different high-level programming languages for the purpose of evaluating differences in performance and energy consumption. We do so from the perspective of software developers, as the chosen programming language has a significant impact on the development process: based on personal experience or project requirements, de- velopers might prefer a specific language in different situations. This experiment involves: (i) four different programming languages (i.e., Rust, Go, JavaScript, C), (ii) two different WASM runtime en- vironments (i.e., Wasmer, Wasmtime), and (iii) three third-party benchmarking algorithms. In terms of metrics, we measure the energy consumption, execution time, and memory usage of a real IoT device.\n\nThe results of this experiment provide evidence that the choice of source programming language impacts energy, execution time, and memory consumption, and that a bad choice can result in performance drops even 5.4 times worse. We identified C and Rust as solid options for software projects working with low-powered hardware traditionally used in IoT devices, while Javy-compiled JavaScript should be avoided due to its high resource usage. We did not obtain statistical significance when considering the choice of runtime environment, since programming languages perform very differently when running on different runtime environments.\n\nThe main contributions of this study are: (i) an empirical in- vestigation on the performance and energy consumption of WASM binaries compiled from 4 different programming languages (Rust, Go, JavaScript, C) and running on two runtime environments (Was- mer and Wasmtime), (ii) a discussion of the obtained results, and (iii) the full replication package of the study containing. The results of this study are meant as (i) knowledge for helping IoT developers when choosing which programming language to use with WASM and (ii) a starting point for further research into language-specific differences within the WASM ecosystem in the context of IoT.",
+    "blockRange": [
+      8,
+      27
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 2 RELATED WORK",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "2 RELATED WORK"
+    ],
+    "text": "Yan et al. conducted a systematic investigation to compare the per- formance of WASM and JavaScript applications [34]. They observe that (i) the performance of WASM and JavaScript is highly depen- dent on the runtime environment and (ii) WASM has a significant performance advantage over JavaScript, but consumes three times more memory than JavaScript with Just-In-Time compilation be- cause of different memory management. We analyze and compare\n\nhigh-level programming languages compiled to WASM for IoT de- vices using a single platform while Yan et al. conducted a study that compared WASM and JavaScript on various runtime environments and hardware platforms.\n\nHerrera et al. [12] evaluated the performance of numerical com- puting on the web, including JavaScript, WASM, and server-side Node.js, across various devices, including IoT devices. According to their study, WASM is slower to run in most browsers than native C and runs at least 30% slower than native C, regardless of the browser. Also, the WASM version of Node.js always outperforms the JavaScript version. Additionally, the WASM version of Node.js comes close to the performance of native C across all platforms. Compared to Herrera et al., our study focuses exclusively on IoT devices and examines energy consumption using non-browser run- time environments. We also chose benchmarks with 4 programming languages, while Herrera et al. only evaluate JavaScript compiled to WASM against a native C baseline.\n\nEriksson and Grunditz [9] looked into the performance of WASM as a containerization technology on IoT devices. WASM runtimes, Wasmer and Wasmtime, are used and compared against Docker running C or Python. The focus is to find out if WASM can be deployed in IoT devices like network cameras. They find that Docker runs 69 times slower than Wasmtime on small tasks, but does well in medium to large tasks. In contrast, Wasmer is 3.5x slower on medium to large tasks compared to Docker. They conclude that WASM is a very promising technology, but needs to mature before being ready for the main stage.\n\nOliveira and Mattos [20] investigate on how WASM can be used to improve the performance of JavaScript applications in IoT de- vices. Experiments were conducted on a Raspberry Pi to execute JavaScript, WASM, and C algorithms while collecting information on device resource consumption. Their results showed that using WASM improved JavaScript performance by 39.81% in terms of exe- cution time, had a negligible impact on memory usage, and reduced battery consumption by 39.86%.\n\nMacedo et al. [6] systematically analyzed the energy consump- tion and runtime performance of WASM and JavaScript on the web. According to their statistical analysis, WASM produces significant performance differences with up to 30% better energy efficiency than JavaScript. These differences vary between microbenchmarks and real-world benchmarks.\n\nHasselt et al. [28 ] examine the impact of using JavaScript com- piled to WASM on the energy efficiency of browsers on Android devices. Their findings indicate that WASM and JavaScript have significantly different energy consumption rates.\n\nHampau et al. [11] investigated the effect of three different con- tainerization strategies on the energy consumption and perfor- mance of AI-based computer vision models. Based on their findings, WASM uses the least memory and disk space, making it a good pro- gramming language for AI applications on the edge where memory and disk space are limited. In contrast, the ONNX runtime con- sumes less energy and executes the algorithms faster than Docker or WASM.\n\nOur study is novel since we focus on comparing different pro- gramming languages in terms of both energy consumption and performance when they are compiled to WASM and run on IoT\n\nOn the Energy Consumption and Performance of WebAssembly Binaries across . . . in IoT\tEASE ’23, June 14–16, 2023, Oulu, Finland\n\ndevices, whereas the above-mentioned studies either focus on com- paring WASM against high-level languages, or on other quality properties (e.g., performance or energy only), or on platforms dif- ferent from IoT.",
+    "blockRange": [
+      29,
+      39
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3 STUDY DESIGN",
+    "blockRange": [
+      40,
+      40
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.1 Research Questions",
+    "blockRange": [
+      41,
+      41
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.1 Research Questions"
+    ],
+    "text": "This study aims at answering the following research questions (RQs):\n\n• RQ1: How does the source programming language affect the energy consumption of WASM binaries?\n\n• RQ2: How does the source programming language affect the performance of WASM binaries?\n\n• RQ3: How does the runtime environment affect the energy consumption of different programming languages in WASM?\n\n• RQ4: How does the runtime environment affect the perfor- mance of different programming languages in WASM?",
+    "blockRange": [
+      42,
+      46
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.1 Research Questions",
+      "• RQ4: How does the runtime environment affect the perfor- mance of different programming languages in WASM?"
+    ],
+    "text": "Our RQs focus either on performance or energy consumption in order to contribute meaningfully to our goal. However, the ques- tions can be divided into two categories: RQ1 and RQ2 are con- cerned with the impact of programming languages, while RQ3 and RQ4 focus on the influence of runtime environments. For RQ1 and RQ2, we aim to provide empirical evidence for real-life differences in performance and energy consumption. This evidence can help to guide developers in their choice of a programming language when building IoT-based software with WASM. Therefore, a deeper anal- ysis of the impact of language-specific properties, such as dynamic typing or automatic memory management, on the performance of WASM could be of great value. Similarly, runtimes can have a significant impact on performance and energy [28 ]. However, RQ3 and RQ4 are not designed to find the best runtime for the IoT do- main, but rather intended to understand whether different runtimes favor different high-level programming languages. Once again, this would allow to guide developers in their choices, and indicate that further research is necessary.",
+    "blockRange": [
+      47,
+      47
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.2 Subjects Selection",
+    "blockRange": [
+      48,
+      48
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.2 Subjects Selection"
+    ],
+    "text": "Benchmarking algorithms for this experiment are taken from The Computer Language Benchmarks Game [3] (CLBG). It is designed for the comparison of runtime performance across programming languages, and has been used as a benchmark for energy efficiency by others [14, 21, 23]. In its current version, the CLBG implements 10 computational problems in up to 26 languages, as well as a framework to run, compare, and test different implementations. For this work, we rely exclusively on the problem implementations in selected languages and compile them to WASM with custom scripts. Due to the time limitations for this project, we selected a subset of 3 problems. A short description of each benchmark is provided in Table 1.\n\nTable 1: Explanation of the benchmarks.\n\nID Full name Description\n\nNBY nbody Models the orbiting of Jovian planets.\n\nBNT binarytrees Creates a perfect binary tree with the given depth.\n\nSPN spectral-norm Calculates the maximum value in a given matrix.\n\nIn order to execute our benchmarks we use the following input values and settings. For NBY we pass 55000000 as the number of iterations for the bodies’ simulation. For BNT we select a depth of 16. Since the available stack memory space in our execution environment (see Section 4) would not allow for a depth larger than 16, in order to obtain a sufficiently long execution time (i.e., in the order of minutes) we fixed a number of repetitions for each run of this benchmark to 80. For SPN we pass a matrix size of 8100 as input.",
+    "blockRange": [
+      49,
+      55
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0016",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.3 Experimental Variables",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.3 Experimental Variables"
+    ],
+    "text": "For RQ1 and RQ2, this independent variable is the programming language, to which we assign four treatments: C, Rust, JavaScript, and Go. To select the four treatments, we considered three fac- tors: the overall popularity, the support of WASM, and the balance between interpreted and compiled languages. To evaluate a lan- guage’s popularity, we used the Stack Overflow Developer Survey 2022 [26 ] with over 71,000 responses, the Voice of IoT engineer [18] which is related to our domain, and The State of Webassembly [8] which reflects the popularity of languages within the WASM com- munity. By analyzing the top five languages of each survey, we found JavaScript, Python, C, and Java to be most popular. But since the support for WASM is currently unstable for Python and Java [1], we chose the next most popular languages: Go and Rust. With JavaScript, we include one interpreted language.\n\nFor RQ3 and RQ4, we have the WASM runtime environment as an independent variable. Here, we decided to have two treatments: Wasmer and Wasmtime. Both were identified by looking at the repositories with the most stars for WASM runtimes on GitHub [10].\n\nThe dependent variables of this study are the following:\n\n• Energy Consumption (RQ1 and RQ3): the energy consump- tion will be measured in Joules (J).\n\n• Execution Time (RQ2 and RQ4): the execution time for each workload of the benchmark will be measured in milliseconds (ms).\n\n• Memory Usage (RQ2 and RQ4): the memory usage is the mean memory usage during each run in %.",
+    "blockRange": [
+      57,
+      62
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0018",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.4 Experimental Hypotheses",
+    "blockRange": [
+      63,
+      63
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.4 Experimental Hypotheses"
+    ],
+    "text": "For this study, we intend to reason about the impact of our previ- ously defined independent variables (programming language and runtime environment) on dependent variables such as energy con- sumption, execution time, and memory usage.\n\nTo answer RQ1 and RQ2, we define the following null hypothesis:\n\npl, d 𝑑 𝑑 𝑑\t𝑑\n\n𝐻0 :𝜇Rust = 𝜇Go = 𝜇 JavaScript = 𝜇C\n\nd ∈ {energy usage, execution time, memory usage}\n\nwhere pl represents the independent variable for the selected pro- gramming language, while d stands for a dependent variable such that d ∈ {energy usage, execution time, memory usage}. Consequently, 𝐻pl, d then determines the effect of the chosen programming lan- guage pl on our dependent variable d. Furthermore, 𝜇𝑑𝑝 represents the average measurement result of variable d with programming language p selected as treatment.\n\nThis null hypothesis states that no meaningful difference for any\nof our dependent variables d can be detected when executing our\nbenchmark with different programming languages. This leads to the\nfollowing alternative hypothesis, stating that for each dependent\nvariable d a statistically relevant difference can be observed between\nprogramming languages:\n𝐻pl, d𝑎 : ∃(𝑝1, 𝑝2) \\| 𝜇𝑑𝑝1 ≠ 𝜇𝑑𝑝2\n∀p1, p2 ∈{ d ∈{\tRust, Go, JavaScript, C energy usage, execution time, memory usage\t} }\nTo answer RQ3 and RQ4 we construct the following hypotheses.\nConsider re as the independent variable for the selected runtime\nenvironment. Once again, d refers to our dependent variables. Then\n𝐻 re, d determines the effect of the chosen runtime environment re\non our dependent variable d. Also, 𝛽𝑑𝑟 represents hereby the median\nmeasurement result of variable d for a selected runtime environ-\nment, which are Wasmer and Wasmtime as treatments. The null hypothesis 𝐻𝑟𝑒,𝑑 0 does not introduce any meaningful difference for any of our depen- dent variables, energy usage, execution time, and memory usage. The null hypothesis is formulated as:\tdeclares that the chosen runtime environment\n𝐻re, d0 :𝛽𝑑Wasmtime = 𝛽𝑑Wasmer\nd ∈{energy usage, execution time, memory usage The alternative hypothesis statistically meaningful difference between any of our runtime environment and our dependent variables. This is the formulation of the alternative hypothesis:\t𝐻\t} 𝑟𝑒,𝑑𝑎 states that there is at least one\n𝐻re, d𝑎 :𝛽𝑑Wasmtime ≠ 𝛽𝑑Wasmer\nd ∈{energy usage, execution time, memory usage Finally, our two independent variables might interact with each other. The effect of such interaction is modelled via a third set of hypotheses. The following two hypotheses are defined for the interaction of programming languages and runtime environments, where 𝜇𝑝 is the effect of treatment the programming language factor from RQ1 and RQ2, and\t} pl (Rust/C/Go/JavaScript) of 𝛽𝑟 is\nthe effect of treatment re (Wasmer and Wasmtime) of the runtime\nenvironment factor from RQ3 and RQ4. The null hypothesis significant difference between programming languages and runtime environments interactions and our dependent variables. (pl, re), d\t(pl, re), d 𝐻 0 𝑑\tstates that there is no statistically\n𝐻 :𝜇𝛽 = 0\n0 The alternative hypothesis (p, r) ∃p ∈{Rust, Go, JavaScript, C} ∃r ∈{Wasmer, Wasmtime} d ∈{energy usage, execution time, memory usage, storage } (pl, re), d 𝐻 asserts that at least one\n0\nstatistically meaningful difference exists between programming\nlanguage and runtime environment interactions and our dependent\nvariables. This is the formulation of the alternative hypothesis:\n\n(pl, re), d 𝑑\n\n𝐻𝑎 :𝜇𝛽 (p, r) ≠ 0\n\n∃p ∈{Rust, Go, JavaScript, C}\n\n∃r ∈{Wasmer, Wasmtime}\n\nd ∈{energy usage, execution time, memory usage}",
+    "blockRange": [
+      64,
+      75
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0020",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.5 Experiment Design",
+    "blockRange": [
+      76,
+      76
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.5 Experiment Design"
+    ],
+    "text": "After identifying our subjects, variables, and constructing the re- lated hypotheses for our experiment, we now have to design the experiment. Based on our two independent variables and their corresponding treatments, we will use a “two factors - multiple treatments” design type (2F-MT). The first factor results from re- search questions RQ1 and RQ2, and defines the programming lan- guage used to approach a given subject. Possible treatments are Go, JavaScript, C, and Rust, requiring us to use a multi-treatment design type. RQ3 and RQ4 introduce the WASM runtime as a second factor, with possible treatments being Wasmer and Wasmtime.\n\nTo generate configurations to test within our experiment, we use factorial design to include all combinations of treatments across independent variables. Furthermore, we will test each combination of treatments on all three benchmarking algorithms, resulting in 24 different configurations (4 programming languages × 2 runtimes × 3 algorithms). Each of these configurations is then executed 10 times to account for slight variations in-between runs due to background activities of the OS and other potentially uncontrolled factors. Tak- ing into consideration that we repeat each combination 10 times, the dataset produced in this study contains 240 data points for each dependent variable, for a total of 720 individual data points.\n\nTo answer the first two research questions, RQ1 and RQ2, all three benchmark problems will be executed in all four program- ming languages and they will be executed using Wasmer, as it is the most popular WASM runtime. Therefore, all four were chosen to be easily compatible with WASM, either via native language features, e.g. Rust, or 3rd-party compilers, e.g. Emscripten for C. For JavaScript, we use Javy1, a WASM embedded JavaScript run- time. Using these compilers, the benchmark problems from the CLBG will be compiled to WASM bytecode. For RQ3 and RQ4, we will also execute all combinations of benchmarking problems and programming languages, but this time they will be executed on two different runtime environments (namely, Wasmer and Wasmtime).",
+    "blockRange": [
+      77,
+      79
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0022",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 3.6 Data Analysis",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "3.6 Data Analysis"
+    ],
+    "text": "Data Exploration To get a first overview of the characteristics of the captured data, we use descriptive statistics and box plots.\n\nCheck for Normality To be able to apply the correct statistical tests to our data, we test our data for normality. We do this via the Shapiro-Wilk test with 𝛼 = 0.05 to our data. Because for some hypothesis our sample size can be as small as 10, the Shapiro-Wilk test can be unreliable. As a consequence, we also visually confirm our findings using histograms. Due to the amount of metrics, we only show a selection of the plots and include the rest in the replication package.2\n\nIf we find that our data is not normal, we transform it using the\n\n1[https://github.com/Shopify/javy](https://github.com/Shopify/javy)\n\n2[https://github.com/S2-group/ease-2023-wasm-iot-rep-pkg](https://github.com/S2-group/ease-2023-wasm-iot-rep-pkg)\n\nfollowing normalization techniques: logarithm, square root, 1/𝑥, standardized Sepal width, standard scaling, and min-max scaling [22]. To confirm/reject a successful normalization, we repeat the Shapiro-Wilk test. The tests results are included in the replication package.\n\nHypothesis Testing In the case that we find normalized data, we will use the two way ANOVA test. However, if we have non-normal data, we will use a variety of non-parameterized tests. For hypoth- esis 1 we use the Kruskal-Wallis test. The Kruskal-Wallis test is a rank-based test applicable to one-way data containing more than two groups. Since there are more than two groups, we choose this statistical test to evaluate our first hypothesis. For hypothesis 2 we use the Wilcoxon Signed-Rank test. The unpaired two-samples Wilcoxon test is a non-parametric alternative to the unpaired two- samples t-test for comparing two independent sample groups. Our last hypotheses set features both of our factors, programming lan- guage and WASM runtime, and both our performance and energy related metrics. If our data is not normally distributed, we test the statistical significance of our hypothesis using the Aligned Rank Transformation (ART) ANOVA test. An adjustment of the null hy- pothesis is hereby not necessary, as the transformation is used to make the data more amenable, however, it does not change the underlying assumptions of the ANOVA test [33 ]. If our data was initially not suitable for parametric tests, we relied on the Aligned Rank Transformation and the minimal statistical impact of normal- ization on ANOVA’s robustness [13]. ANOVA with aligned ranks transformation is a non-parametric method that allows for multiple independent variables, interactions, and repeated measures.\n\nEffect Size Estimation Whenever our hypothesis tests identify a statistically significant effect of a treatment or combination of such, we will use Cliff’s Delta [ 5] to estimate its magnitude. We chose this non-parametric test as it can be used even in case our data is not normally distributed. This way, we can identify whether the influence of any treatment pair is not only of statistical significance, but also of practical relevance. We will interpret Cliff’s Delta as proposed by Vargha and Delaney [29].",
+    "blockRange": [
+      81,
+      88
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 4 EXPERIMENT EXECUTION",
+    "blockRange": [
+      89,
+      89
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "4 EXPERIMENT EXECUTION"
+    ],
+    "text": "As shown in Figure 1, we run our experiments on a Raspberry Pi 3 Model B Rev 1.2 with the following characteristics: 1GB RAM, Broadcom BCM2835 64-bit System on Chip, Processor sub- architecture ARM1176JZF-S at 1.2GHz. The Raspberry Pi is a popu- lar choice for experiments in various domains [15 , 24 , 27] and allows for customization at a low price [16 ]. We run it with Raspberry Pi OS Lite 64-Bit (released 22.09.2022) and we use the Experiment-Runner, “a generic framework to automatically execute measurement-based experiments on any platform”[4], to orchestrate our experiment. We make both our code for setting up the infrastructure and the experiment orchestrator available in our replication package.\n\nTo compile our benchmark, we defined a Docker image for each language included in our experiment. We exposed each image as a docker-compose service, which can be configured to run on a selected set of benchmark algorithms, and stores the WASM exe- cutables in a mounted volume, in our case a Raspberry Pi. To make our experiment easy to reproduce, we have also automated the setup process of the Raspberry Pi using Ansible. This includes the\n\nrun compilation Docker-\n\nCompose\n\nRaspberry Pi\n\ncopy and\n\ninitialize runner\n\nBash\n\nsetup\n\nruntimes\n\nAnsible\tWASM Runtime\n\ntrigger playbooks\n\ncopy binaries Application\n\nBinaries (WASM)\n\nExperimental <u>Action</u>\n\nTool\tCore\n\nFigure 1: Experimental setup. Docker and Ansible are used to automatically set up a Raspberry Pi 3B with WASM runtimes and applications.\n\ninstallation of runtimes, the Experiment-Runner, and other con- figurations. As Ansible operates without an agent, no additional software needs to be installed on the device itself, reducing back- ground noise during the experiment. Similarly, the separation of compilation and execution allows us to reduce the number of tasks that have to be performed on the Raspberry Pi itself, reserving it for the exclusive purpose of running our experiments. Docker, on the other hand, improves reproducibility, as it is a platform- independent technology and provides self-documentation of the performed steps as a byproduct of creating the corresponding im- ages. It is important to note that in this experiment the WASM binaries are executed bare-metal on the Raspberry Pi; Docker is used exclusively for the compilation step, which is not part of the measurement phase of the experiment.\n\nA single run of a configuration is repeated 10 times to account for statistical errors. Furthermore, we introduce a pseudo-random execution order for our configurations, where we validate that similar configurations are not executed consecutively. This allows us to minimize the risk of temporary background tasks affecting a specific configuration. In order to minimize the impact of CPU heating and general system throttle, we introduce a break of one minute after each individual benchmark run.\n\nWe collect measures via three tools: PowerJoular, PS, and time. PowerJoular is a tool for monitoring the power consumption of software and hardware in realtime [19], while recording the energy. We chose PowerJoular over other tools like pTop [7], because it is designed specifically with the Raspberry Pi in mind. PS is a Linux command-line tool that provides information about selected processes, captures the memory usage of our benchmark programs. It is included in Raspberry Pi OS, and allows for easy application in an automated setting. We measure the runtime with the Linux command-line tool called time.",
+    "blockRange": [
+      90,
+      109
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 5 RESULTS",
+    "blockRange": [
+      110,
+      110
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino"
+    ],
+    "text": "### 5.1 Impact of programming languages",
+    "blockRange": [
+      111,
+      111
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "5.1 Impact of programming languages"
+    ],
+    "text": "5.1.1 Data Exploration. As shown in Figure 2a, Go exceeds the other compiled languages and uses 3.22x more energy than Rust,\n\n3Raw numbers of each of the presented plots are present in the replication package.\n\nExperiment-\n\nRunner\n\n\n![image](images/10.1145_3714465/image_001.png)\n\n\n![image](images/10.1145_3714465/image_002.png)\n\n\n![image](images/10.1145_3714465/image_003.png)\n\n\n![image](images/10.1145_3714465/image_004.png)",
+    "blockRange": [
+      112,
+      119
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0029",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "Linus Wagner\tMaximilian Mayer\tAndrea Marino",
+      "5.1 Impact of programming languages"
+    ],
+    "text": "<table>\n<tr><th rowspan=\"3\">32768<br>8192<br>nergy usage (Joules) E<br>2048<br>C Go JavaScript Rust Programming language</th><th></th></tr>\n<tr><td>Language C Go JavaScript Rust</td></tr>\n<tr><td></td></tr>\n<tr><td colspan=\"2\">(a) Energy usage. Figure 2: Box-plots for 𝑯</td></tr>\n<tr><td colspan=\"2\"></td></tr>\n<tr><td rowspan=\"2\">0.04<br>ensity D 0.02<br>0.00<br>0 10000 20000 30000<br>Energy Usage (Joules)</td><td>Language C Go JavaScript Rust</td></tr>\n<tr><td></td></tr>\n<tr><td rowspan=\"3\">16384<br>4096<br>xecution time (s) E<br>1024<br>C Go JavaScript Rust Programming language</td><td></td></tr>\n<tr><td>Language C Go JavaScript Rust</td></tr>\n<tr><td></td></tr>\n<tr><td colspan=\"2\">(b) Execution time.</td></tr>\n<tr><td colspan=\"2\">0.12<br>0.09</td></tr>\n<tr><td>0.06<br>ensity D</td><td>Language C Go JavaScript Rust</td></tr>\n<tr><td colspan=\"2\">0.03<br>0.00<br>0 5000 10000 15000<br>Execution time (s)</td></tr>\n<tr><td rowspan=\"2\">16<br>8</td><td></td></tr>\n<tr><td>Language C Go JavaScript Rust</td></tr>\n<tr><td>emory usage (%) 4 M<br>2<br>C Go JavaScript Rust Programming language</td><td></td></tr>\n<tr><td colspan=\"2\">(c) Memory usage.<br>3.</td></tr>\n<tr><td colspan=\"2\">2</td></tr>\n<tr><td rowspan=\"2\">ensity D 1<br>0<br>4 8 12 16<br>Memory usage (%)</td><td>Language C Go JavaScript Rust</td></tr>\n<tr><td></td></tr>\n</table>",
+    "blockRange": [
+      120,
+      120
+    ],
+    "page": 6,
+    "table": {
+      "rows": 21,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT"
+    ],
+    "text": "## 𝒑𝒍 . The dependent variables are scaled logarithmically for better visibility",
+    "blockRange": [
+      121,
+      121
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "𝒑𝒍 . The dependent variables are scaled logarithmically for better visibility"
+    ],
+    "text": "(a) Energy usage.\t(b) Execution time.\t(c) Memory usage.\n\nFigure 3: Density curves for 𝑯 𝒑𝒍 .\n\nand 2.05x more energy than C. Compared with the interpreted lan- after transformation (see Section 5.1.2), we chose to test the statis- guage JavaScript, the energy usage of Go is low. JavaScript needs tical significance of our hypothesis using the Kruskal-Wallis test.8.83x more energy than Go. We notice a similar pattern for the Our results in Table 2 indicate that the mean for our metrics across execution time, which appears to be proportional to the energy the language treatments is significantly different, with p-values consumption (notice that only the scale has changed). For the mem-\t𝑝𝑙\n\nvery close to 0. Therefore, we can reject the null hypothesis 𝐻 0 .",
+    "blockRange": [
+      122,
+      125
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0032",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "𝒑𝒍 . The dependent variables are scaled logarithmically for better visibility"
+    ],
+    "text": "<table>\n<tr><th>ory usage, Go continues to outrank C and Rust by, on average, a</th><th></th><th></th><th>This means that there is a significant difference among at least two</th><th></th><th></th></tr>\n<tr><td>factor of at most 2.20. However, while Rust previously performed</td><td></td><td></td><td>programming languages regarding both energy, execution time,</td><td></td><td></td></tr>\n<tr><td>best, we observe that C is now the most performant language in terms of memory usage with an average usage of 2.774% of the total</td><td>and memory.</td><td></td><td></td><td></td><td></td></tr>\n<tr><td>memory. As we can infer from Figure 2c, the memory usage of C</td><td></td><td></td><td>Table 2: Test results for hypothesis 𝑯 𝒑𝒍 across all variables.</td><td></td><td></td></tr>\n<tr><td colspan=\"6\">varies significantly, while Rust is the most stable of all languages.</td></tr>\n<tr><td>While JavaScript is still the most resource-demanding language, the</td><td></td><td></td><td>Chi-Square DF</td><td></td><td>P-value</td></tr>\n<tr><td></td><td></td><td>Energy Usage</td><td>74.074</td><td>3</td><td>5.722e-16</td></tr>\n<tr><td>differences are now considerably smaller, with only a factor of 4.20</td><td></td><td>Execution Time</td><td>74.075</td><td>3</td><td>5.719e-16</td></tr>\n<tr><td>between the memory usage of C and JavaScript.</td><td></td><td>Memory Usage</td><td>64.078</td><td>3</td><td>7.899e-14</td></tr>\n</table>",
+    "blockRange": [
+      126,
+      126
+    ],
+    "page": 6,
+    "table": {
+      "rows": 9,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT"
+    ],
+    "text": "## 5.1.2 Normality and Data Transformation. Our analysis of the his-",
+    "blockRange": [
+      127,
+      127
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "5.1.4 Effect Size Estimation. As the Kruskal-Wallis test provides us tograms, which can be found in the replication package, suggest\n\nwith significant evidence that the choice of programming language a non-normal distribution. We use the Shapiro-Wilks test to con-\n\nhas an effect on all of our dependent variables, we will now use firm this for each of our sub-dataset, which did not yield p-values\n\nCliff’s Delta to uncover the magnitude of this effect. By looking at above 0.05. Therefore, we can reject the normal distribution null\n\nthe density curves in Figure 3, we expect a large effect size given the hypothesis. We applied the normalization techniques mentioned in\n\nspread of the memory usage and also the different peaks of energy Section 3.6, but this did not yield normalized data.\n\nusage and execution time. The results can be found in Table 3.\n\n5.1.3 Hypothesis Testing. Our first hypothesis set features a single\tInterestingly, Cliff’s Delta takes a value of 1 or -1 in most cases. factor, the programming language, and both our performance and This represents the maximum and minimum value possible respec- energy metrics. Since we apply multiple treatments to the program- tively, and thus a very large effect size confirming our expectations.ming language and that our data is not normally distributed even In particular, JavaScript is significantly slower and consumes far Table 3: Cliff’s Delta values for 𝑯 𝒑𝒍 .",
+    "blockRange": [
+      128,
+      135
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0035",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">C Rust Go JavaScript</th></tr>\n<tr><td>C<br>Rust Go Usage JavaScript</td><td>- 1.000 -1.000 -1.000<br>-1.000 - -1.000 -1.000<br>1.000 1.000 - -1.000<br>1.000 1.000 1.000 -</td></tr>\n<tr><td>C<br>Rust Go Time JavaScript</td><td>- 1.000 -1.000 -1.000<br>-1.000 - -1.000 -1.000<br>1.000 1.000 - -1.000<br>1.000 1.000 1.000 -</td></tr>\n<tr><td>C<br>Rust Go Usage JavaScript</td><td>- -0.175 -1.000 -1.000<br>0.175 - -0.960 -1.000<br>1.000 0.960 - -0.850<br>1.000 1.000 0.850 -</td></tr>\n</table>",
+    "blockRange": [
+      136,
+      136
+    ],
+    "page": 7,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "Energy\n\nExecution\n\nMemory\n\nmore energy than any other language, while Rust is seemingly faster and uses less energy. Only for the memory usage we find val- ues other than 1 and -1. Here, the effect size differs from small, with a value of 0.175/-0.175 for C and Rust, to large for all other cases. Overall, this result is also in line with the box-plots in Figure 2, which present a similar trend between the different languages.",
+    "blockRange": [
+      137,
+      140
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### 5.2 Impact of WASM runtime environments",
+    "blockRange": [
+      141,
+      141
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.2 Impact of WASM runtime environments"
+    ],
+    "text": "5.2.1 Data Exploration. In Figure 4 we compare both runtimes, with Figure 4a showing energy usage. Based on the mean, Wasmer uses about 18.59% less energy than Wasmtime. Both runtimes are positively skewed. When comparing both medians, Wasmer only uses 4.57% less energy compared to Wasmtime.\n\nFigure 4b compares execution time, which seems to be propor- tional to the energy usage.\n\nFinally, Figure 4c shows that Wasmer also has a lower memory usage than Wasmtime. Compared to the energy usage, the differ- ence in memory usage is rather high, with a deviation of 14.95% between both medians. Both distributions are negatively skewed, with higher rather than lower memory usage being the norm. Con- trary to the energy usage and execution time, where Wasmer has a smaller interquartile range, for the memory usage Wasmtime has the smallest of both runtimes.\n\n5.2.2 Normality and Data Transformation. The histograms in the replication package suggest a non-normal distribution. This result is also confirmed by the Shapiro-Wilks test. We applied the normal- ization techniques mentioned in Section 3.6, but this did not give us normalized data.\n\n5.2.3 Hypothesis Testing. Our second hypotheses set features a single factor, the WASM runtime, and both our performance and energy related metrics. Given that we only apply two different treatments to our single factor, Wasmer and Wasmtime, and that our data is not normally distributed even after transformation (see Section 5.2.2), we chose to test the statistical significance of our hypothesis using the Wilcoxon Rank-Sum test.\n\nAs shown in Table 4, there is no significant difference for all our metrics across the different runtime environments, with p-values as large as 0.3383. Therefore, we cannot reject the null hypothesis 𝐻𝑟𝑒. Since the statistical test did not yield significant results, we\n\n0\n\ndo not perform an effect size estimation.\n\nTable 4: Wilcoxon Rank-Sum test results for hypothesis 𝑯 𝒓 𝒆 across all metrics.\n\nW P-value\n\nEnergy Usage 700 0.3383\n\nExecution Time 700 0.3383\n\nMemory Usage 646 0.1393",
+    "blockRange": [
+      142,
+      154
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0039",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### 5.3 Interaction between programming",
+    "blockRange": [
+      155,
+      155
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "languages and runtime environments\n\n5.3.1 Data Exploration. In Figure 5 we compare the interaction of runtimes with different languages. The Figure 5a shows the energy usage of each programming language among the two single runtime environments. When JavaScript is run in Wasmtime, it uses the most energy of all and consumes 21.29% more energy than it does in Wasmer. Running Rust in Wasmer uses the least amount of energy of all treatments. Compared to its run in Wasmtime, it uses 1.41% less energy on average and 35.34% less energy than the third least energy-consuming combination C in Wasmtime.\n\nSimilarly to the two previous hypotheses, execution time exhibits a similar pattern as energy consumption (see Figure 5b).\n\nFinally, Figure 5c shows the memory usage of a single language in a single runtime. While JavaScript is still the most demanding language, it now performs worst in Wasmer and consumes 0.83% more memory than in Wasmtime. C in Wasmer is the programming language consuming the lowest amount of memory (i.e., 2.099%).\n\n5.3.2 Normality and Data Transformation. Based on the histograms and on the results of the Shapiro-Wilk test (both reported in the replication package), we conclude that our data does not follow a normal distribution.\n\n5.3.3 Hypothesis Testing. Since the data does not follow a normal distribution, we apply the ART ANOVA test (see Table 5).",
+    "blockRange": [
+      156,
+      161
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "**Table 5: Interactions for energy usage, execution time, and memory usage.**\n\n| Variable |  | DF Df.res F.value |  | P-value |\n| --- | --- | --- | --- | --- |\n| Language | 3 | 72 | 369.49 | <2.22e-16 |\n| Runtime | 1 Energy Usage Language:Runtime 3 72 1509.09 <2.22e-16 | 72 | 237.85 | <2.22e-16 |\n| Language | 3 | 72 | 376.16 | <2.22e-16 |\n| Runtime | 1 Exec. Time Language:Runtime 3 72 1510.24 <2.22e-16 | 72 | 242.46 | <2.22e-16 |\n| Language | 3 | 72 | 129.4181 | <2e-16 |\n| Runtime | 1 Mem. Usage Language:Runtime 3 72 3.5444 0.018691 | 72 | 2.8784 | 0.094098 |",
+    "blockRange": [
+      162,
+      162
+    ],
+    "page": 7,
+    "table": {
+      "rows": 7,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "Hereby, we can identify an effect for the programming languages on all dependent variables, as the corresponding p-values are all smaller than 0.05. Meanwhile, the runtime has no effect on memory usage with a p-value of 0.094, which is in line with our previous results using the Wilcoxon Rank-Sum. However, with the ANOVA test, we identify a statistically significant effect for both, the energy usage and execution time, with corresponding p-values approach- ing 0. This is likely due to the fact that our data was not fully normalized, and the Aligned Rank Transformation only provides an approximation. Consequently, the results are less reliable than the previous results based on non-parametric tests.\n\nEASE ’23, June 14–16, 2023, Oulu, Finland\n\n32768\n\nLinus Wagner, Maximilian Mayer, Andrea Marino, Alireza Soltani Nezhad, Hugo Zwaan, and Ivano Malavolta\n\n16\n\n16384\n\n8\n\n8192\t4096\n\nwasmtime\twasmtime\twasmtime 4\n\nexecution time (s)\tmemory usage (%)\n\nenergy usage (Joules)",
+    "blockRange": [
+      163,
+      173
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0043",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "<table>\n<tr><th>2048</th><th>1024</th><th></th></tr>\n<tr><td colspan=\"3\">2</td></tr>\n<tr><td>wasmer wasmtime</td><td>wasmer wasmtime</td><td>wasmer wasmtime</td></tr>\n<tr><td>runtime</td><td>runtime</td><td>runtime</td></tr>\n<tr><td>(a) Energy usage.</td><td>(b) Execution time.</td><td>(c) Memory usage.</td></tr>\n</table>\n\n**Figure 4: Box-plots comparing Wasmer and Wasmtime.**",
+    "blockRange": [
+      174,
+      174
+    ],
+    "page": 8,
+    "table": {
+      "rows": 5,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "runtime\n\nwasmer\n\nruntime\n\nwasmer\n\nruntime\n\nwasmer",
+    "blockRange": [
+      175,
+      180
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0045",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "32768\n8192\nenergy usage (Joules) wasmtime\n2048\nc go javascript rust programming language\n16384\n4096 javascript execution time (s) wasmtime\n1024\nc go javascript rust programming language",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 8,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "5.3 Interaction between programming"
+    ],
+    "text": "language\n\nc\n\ngo\n\njavascript\n\nrust\n\nlanguage\n\nc\n\ngo\n\nrust\n\nlanguage\n\nc\n\ngo\n\njavascript\n\nrust\n\nruntime\n\nwasmer\n\nruntime\n\nwasmer\n\n16\n8\n4\nmemory usage (%) wasmtime\n2\nc go javascript rust\nprogramming language\n\nruntime\n\nwasmer\n\n(a) Energy usage.\t(b) Execution time.\t(c) Memory usage. Figure 5: Box-plots comparing the interaction of runtime and language.\n\nThe interaction of runtimes and programming languages has a statistically significant impact, as shown by the corresponding p-values for all three dependent variables. Thus, we can reject the\n\n(𝑝𝑙,𝑟𝑒 )\n\nnull hypothesis 𝐻 0 .\n\n5.3.4 Effect Size Estimation. As we were able to reject the null\n\n(𝑝𝑙,𝑟𝑒)\n\nhypothesis 𝐻0 for all three dependent variables, we have sta- tistically significant evidence that the combination of different treat- ments for our two factors influences the resulting energy usage, execution time, and memory usage. As a result, we use Cliff’s Delta to verify that this effect is also of realistic impact. The delta values for the memory usage can be found in Table 6. For the other metrics, all delta values are either 1.000 or −1.000, so we omit them here for readability.\n\nThis means that the effect size for all dependent variables is very large, for all possible interactions of language and runtime. This is in large part due to the large influence of the selected programming language. However, the interaction of both factors plays a similarly important role: When comparing the configuration \"Wasmtime -C\" to \"Wasmer - Rust\", the delta value for memory usage is 0.500, however, when comparing \"Wasmer - C\" to \"Wasmer - Rust\", the\n\ndelta value moves to −1.000. Consequently, the impact of Wasmer in combination with C is much larger than when paring C with Wasmtime, even when comparing to the same configuration of Wasmer and Rust.",
+    "blockRange": [
+      182,
+      211
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0047",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### 6 DISCUSSION",
+    "blockRange": [
+      212,
+      212
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "6 DISCUSSION"
+    ],
+    "text": "For our first two research questions, RQ1 and RQ2, we focused on comparing the energy consumption and performance respectively of different source programming languages compiled to WASM. Based on our results for the corresponding hypothesis 𝐻pl , we were able to gather statistically significant evidence that the chosen programming language does in fact have a meaningful influence on all selected dependent variables. Furthermore, the effect size is large enough to result in real-world impact.\n\nHowever, this is not true for our research questions RQ3 and RQ4, which were analyzed by the means of hypothesis 𝐻 re. Focused on the impact of the selected runtime on energy consumption and performance, we investigated data generated using several pro- gramming languages. However, we found no statistical significance Table 6: Cliff’s Delta values for\n\n𝑯 (𝒑𝒍,𝒓 𝒆) - Memory Usage.",
+    "blockRange": [
+      213,
+      215
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "table",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "6 DISCUSSION"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">Wasmer C Wasmer Rust Wasmer Go Wasmer Javascript Wasmtime C Wasmtime Rust Wasmtime Go Wasmtime Javascript</th></tr>\n<tr><td>Wasmer C Wasmer Rust Wasmer Go Wasmer Javascript Wasmtime C Wasmtime Rust Wasmtime Go Wasmtime Javascript</td><td>- -1.000 -1.000 -1.000 -1.000 -1.000 -1.000 -1.000<br>1.000 - -1.000 -1.000 -0.500 - -1.000 -1.000<br>1.000 1.000 - -1.000 1.000 0.840 -0.640 -0.760<br>1.000 1.000 1.000 - 1.000 1.000 1.000 0.440<br>1.000 0.500 -1.000 -1.000 - 0.800 -1.000 -1.000<br>1.000 - -0.840 -1.000 -0.800 - -1.000 -1.000<br>1.000 1.000 0.640 -1.000 1.000 1.000 - -0.640<br>1.000 1.000 0.760 -0.440 1.000 1.000 0.640 -</td></tr>\n</table>",
+    "blockRange": [
+      216,
+      216
+    ],
+    "page": 9,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "6 DISCUSSION"
+    ],
+    "text": "related to an impact on any of our dependent variables, and conse- quently, we cannot assume any real-world difference of the runtime on energy consumption or performance.\n\nFinally, we analyzed the interaction of both, programming lan- guage and runtime, as part of our third and final hypothesis, 𝐻 (pl, re). The resulting data is relevant for all four research questions, as it impacts both, the choice of programming language and runtime. Hereby, we found statistical evidence that the interaction of our two factors has in fact an effect on all of our dependent variables. Furthermore, this effect is also relevant in a realistic setting, indi- cating that developers should carefully pair the right runtime with a given programming language to observe a real-world impact. Interpreting these results from the perspective of an IoT software developer, we have several recommendations. IoT devices often limit available resources, and consequently any reduction in power or resource usage is welcome.\n\nIn particular, we discourage developers from using WASM in combination with Javy-compiled JavaScript, when possible. Our data clearly shows that it performs worse than any other program- ming language, independently of the chosen runtime. Lin Clark from the Bytecode Alliance explains a possible reason4: To run JavaScript, an engine is bundled with a WASM instance. However, WASM does not allow JIT compilation, a mechanism which speeds JavaScript engines up. To work around that, they recommend pre-initialization, which reduces the startup time, and inline caches, which increase the throughput. Javy uses pre-initialization to re- duce its startup time, but does not use inline caches to increase the throughput. Javy needs to be optimized further to deliver similar results to the other languages.\n\nWhen looking for a particularly fast and energy-efficient lan- guage, Rust is a viable option, outperforming other languages across all test scenarios. However, it is important to note that benchmark algorithms used during our tests were designed to push the system to its limits. As a consequence, the CPU usage during our tests stayed at around 98%-100%, leading to similar energy consumption per second for all tested programming languages. Therefore, the improved energy efficiency is a direct consequence of the lower ex- ecution time, and more research is needed to investigate efficiency for less intense loads. For memory usage, both C and Rust perform reasonably well. While C has instances where it uses less memory than a comparable Rust program, results for C tend to spread over a larger range. However, on any reasonably modern system, neither of both should cause problems. In terms of runtime impact, we were not able to identify a statistically significant effect, thus we cannot make any general recommendations. However, the data found in\n\n4[https://bytecodealliance.org/articles/making-javascript-run-fast-on-Webassembly](https://bytecodealliance.org/articles/making-javascript-run-fast-on-Webassembly)\n\nFigures 5a and 5b reveals that Go tends to be faster when running on Wasmer, while C is more efficient when using Wasmtime. Con- sequently, the correct choice of runtime is still important, when a certain language has to be used. Nonetheless, the impact of the chosen language is by far greater.\n\nBecause we focussed on the availability in multiple programming languages when we selected our benchmarks, our findings might not be generalizable to WASM as a whole. More research with different benchmarks and more samples is needed for clarifying this aspect.",
+    "blockRange": [
+      217,
+      223
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### 7 THREATS TO VALIDITY",
+    "blockRange": [
+      224,
+      224
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "7 THREATS TO VALIDITY"
+    ],
+    "text": "Internal Validity. The execution of the whole experiment is com- pletely automatized via dedicated orchestration scripts (which are available in the replication package), thus limiting the possible influ- ence of manual steps and allowing for independent replication and verification of the experiment. Several precautions have been taken while setting up the measurement infrastructure in order to collect metrics in a reliable and precise manner, such as the 1-minute wait- ing time between runs, the repetition of each experimental trial, the stopping of unnecessary background processes at the OS level, and the randomization of the order of the runs of the experiment. External Validity. The external validity of our experiments is threatened by three factors: the compile chain, the immature ecosys- tem, and the use of micro-benchmarking algorithms. JavaScripts bytecode needs to run in a dedicated runtime. Currently, JavaScript applications are therefore interpreted by a native JavaScript run- time wrapped into WASM. Because there are many ways to do this and many JavaScript runtimes to choose, our selection Javy can significantly influence the generalizability of our findings for the energy consumption and performance of JavaScript in WASM. Because we chose the most popular compile chain, we deem this an acceptable result for practitioners, but call for more research that helps to generalize the interaction of WASM and JavaScript. The immaturity of WASM supporting tools for JavaScript also reflects in the whole WASM ecosystem. Many programming languages are either not or poorly supported. This has impacted our choice of the programming language in a way that we chose programming languages by taking their maturity in WASM into account. There- fore, the findings in this paper are highly language specific and largely show the mature parts of WASM. Nevertheless, due to the selection of programming languages mostly on popularity, we are confident to draw relevant conclusions for practitioners. Finally, because we target multiple programming languages, we had to use micro-benchmarks in our experiments, which only exercise individual characteristics of realistic workloads. This makes the results less tailored to the IoT-domain. However, we are not aware of realistic IoT workload that are available in multiple programming languages and creating our own would be both time-consuming and challenging to show correctness.\n\nConstruct Validity. In terms of construct design, our research was partially affected by the large range of metrics we opted for. While striving for a setup that would prevent mono-operational biases, the inclusion of some of our measures made part of our analysis redundant. Specifically, metrics such as the CPU usage in our initial analysis did not yield interesting results, because the processor was always fully utilized as a result of the used benchmarks. Addi- tionally, the strong correlation between the energy consumption expressed in Joules and our execution time makes one of them redundant.\n\nConclusion Validity. We mitigated the risks of having erroneous statistical results, we carefully checked the assumptions of the applied statistical tests. Moreover, our replication package allows to verify each phase of our data analysis.",
+    "blockRange": [
+      225,
+      227
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### 8 CONCLUSIONS AND FUTURE WORK",
+    "blockRange": [
+      228,
+      228
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "8 CONCLUSIONS AND FUTURE WORK"
+    ],
+    "text": "This study analyzed the impact of programming languages and runtimes on the energy consumption and performance of WASM binaries in the context of IoT devices. We targeted four different programming languages across two different runtimes by the means of three benchmarking algorithms, measuring energy usage, ex- ecution time, and memory usage. The results of this experiment provide evidence that the source programming language can have a major impact on all the used metrics, and that a bad choice can re- sult in performance up to 5.4 times worse. We identified C and Rust as solid options for software projects working with low-powered hardware traditionally used in IoT devices. We did not arrive at conclusive results considering the choice of runtimes, as different languages can favor different runtimes. We recommend further research in this area to allow for a deeper understanding of the relation between programming language and runtime in WASM. Furthermore, the severe performance penalty experienced when using JavaScript compiled with Javy should be further investigated, as it might hint to a compatibility issue of WASM with interpreted languages.\n\nFor future work, we plan to use more than 3 benchmarks to increase the generalizability and confidence in our results. We also plan to study the used benchmarks independently to understand if WASM favors certain kinds of computations. Finally, to see, if our findings also extend to real-world workloads, we want to extend our work with realistic benchmarks.",
+    "blockRange": [
+      229,
+      230
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0055",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### ACKNOWLEDGMENTS",
+    "blockRange": [
+      231,
+      231
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "This project is partially supported by (i) the European Union’s Horizon 2020 research and innovation programme under the Marie Sklodowska-Curie grant agreement No 871342 “uDEVOPS” and (ii) the Individual Travel Grant of the Amsterdam University Fund.\n\nWe would like to thank Saul Cabrera for supporting and inform- ing us on the current state of Javy.",
+    "blockRange": [
+      232,
+      233
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-"
+    ],
+    "text": "### REFERENCES",
+    "blockRange": [
+      234,
+      234
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "On the Energy Consumption and Performance of WebAssembly Binaries across Programming Languages and Runtimes in IoT",
+      "5.1.2 Normality and Data Transformation. Our analysis of the his-",
+      "REFERENCES"
+    ],
+    "text": "[1] 2022. Awesome WebAssembly Languages. [https://github.com/appcypher/](https://github.com/appcypher/awesome-wasm-langs)[awesome-wasm-langs.](https://github.com/appcypher/awesome-wasm-langs)\n\n[2] [Fadi Al-Turjman. 2019.](https://doi.org/10.1007/978-3-319-99061-3) Edge Computing From Hype to Reality. Springer Cham. [https://doi.org/10.1007/978-3-319-99061-3](https://doi.org/10.1007/978-3-319-99061-3)\n\n[3] [Doug Bagley, Brent Fulgham, Isaac Gouy, and Debian Alioth. [n. d.]. The Com-](https://benchmarksgame-team.pages.debian.net/benchmarksgame/index.html) [puter Language Benchmarks Game. https://benchmarksgame-team.pages.debian.](https://benchmarksgame-team.pages.debian.net/benchmarksgame/index.html)[net/benchmarksgame/index.html](https://benchmarksgame-team.pages.debian.net/benchmarksgame/index.html)\n\n[4] Nikolaos Chalkiadakis and Ivano Malavolta. 2022. Experiment-Runner. https: [//github.com/S2-group/experiment-runner.](https://github.com/S2-group/experiment-runner)\n\n[5] Norman Cliff. 1993. Dominance statistics: Ordinal analyses to answer ordinal\n\nquestions. Psychological Bulletin 114 (1993), 494–509. [https://doi.org/10.1037/](https://doi.org/10.1037/0033-2909.114.3.494)[0033-2909.114.3.494](https://doi.org/10.1037/0033-2909.114.3.494)\n\n[6] Joao De Macedo, Rui Abreu, Rui Pereira, and Joao Saraiva. 2022. WebAssembly\n\nversus JavaScript: Energy and Runtime Performance. In 2022 International Confer- ence on ICT for Sustainability (ICT4S)[. 24–34. https://doi.org/10.1109/ICT4S55073.](https://doi.org/10.1109/ICT4S55073.2022.00014) [2022.00014](https://doi.org/10.1109/ICT4S55073.2022.00014)\n\n[7] Thanh Do, Suhib Rawshdeh, and Weisong Shi. 2009. ptop: A process-level power\n\nprofiling tool. In Proceedings of the 2nd Workshop on Power Aware Computing and Systems (HotPower’09).\n\n[8] Colin Eberhardt. 2022. The State of WebAssembly 2022. https://blog.scottlogic. [com/2022/06/20/state-of-wasm-2022.html.](https://blog.scottlogic.com/2022/06/20/state-of-wasm-2022.html)\n\n[9] Fredrik Eriksson and Sebastian Grunditz. 2021. Considering WebAssembly Con- tainers on IoT Devices as Edge Solution. Bachelor’s Thesis. Linköping University. [https://liu.diva-portal.org/smash/get/diva2:1575228/FULLTEXT01.pdf](https://liu.diva-portal.org/smash/get/diva2:1575228/FULLTEXT01.pdf)\n\n[10] GitHub. [n. d.]. WASM Runtimes. [https://github.com/search?q=WASM+](https://github.com/search?q=WASM+Runtimes&type=repositories&s=stars&o=desc) [Runtimes&type=repositories&s=stars&o=desc.](https://github.com/search?q=WASM+Runtimes&type=repositories&s=stars&o=desc)\n\n[11] Raluca Maria Hampau, Maurits Kaptein, Robin van Emden, Thomas Rost, and\n\nIvano Malavolta. 2022. An Empirical Study on the Performance and Energy Consumption of AI Containerization Strategies for Computer-Vision Tasks on the\n\nEdge. In Proceedings of the International Conference on Evaluation and Assessment\n\nin Software Engineering 2022 (EASE ’22)[. Association for Computing Machinery,](https://doi.org/10.1145/3530019.3530025) New York, NY, USA, 50–59. [https://doi.org/10.1145/3530019.3530025](https://doi.org/10.1145/3530019.3530025)\n\n[12] David Herrera, Hanfeng Chen, Erick Lavoie, and Laurie Hendren. 2018. Numerical\n\nComputing on the Web: Benchmarking for the Future. In Proceedings of the\n\n14th ACM SIGPLAN International Symposium on Dynamic Languages (DLS 2018)[.](https://doi.org/10.1145/3276945.3276968) Association for Computing Machinery, New York, NY, USA, 88–100. [https:](https://doi.org/10.1145/3276945.3276968) [//doi.org/10.1145/3276945.3276968](https://doi.org/10.1145/3276945.3276968)\n\n[13] James P. Stevens Keenan A. Pituch. 2015. Applied Multivariate Statistics for the\n\nSocial Sciences: Analyses with SAS and IBM’s SPSS (6 ed.). Routledge.\n\n[14] Lukas Koedijk and Ana Oprescu. 2022. Finding Significant Differences in the\n\nEnergy Consumption when Comparing Programming Languages and Programs. In 2022 International Conference on ICT for Sustainability (ICT4S). 1–12. [https:](https://doi.org/10.1109/ICT4S55073.2022.00012) [//doi.org/10.1109/ICT4S55073.2022.00012](https://doi.org/10.1109/ICT4S55073.2022.00012)\n\n[15] Abhishek Kumar, Gaurav Chattree, and Sasikumar Periyasamy. 2018. Smart\n\nHealthcare Monitoring System. Wireless Personal Communications 101, 1 (01 July 2018), 453–463. [https://doi.org/10.1007/s11277-018-5699-0](https://doi.org/10.1007/s11277-018-5699-0)\n\n[16] Mirjana Maksimovic, Vladimir Vujovic, Nikola Davidović, Vladimir Milosevic, and Branko Perisic. 2014. Raspberry Pi as Internet of Things hardware: Perfor- mances and Constraints. In Proceedings of the 1st International Conference on\n\nElectrical, Electronic and Computing Engineering.\n\n[17] Roberto Morabito, Vittorio Cozzolino, Aaron Yi Ding, Nicklas Beijar, and Jorg\n\nOtt. 2018. Consolidate IoT Edge Computing with Lightweight Virtualization. IEEE Network 32, 1 (2018), 102–111. [https://doi.org/10.1109/MNET.2018.1700175](https://doi.org/10.1109/MNET.2018.1700175)\n\n[18] Roy Murdock, Steve Hoffenberg, and Chris Rommel. 2018. Voice of the IoT Engineer 2017: Survey Dataset and Analysis. [https://www.jasoncassel.com/](https://www.jasoncassel.com/assets/files/White-papers/Voice-of-the-IoT-Engineer.pdf)[assets/files/White-papers/Voice-of-the-IoT-Engineer.pdf.](https://www.jasoncassel.com/assets/files/White-papers/Voice-of-the-IoT-Engineer.pdf)\n\n[19] Adel Noureddine. 2022. PowerJoular and JoularJX: Multi-Platform Software\n\nPower Monitoring Tools. In 2022 18th International Conference on Intelligent\n\nEnvironments (IE). 1–4. [https://doi.org/10.1109/IE54923.2022.9826760](https://doi.org/10.1109/IE54923.2022.9826760)\n\n[20] Fernando Oliveira and Júlio Mattos. 2020. Analysis of WebAssembly as a Strategy\n\nto Improve JavaScript Performance on IoT Environments. In Anais Estendidos do X Simpósio Brasileiro de Engenharia de Sistemas Computacionais. SBC, Porto\n\nAlegre, RS, Brasil, 133–138. [https://doi.org/10.5753/sbesc_estendido.2020.13102](https://doi.org/10.5753/sbesc_estendido.2020.13102)\n\n[21] Wellington Oliveira, Renato Oliveira, and Fernando Castor. 2017. A Study on\n\nthe Energy Consumption of Android App Development Approaches. In 2017 IEEE/ACM 14th International Conference on Mining Software Repositories (MSR).42–52. [https://doi.org/10.1109/MSR.2017.66](https://doi.org/10.1109/MSR.2017.66)\n\n[22] [S. Gopal Krishna Patro and Kishore Kumar Sahu. 2015. Normalization: A Prepro-](https://doi.org/10.48550/arXiv.1503.06462) cessing Stage. [https://doi.org/10.48550/arXiv.1503.06462](https://doi.org/10.48550/arXiv.1503.06462)\n\n[23] Rui Pereira, Marco Couto, Francisco Ribeiro, Rui Rua, Jacome Cunha, Joao Paulo\n\nFernandes, and Joao Saraiva. 2021. Ranking programming languages by energy\n\n[efficiency.](https://doi.org/10.1016/j.scico.2021.102609) Science of Computer Programming 205(2021),102609. [https://doi.org/](https://doi.org/10.1016/j.scico.2021.102609)[10.1016/j.scico.2021.102609](https://doi.org/10.1016/j.scico.2021.102609)\n\n[24] Arnab Kumar Saha, Sachet Sircar, Priyasha Chatterjee, Souvik Dutta, Anwesha\n\nMitra, Aiswarya Chatterjee, Soummyo Priyo Chattopadhyay, and Himadri Nath\n\nSaha. 2018. A raspberry Pi controlled cloud based air and sound pollution monitoring system with temperature and humidity sensing. In 2018 IEEE 8th\n\nAnnual Computing and Communication Workshop and Conference (CCWC). 607– 611. [https://doi.org/10.1109/CCWC.2018.8301660](https://doi.org/10.1109/CCWC.2018.8301660)\n\nOn the Energy Consumption and Performance of WebAssembly Binaries across . . . in IoT\tEASE ’23, June 14–16, 2023, Oulu, Finland\n\n[25] Benedikt Spies and Markus Mock. 2021. An Evaluation of WebAssembly in [Non-Web Environments. In 2021 XLVII Latin American Computing Conference](https://doi.org/10.1109/CLEI53233.2021.9640153) (CLEI). 1–10. [https://doi.org/10.1109/CLEI53233.2021.9640153](https://doi.org/10.1109/CLEI53233.2021.9640153)\n\n[26] Stack Overflow. [n. d.]. Stack overflow developer survey 2022. https://survey.[stackoverflow.co/2022/.](https://survey.stackoverflow.co/2022/)\n\n[27] Syafiq Abdillah Umarghanis, Fariz Darari, and Ari Wibisono. 2020. A Low-Cost IoT Platform for Crowd Density Detection in Jakarta Commuter Line. In 2020 International Conference on Advanced Computer Science and Information Systems (ICACSIS). 121–128. [https://doi.org/10.1109/ICACSIS51025.2020.9263180](https://doi.org/10.1109/ICACSIS51025.2020.9263180)\n\n[28] Max van Hasselt, Kevin Huijzendveld, Nienke Noort, Sasja de Ruijter, Tanjina Islam, and Ivano Malavolta. 2022. Comparing the Energy Efficiency of WebAssem- bly and JavaScript in Web Applications on Android Mobile Devices. In Proceedings of the International Conference on Evaluation and Assessment in Software Engi- neering 2022 (EASE ’22). Association for Computing Machinery, New York, NY, USA, 140–149. [https://doi.org/10.1145/3530019.3530034](https://doi.org/10.1145/3530019.3530034)\n\n[29] Andras Vargha and Harold D. Delaney. 2000. A Critique and Improvement of the CL Common Language Effect Size Statistics of McGraw and Wong. Journal\n\nof Educational and Behavioral Statistics 25, 2 (2000), 101–132. [https://doi.org/10.](https://doi.org/10.3102/10769986025002101)[3102/10769986025002101](https://doi.org/10.3102/10769986025002101)\n\n[30] Ovidiu Vermesan and Peter Friess. 2013. Internet of things: converging technologies for smart environments and integrated ecosystems[. River Publishers.](https://webassembly.org/)\n\n[31] W3C Community Group. [n. d.]. [https://webassembly.org/](https://webassembly.org/)\n\n[32] WebAssembly Working Group. [n. d.]. WebAssembly Core Specification. https: [//www.w3.org/TR/wasm-core-2/.](https://www.w3.org/TR/wasm-core-2/)\n\n[33] Jacob O. Wobbrock, Leah Findlater, Darren Gergle, and James J. Higgins. 2011. The\n\nAligned Rank Transform for Nonparametric Factorial Analyses Using Only Anova\n\nProcedures. In Proceedings of the SIGCHI Conference on Human Factors in Comput- ing Systems (Vancouver, BC, Canada) (CHI ’11). Association for Computing Ma- chinery, New York, NY, USA, 143–146. [https://doi.org/10.1145/1978942.1978963](https://doi.org/10.1145/1978942.1978963)\n\n[34] Yutian Yan, Tengfei Tu, Lijian Zhao, Yuchen Zhou, and Weihang Wang. 2021. Understanding the Performance of Webassembly Applications. In Proceedings\n\nof the 21st ACM Internet Measurement Conference (IMC ’21). Association for\n\nComputing Machinery, New York, NY, USA, 533–549. [https://doi.org/10.1145/](https://doi.org/10.1145/3487552.3487827) [3487552.3487827](https://doi.org/10.1145/3487552.3487827)",
+    "blockRange": [
+      235,
+      297
+    ],
+    "page": 10
+  }
+]

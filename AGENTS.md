@@ -10,8 +10,10 @@
   submodule, path workspace adalah parent superproject.
 - Untuk checkout mandiri, set `THESIS_WORKSPACE_ROOT` ke path absolut root
   workspace `v5`.
-- Naskah sumber kebenaran adalah `drafts/article-draft.md`.
+- Naskah sumber kebenaran AVITEC adalah `drafts/article-draft.md`; varian
+  JITK ringkas bersumber dari `drafts/article-jitk.md`.
 - Template pristine adalah `article.docx`; jangan menimpanya saat build.
+  Template JITK pristine adalah `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`.
 
 ## Bahasa
 
@@ -31,8 +33,10 @@
 
 ## Verifikasi
 
-- Perubahan naskah: jalankan builder dan
+- Perubahan naskah AVITEC: jalankan builder dan
   `scripts/FinalAudit/verify_final_manuscript.py`.
+- Perubahan varian JITK: jalankan `scripts/Builder/build_docx_jitk.py`, ekspor
+  PDF, lalu `scripts/FinalAudit/verify_jitk_manuscript.py`.
 - Perubahan chart/figure: regenerate dari data, bukan mengedit PNG hasil.
 - Perubahan literature: audit DOI, eligibility, dan keterkaitan sitasi.
 - `data/bib/cites.bib` adalah hasil filter dari registri kanonik root; jangan

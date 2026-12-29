@@ -1,16 +1,26 @@
+%%{init: {"flowchart": {"nodeSpacing": 12, "rankSpacing": 10, "diagramPadding": 3, "padding": 4}}}%%
 flowchart TB
-    subgraph SG1["Boundary A-C: access pattern (in-process JSON)"]
-        direction LR
-        A["A: full materialization"] --- B["B: partial projection (L2 project)"] --- C["C: selective traversal (L1)"]
+    START(["Start"]) -- "define request path" --> INPUT["one request path"]
+    TOGGLE["Engine: V8 parse or ZE on-demand"]
+    subgraph SG1["A–C: access pattern"]
+        direction TB
+        A["A: full materialization"] ---|"compare materialization"| B["B: partial projection"] ---|"compare projection"| C["C: selective traversal"]
     end
-    subgraph SG2["Boundary D: repository (saq-report state stores)"]
-        direction LR
-        D1["V8: read(), then length"] --- D2["ZE: readCount() over canonical cached bytes"]
+    subgraph SG2["D: repository layer"]
+        direction TB
+        D1["D baseline: read and count"] ---|"compare store paths"| D2["D ZE: count cached bytes"]
     end
-    subgraph SG3["Boundary E: HTTP endpoint GET /rekap"]
-        direction LR
-        E1["middleware"] --- E2["handler: 4 repo calls"] --- E3["EJS render"] --- E4["response"]
+    subgraph SG3["E: HTTP endpoint"]
+        direction TB
+        E1["middleware, routing"] -- "dispatch request" --> E2["read four repositories"] -- "load repository data" --> E3["render EJS, respond"]
     end
-    SG1 --> SG2
-    SG2 --> SG3
-    NOTE["Engine toggle: V8 JSON.parse vs ze_json (C++23 on-demand parser, wasm64 C-ABI) - byte-identical outputs"]
+    EVAL["Compare ZE vs V8; V8 is the baseline"]
+    OUTPUT["one cell per boundary, site, run"] -- "record result" --> END(["End"])
+    INPUT -- "select parsing engine" --> TOGGLE
+    TOGGLE -- "run access-pattern workload" --> SG1
+    TOGGLE -- "run repository workload" --> SG2
+    TOGGLE -- "run endpoint workload" --> SG3
+    SG1 -- "collect A–C timings" --> EVAL
+    SG2 -- "collect repository timings" --> EVAL
+    SG3 -- "collect endpoint timings" --> EVAL
+    EVAL -- "compute paired comparison" --> OUTPUT

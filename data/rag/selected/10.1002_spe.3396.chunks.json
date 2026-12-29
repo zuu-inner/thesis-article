@@ -1,0 +1,926 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "Software: Practice and Experience\n\nRESEARCH ARTICLE [OPEN ACCESS](https://doi.org/10.1002/spe.3396)",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Parsing Millions of DNS Records Per Second",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "Jeroen Koekkoek1 \\| Daniel Lemire2\n\n1NLnet Labs, Amsterdam, The Netherlands \\| 2Data Science Research Center, Université du Québec (TELUQ), Montreal, Quebec, Canada\n\nCorrespondence: Jeroen Koekkoek (jeroen@koekkoek.nl) \\| Daniel Lemire (daniel.lemire@teluq.ca)\n\nReceived: 4 September 2024 \\| Revised: 9 November 2024 \\| Accepted: 15 November 2024\n\nFunding: Natural Sciences and Engineering Research Council of Canada, Grant Number: RGPIN-2024-03787.\n\nABSTRACT\n\nObjectives: To enhance the throughput of DNS parsing by addressing the computational expense of processing large plain text\n\nDNS zone files.\n\nTo specifically increase the speed of parsing DNS zone files compared to existing state-of-the-art parsers.\n\nMethod: Development of a new approach named simdzone for DNS parsing.\n\nUtilization of data parallelism through Single Instruction Multiple Data (SIMD) instructions available on modern processors to\n\naccelerate parsing operations.\n\nResult: The simdzone approach significantly increased parsing speeds, being several times faster than the parsers in Knot DNS\n\nand NLnet Labs’ Name Server Daemon (NSD).\n\nThe software library developed from this approach was integrated into NSD, replacing its previous parser.\n\nConclusion: The implementation of SIMD-based data parallelism in DNS parsing provides a substantial performance improve-\n\nment, making it a viable solution for handling large DNS zone files more efficiently. This not only reduces processing time but\n\nalso enhances the overall functionality of DNS services.",
+    "blockRange": [
+      3,
+      20
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 1 \\| Introduction",
+    "blockRange": [
+      21,
+      21
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction"
+    ],
+    "text": "The Domain Name System (DNS) was proposed in 1983 by Mock- apetris [1, 2]. It provides a distributed hierarchical name space. The name space is organized in a tree structure where each node and leaf have an associated label and resource set. The root domain (represented by a dot, ‘.’) is at the top. Beneath the root, there are top-level generic domains (TLDs) like ‘.com’, ‘.org’, and country-code TLDs (e.g., ‘.ca’ for Canada). The unique combina- tion of labels from the leaf to the root forms a domain name (e.g., https://www.example.com) that names resources.\n\nResource records (RRs), simply referred to as records hereafter, are the fundamental units of information in the DNS. A record contains the name, type, class, time to live (TTL), length of the resource data, and the resource data (RDATA) itself.\n\nThe combination of type and class defines the meaning of the RDATA. Well-known types include the A and AAAA types, which are used to map domain names to one or more IP addresses. Records can be presented in text using the presentation format [3]. For example, a record for the domain ‘https://www.example.com’ might map it to an IPv4 address:\n\nwww.example.com. 3600 IN A 192.0.2.1\n\nWe interpret this line as follows:\n\n[• Name: https://www.example.com,](https://www.example.com/)\n\n• Type: A (Address),\n\n• Class: IN (Internet),",
+    "blockRange": [
+      22,
+      29
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction",
+      "• Class: IN (Internet),"
+    ],
+    "text": "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\nThis is an open access article under the terms of the Creative Commons Attribution License, which permits use, distribution and reproduction in any medium, provided the original work is properly\n\ncited.\n\n© 2024 The Author(s). Software: Practice and Experience published by John Wiley & Sons Ltd.\n\n778\n\nSoftware: Practice and Experience, 2025; 55:778–788 [https://doi.org/10.1002/spe.3396](https://doi.org/10.1002/spe.3396)\n\n\n![image](images/10.1002_spe.3396/image_001.png)",
+    "blockRange": [
+      30,
+      36
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction"
+    ],
+    "text": "• TTL: 3600 (1 hour),\n\n• RDATA: 192.0.2.1.",
+    "blockRange": [
+      37,
+      38
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction",
+      "• RDATA: 192.0.2.1."
+    ],
+    "text": "In this entry, https://www.example.com is the domain name, 3600 is the time to live (TTL) in seconds, IN stands for Inter- net, and A indicates that this is an address record containing an IPv4 address 192.0.2.1. Not all records refer to an IP address as the following example illustrates:\n\nexample.com. 1800 IN TXT \"v=spf1 ip4:192.0.2.1 -all\"\n\nWe interpret this line as follows:",
+    "blockRange": [
+      39,
+      41
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction"
+    ],
+    "text": "• Name: example.com.,\n\n• Type: TXT (Descriptive text),\n\n• Class: IN (Internet),\n\n• TTL: 1800 (0.5 hour),\n\n• RDATA: “v=spf1 ip4:192.0.2.1-all”.",
+    "blockRange": [
+      42,
+      46
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "1 | Introduction",
+      "• RDATA: “v=spf1 ip4:192.0.2.1-all”."
+    ],
+    "text": "The domain name space is partitioned, and the responsibility for the content is delegated due to the size and frequency of updates. A subtree for which authority is delegated is called a zone (usually per organization, etc). For example, ‘example.com.’ might cor- respond to a zone managed by a private company. DNS messages are encoded using the binary format defined in RFC 1035 [4], section 4 (henceforth the wire format) when transmitted over the network. However, authoritative DNS data is typically stored on disk in plain text in master files, more commonly referred to as zone files. Zone files and the corresponding text format (hence- forth the presentation format) were first introduced in 1987 by RFC 1034 [4], section 3.6.1 and RFC 1035 [5], section 5, but their specification has been extended over time.\n\nZone files can become large (e.g., tens of gigabytes), and parsing these files can become a performance bottleneck. To accelerate processing, we can use our processors more efficiently. Most com- modity processors (Intel, AMD, ARM, POWER) support Single Instruction Multiple Data (SIMD) instructions: these instruc- tions operate on several words at once, using wide registers. For example, most Intel and AMD processors have 256-bit vector registers, and they can compare two strings of 32 characters in a single instruction. Recent work on JavaScript Object Notation (JSON) parsing [6–8], notably in the simdjson library, demon- strates that applying SIMD instructions for parsing structured text can significantly boost performance. JSON has a relatively simple grammar compared to zone files, but there is some con- ceptual overlap. Can the ideas that made JSON parsing faster be applied to parse zone files faster? We sought to find out by building simdzone, whose name is a play on simdjson, to achieve a similar performance boost for parsing zone data. We find that the in-memory parsing speed of simdzone is nearly a gigabyte per second—at least three times faster than a competitive solution (Knot DNS).\n\nThe SIMD instructions improve the speed at two levels in our parser: they allow us to quickly index the content, and they accelerate the parsing of specific components in the processing\n\n(e.g., time stamps and Pv4 addresses). To our knowledge, simd- zone is the first parser to bring SIMD-based parsing techniques to zone files.",
+    "blockRange": [
+      47,
+      50
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 2 \\| Related Work",
+    "blockRange": [
+      51,
+      51
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "2 | Related Work"
+    ],
+    "text": "To our knowledge, there is no related work on the production of high-performance zone parsers. Much of the academic research regarding zone files relates to security issues. For example, Chan- dramouli and Rose [9] proposed a validation scheme for zone files. Korczy ´nski et al. [10] discuss insecure zone-file updates which they refer to as zone poisoning. Kakarla et al. [11] present SCALE, a method for finding standard compliance bugs in DNS nameservers. They developed a tool called FERRET, which uncovered 30 new unique bugs across various implementations. They examined eight implementations: BIND, NLnet Labs Name Server Daemon (NSD), PowerDNS, Knot DNS, COREDNS, YAD- IFA, MARADNS, and TRUSTDNS. Among the faults they found were server crashes (BIND, COREDNS and TRUSTDNS).\n\nThough some DNS system vendors conduct extensive bench- marks [12], there is relatively little work in the formal literature. One exception is Lencse [13] who presents a performance anal- ysis of four authoritative DNS server implementations: BIND, NSD, Knot DNS, and YADIFA. The benchmark is focused on serv- ing the data rather than parsing [14]. They find that NSD and Knot DNS can achieve an order of magnitude higher performance than BIND and YADIFA.\n\nThere is related work regarding the high-performance parsing of Internet formats. For example, XML parsing has received much attention [15–17], URL parsing can be accelerated [18], and we can encode and decode base64 data at high speeds [19, 20].\n\nThere is also work regarding JSON parsing.: that is, Langdale and Lemire presented their simdjson library, which can parse gigabytes of JSON per second using branchless routines and vec- torization [8]. On commodity processors, the simdjson parser was the first standard-compliant JSON parser to process gigabytes of data per second on a single core. Our work builds on simdjson [8], in particular with respect to its indexing stage. The JSON syntax is practically a small subset of JavaScript that preserves the arrays, objects, numbers, strings, Booleans and null values: for example, {\"name\":\"Jack\",\"numbers\":[11,22]}). The simdjson parser identifies the starting location of all JSON nodes (e.g., numbers, strings, null, true, false, arrays, objects) and all JSON structural characters (‘[’, ‘{’, ‘]’, ‘}’, ‘:’, ‘,’). The parser stores these locations as an array of integer indexes. Given the JSON document {\"abc\":2000}, we might have the indexes 0, 1, 6, 7, 11. A difficulty is to distinguish the characters that are between quotes: it is solved without branching. The simdjson leverages SIMD instructions to process large blocks (64 bytes) of characters. These blocks are transformed into 64-bit words acting as bitsets from which indexes are extracted. Though the simdjson approach is designed for commodity processors, there are alternative methods on specialized processors [21–24]. For simdzone, we focus on commodity processors.\n\nIn simdjson, the indexing phase covers an entire JSON document. One significant conceptual difference between simdjson and simdzone is that simdzone indexes smaller blocks—and not the whole zone file.",
+    "blockRange": [
+      52,
+      56
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 3 \\| Zone Files",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files"
+    ],
+    "text": "Zones are typically stored in text files containing a sequence of records in the presentation format: a concise tabular serializa- tion format with provisions for more convenient editing by hand. While name servers implement slightly different dialects due to the ambiguity of the specification, the presentation format pro- vides sufficient interoperability in practice.\n\nZone files consist of a sequence of entries made up of a list of whitespace separated items. An entry is terminated by a newline, but parentheses can be used to continue a list of items across a line boundary. Any line can end with a comment. Comments start with a semicolon (‘;’). See Figure 1. A detailed grammar for expressing items is provided in Figure 2.\n\nThe following entries are defined by RFC 1035 [5] and RFC 2308 [25]:\n\nFIGURE 1 \\| Example of a simple zone file.\n\n\\<blank>[\\<comment>]\n\n\\$ORIGIN \\<domain-name> [\\<comment>] \\$INCLUDE \\<file-name> [\\<domain-name>] [\\<comment>]\n\n\\$TTL \\<TTL> [\\<comment>] \\<domain-name>\\<rr> [\\<comment>] \\<blank>\\<rr> [\\<comment>]\n\nBlank lines, that is, empty lines or lines consisting only of whites- pace characters and/or a comment, are ignored. Control entries (i.e., \\$ORIGIN, \\$INCLUDE, \\$TTL) are intended for more conve- nient editing by hand.\n\n• \\$ORIGIN resets the current origin for relative domain names (domain names without a trailing dot). The directive allows for concise notation of domain names.",
+    "blockRange": [
+      58,
+      66
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files",
+      "• \\$ORIGIN resets the current origin for relative domain names (domain names without a trailing dot). The directive allows for concise notation of domain names."
+    ],
+    "text": "\\$ORIGIN example.com.\n\nwww A 192.0.2.1 ; becomes www.example.com. A 192.0.2.1\n\nFIGURE 2 \\| Augmented Backus–Naur form (ABNF) grammar for items in resource records.",
+    "blockRange": [
+      67,
+      69
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files"
+    ],
+    "text": "• \\$INCLUDE inserts the specified file in the current location. An optional domain name can be provided to define the origin for relative domain names in the file. The directive allows for templating. For example, records common across zones can be defined in a single file using relative names and included in other files for consistency.\n\n• \\$TTL resets the TTL for records that omit it.",
+    "blockRange": [
+      70,
+      71
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files",
+      "• \\$TTL resets the TTL for records that omit it."
+    ],
+    "text": "Any entry starting with a dollar sign (‘\\$’) is best considered a con- trol entry to allow for vendor-specific control entries.\n\nThe remaining entry types are used to define records. The last provided owner (record domain name) is used if an entry omits it and starts with one or more whitespace characters.\n\nThe \\<rr> section takes one of the following forms:\n\n[\\<TTL>] [\\<class>] \\<type> \\<RDATA> [\\<class>] [\\<TTL>] \\<type> \\<RDATA>\n\nTTL is a 32-bit decimal integer, and mnemonics are used to express class and type. TTL and class default to the last provided values if omitted.\n\nThe \\<RDATA> section depends on the type and class. A complete presentation of the RDATA section for all record types is beyond our scope, but consider the following examples:",
+    "blockRange": [
+      72,
+      77
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files"
+    ],
+    "text": "• The RDATA section for an A (Address) record consists of a single IPv4 address. Typically expressed as four decimal numbers separated by dots without interior spaces.",
+    "blockRange": [
+      78,
+      78
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files",
+      "• The RDATA section for an A (Address) record consists of a single IPv4 address. Typically expressed as four decimal numbers separated by dots without interior spaces."
+    ],
+    "text": "www.example.com. A 192.0.2.1",
+    "blockRange": [
+      79,
+      79
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files"
+    ],
+    "text": "• The RDATA section for an NS (Name Server) record consists of a single domain name.",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files",
+      "• The RDATA section for an NS (Name Server) record consists of a single domain name."
+    ],
+    "text": "example.com. NS ns1.example.com.",
+    "blockRange": [
+      81,
+      81
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files"
+    ],
+    "text": "• The RDATA section for a SOA (Start of Authority) record consists of the domain name for a name server that is the primary source of the zone, a domain name specifying a mailbox, a version number as a 32-bit dec- imal integer, three 32-bit time intervals in seconds, followed by the minimum TTL field for this zone.",
+    "blockRange": [
+      82,
+      82
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "3 | Zone Files",
+      "• The RDATA section for a SOA (Start of Authority) record consists of the domain name for a name server that is the primary source of the zone, a domain name specifying a mailbox, a version number as a 32-bit dec- imal integer, three 32-bit time intervals in seconds, followed by the minimum TTL field for this zone."
+    ],
+    "text": "Labels in domain names and text literals (e.g., TXT records) are expressed as character strings and allow for the use of escape sequences to include characters that otherwise have structural significance. For example, to include a dot (‘.’) in the label of a domain name, it can be escaped (e.g., ‘⧵.’). If the octet is not a printable character, a backslash followed by a decimal number\n\ndescribing the octet is allowed too (e.g., ‘⧵008’ for backspace). Values for other field types are expressed using the typical repre- sentation, no grammar is provided.\n\nA sequence of bytes may have a different meaning based on loca- tion. For example, if an entry starts with IN, it is interpreted as a relative domain name, whereas if it is preceded by one or more white space characters, it is interpreted as the mnemonic IN, which denotes the class. If the string IN is quoted, it is a character string and is never interpreted as a mnemonic.\n\nRFC 9460 [26] introduces a key-value concept for the RDATA section of the Service Binding (SVCB) record type and slightly updates item grammar. Parameters may be specified in any order as either key=value or key=\"value\". The key dictates the type of value along with any particular escaping rules. For example, the port parameter takes a port number while the ipv4hint parameter takes an IPv4 address. Neither port nor ipv4hint allow character escaping. In contrast, the alpn parameter takes a comma-separated list of character strings and hence allows for escaping. Consider the following example:\n\nName servers might lack support for some record types. To improve interoperability, RFC 3597 [27] introduces a generic notation. Instead of using a mnemonic, the type can be specified using the word TYPE directly followed by the type code. For example, TYPE1 and A are equivalent. Similarly, the class can be specified using the word CLASS directly followed by the class code. For example, CLASS1 and IN are equivalent as well. The RDATA section in generic notation is specified using the special token ⧵# followed by a 16-bit decimal integer for the length of the RDATA and the RDATA in hexadecimal encoding. For example, [to map https://www.example.com to](https://www.example.com/) 192.0.2.1:\n\nwww.example.com. 3600 CLASS1 TYPE1 \\\\# 4 C0000201",
+    "blockRange": [
+      83,
+      88
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 4 \\| Data Parallelism",
+    "blockRange": [
+      89,
+      89
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "4 | Data Parallelism"
+    ],
+    "text": "Commodity processors offer advanced Single Instruction Multi- ple Data (SIMD) instructions (e.g., SSE4.2, AVX2, etc.) to process multiple data elements simultaneously using a single instruction. While optimizing compilers can make use of them, a deliberate design of the algorithms by the programmer remains needed in most cases. In C/C++, SIMD instructions are available through special functions called intrinsics (see Table 1).\n\nMost intrinsics are straightforward. For example, the \\_mm256_cmpeq_epi8 intrinsic takes two 32-byte registers and outputs a new 32-byte register containing the result of the comparisons of the inputs. A zero byte indicates that the bytes were different, whereas a byte value of 255 indicates that the bytes were equal.\n\nThe vpshufb instruction provides a vectorized table lookup. It works independently on two lanes of 16 bytes. Given an TABLE 1 \\| Intel AVX2 intrinsics and instructions.",
+    "blockRange": [
+      90,
+      92
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0026",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "4 | Data Parallelism"
+    ],
+    "text": "| Intrinsic | Bits | Instruction | Description |\n| --- | --- | --- | --- |\n| \\_mm256_or_si256 | 256 | vpor | Bitwise OR |\n| \\_mm256_and_si256 | 256 | vpand | Bitwise AND |\n| \\_mm256_cmpeq_epi8 | 256 | vpcmpeqb | Compare 32 pairs of bytes, outputting 0 × FF on |\n|  |  |  | equality and 0 × 00 otherwise |\n| \\_mm256_movemask_epi8 | 128 | vpmovmskb | Construct a 32-bit integer from the most significant |\n|  |  |  | bits of 32 bytes |\n| \\_mm256_shuffle_epi8 | 256 | vpshufb | Shuffle two lanes of 16 bytes |\n| \\_mm256_loadu_si256 | 256 | vmovdqu | Load 32 bytes from memory into a vector register |\n| \\_mm256_storeu_si256 | 256 | vmovdqu | Write a 32-byte vector register to memory |",
+    "blockRange": [
+      93,
+      93
+    ],
+    "page": 5,
+    "table": {
+      "rows": 10,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "4 | Data Parallelism"
+    ],
+    "text": "FIGURE 3 \\| Bit representation of a 64-byte zone file input. After computing the ‘fields’ value, the indexer would write 0, 14, 20, 24, 29, 63 to the first index array—values corresponding to the location of the 1s in ‘fields’ and 12, 18, 22, 27, 55 to the second index array—values corresponding to the location of the 1s in ‘delimiters’.\n\ninput register 𝑣 and a control mask 𝑚, it outputs new values (𝑣𝑚0, 𝑣𝑚1, 𝑣𝑚2, 𝑣𝑚3, . . . , 𝑣𝑚15 ) with the additional convention that only the least significant 4 bits of 𝑚0, 𝑚1,... are considered and that if the most significant bit of 𝑚𝑖 is set, then the result is zero (e.g., 𝑣128 ≡ 0). It has low latency (usually 1 CPU cycle) and a high throughput [28]. POWER and ARM processors have instructions similar to vpshufb with slightly different conventions.\n\nFor parsing tasks, SIMD instructions can be leveraged to compare multiple bytes against a pattern in parallel rather than sequen- tially. Traditional parsing might involve many if-else statements or loops to check each byte. Using SIMD, we can reduce the number of branches, which are costly in terms of CPU pipeline flushes.\n\nFIGURE 4 \\| Structure in C containing a 64-byte block.\n\nstructural characters. The relative indexes are stored in a bit- mask, and binary logic is used to identify items. The indexes of all structural characters, the first character of each item, and the delimiting character for each item are retained. See Figure 3.\n\nSpecifically, stage one proceeds by successively loading 64-byte blocks. The data is loaded in a structure as in Figure 4, where the input is made of two 32-byte wide registers for the AVX2 instruction set. The 64-bit words act as bitsets, where each bit corresponds to a byte in the input. The newline, backslash, quoted and semicolon words are initialized by comparing the 64-byte input with the corresponding ASCII characters (‘⧵n’, ‘⧵’, ‘\"’ and ‘;’) using fast SIMD comparisons with vpcmpeqb fol- lowed by a conversion to a 64-bit register with vpmovmskb. That is, as little as two instructions are needed to identify the locations of the newlines, backslashes, etc.",
+    "blockRange": [
+      94,
+      99
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 5 \\| Architecture",
+    "blockRange": [
+      100,
+      100
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "5 | Architecture"
+    ],
+    "text": "A complete description of the simdzone parser would be overly technical. Instead, we describe the architecture and refer the interested reader to our freely available source code.\n\nLike simdjson [8], simdzone works in two stages: an index- ing (stage 1) and a parsing (stage 2) stage. Stage one seeks to determine the location of structural characters (blank and special characters as presented in Figure 5) and the start and end location of each item (character strings and sequences of non-structural characters). At a low level, indexing operates on 64-byte blocks and uses vectorized classification to identify\n\nFIGURE 5 \\| Tables used for vectorized classification of the blank and special characters.\n\nFIGURE 6 \\| Generic C function to identify target characters in a block of 64 characters using vectorized classification with AVX2 intrinsics.\n\nThese straightforward comparisons are used for characters we must uniquely identify for bit manipulation. Characters in the same class that are equally important are located using vectorized classification. We mark the ‘ ’, ‘⧵t’ and ‘⧵r’ with the blank word and the parentheses, the null character and the newline with the special word. The ‘⧵r’ character is not technically part of the class blank, we treat it as such for correct length calculation on machines where a newline consists of ⧵r⧵n rather than ⧵n.\n\nSpecifically, we use the least significant 4 bits of each byte to look up a byte value in a table and compare the result with the original byte value: if they match, then we know that we have marked the characters. We present the tables in Figure 5. Our generic function is presented in Figure 6 for the AVX2 case: we identify blank characters by call- ing simd_find_any_8x64(input, blank) and special characters by calling simd_find_any_8x64(input, special). These functions process 64 bytes of input, and they return a 64-bit word where the bits are set to identifying the target characters (blank or special).\n\nThe rest of the processing follows by doing scalar operations over the words. For example, we need to compute the bitwise AND NOT with the word indicating the presence of quoted or commented characters. Determining the location of quoted content is branch-free, but comments complicate indexing. If a semicolon appears, a scalar loop is used to correctly dis- card semicolons within quoted sections and quotes within comments.\n\nWhen loading blocks of data (i.e., 64 bytes), it is convenient not to have to check for end-of-stream loads—where fewer bytes may be available. Thus, simdzone requires input buffers to be sufficiently large to ensure optimized operations can safely load blocks of input data without reading past the buffer limit. This requirement is of no concern to the user of simdzone when pars- ing files, as simdzone manages input buffers.\n\nThe second stage (parsing) processes all items and structural characters. The parsing stage follows the indexing stage, but the two stages are interleaved. Interleaving is required because zone files can be large. However, records are relatively small and are parsed independently. Small windows that often fit in CPU cache are indexed and parsed successively. As a consequence, we must handle with care partially indexed tokens: we use an adaptive window that grows as needed up to a pre-determined maximum (≈1 MB).\n\nA zone file may contain the \\$INCLUDE control directive. If such a control directive is encountered, the parser is expected to parse the data in the specified file before parsing the remaining con- tents in the current file. Indexer state is therefore managed on a per-file basis.\n\nIndexes are written to a tape, a fixed=size, pre-allocated region to avoid allocating memory for each item. While a single tape suffices to implement the logic, delimiting indexes are written to a secondary tape. Deciding if a delimiting index must be dis- carded introduces extra branches and data dependencies in the hot path. For example, indexes for delimiting whitespace charac- ters must be discarded, whereas indexes for newline characters have structural significance and must be retained. Writing delim- iting indexes to a separate tape allows for discarding the delim- iting index unconditionally. During the second stage, the item length in bytes is determined by subtracting the starting index from the delimiting index. Knowing the length beforehand sim- plifies parsing the many different data types that can appear in zone files. For example, it is not required to account for delimiters in the input when parsing either quoted or contiguous character strings.\n\nGiven the record type, the data has a predefined layout, though records may contain any type of data as long as it does not exceed 65535 bytes in size. This maximum is imposed by the wire format, where a 16-bit unsigned integer is used to specify the data length. We use this hard limit to preallocate the output buffer and avoid memory allocations and simplify buffer management.",
+    "blockRange": [
+      101,
+      112
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0030",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 5.1 \\| Domain Names",
+    "blockRange": [
+      113,
+      113
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "5.1 | Domain Names"
+    ],
+    "text": "There are many data types. We optimized the processing of the most common ones. In particular, domain names account for much of the data, especially since frequently used records reference other domain names. For example, RDATA for NS, SOA, MX, CNAME and SVCB records all contain one or more domain names. Much like the indexing stage, parsing of domain names is typically implemented as a scalar loop operating on individual bytes, handling escape sequences, label separators (dots) and label requirements. We must parse the text repre- sentation into the wire format [5]: each label is represented as FIGURE 7 \\| Preferred name syntax from RFC 1035 section 2.3.1.\n\na one-octet=length field followed by that number of octets. If we compare the wire format of domain names to the presentation format, the main difference between the two is that the dots in the presentation format are replaced by the length of the label. For example, [https://www.example.com](https://www.example.com/) is encoded in wire format as 3www7example3com0 (where the digits represent the actual number, not the ASCII equivalent). Most of the data can therefore be copied without modification. While escape sequences may occur, domain names rarely include characters not part of the preferred name syntax. See Figure 7. Registrants typically select domain names that are easy to remember. Con- sequently, domain names often exceed 16 bytes, but not 32 bytes. We apply the logic used to optimize the indexing stage to the processing of domain names. We load and store 32 bytes of data unconditionally. We use fast SIMD comparisons to check for ‘.’ and ‘⧵’ in the input, and the results are converted to bitmasks. If escape sequences are detected, that is, the bitmask for ‘⧵’ is non-zero, the parser unescapes one sequence and starts just after the escape sequence the next iteration. The parser then proceeds to copy and shift the dots bitmask by one to detect null-labels, followed by a scalar loop over the indexes to replace the dots in the output by the length of the label.",
+    "blockRange": [
+      114,
+      115
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 5.2 \\| Record Types",
+    "blockRange": [
+      116,
+      116
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "5.2 | Record Types"
+    ],
+    "text": "Records must contain an identifiable TYPEs (RTYPE) followed by a data payload (RDATA). Typically, given the type, the RDATA layout is predictable. This knowledge can be leveraged to expect the right token and fallback to a slower path in uncommon cases. The optimized (common) path can be inlined while the slower path resides in a function. Binary size is hereby reduced as much as possible while token extraction is as fast as can be. This knowledge also allows for calling the correct parser func- tions in order, eliminating the need for calling more generalized parser functions based on a descriptor table. There is a finite number of RTYPE values: for example, “A”, “AAAA”, “AFSDB”, “APL”, “CAA”, “CDS”, “CDNSKEY”, “CERT”, “CH”, “CNAME”, “CS”, “CSYNC”, “DHC”, etc. We need to support 67 types. Iden- tifying the type quickly, with minimal branching, is important. For this purpose, we designed a perfect hash function [29, 30]. We use a 256-byte table containing either an empty value. Given the input string, we load it into two 8-byte registers—including some possible trailing content. We convert it to ASCII uppercase with a binary operation. We set to zero all bytes after the length of the string, by loading a mask from a precomputed table and computing a bitwise AND. We then apply a hash function on\n\nFIGURE 8 \\| Function used as part of our perfect hash function to rec- ognize resource types.\n\nthe first eight bytes (see Figure 8) and take the 8-bit value as an index in the 256-element table. The hash function uniquely dis- tinguishes between the existing types: no two types has the same 8-bit value. If the recovered element is empty, we know that the type is unrecognized. Otherwise, we check that we have the cor- rect type by an efficient comparison, and we use the resulting code to branch into the corresponding processing. Though our approach assumes that the types are fixed, we can update the code when new types are added with scripts.",
+    "blockRange": [
+      117,
+      119
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 5.3 \\| Binary Data",
+    "blockRange": [
+      120,
+      120
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "5.3 | Binary Data"
+    ],
+    "text": "Binary data is presented in text using some of the conventional binary encoding schemes [31] such as base16 or base64. For example, RDATA in generic notation is presented using base16 (hexadecimal) encoding, and the signature in RRSIG records is presented using base64 encoding. Encoding and decoding of base64 data can be done at high speeds [19, 20] and prior work on base16 decoding demonstrates similar improvements can be achieved there. To speed up loading of DNSSEC signed zones, we integrated an optimized base64 decoder [32], though only the scalar version. The base64 decoder served as a template for inte- grating an optimized base16 decoder [33]. We implemented an optimized base32hex decoder for the SSE4.2 and AVX2 instruc- tion sets to improve parsing of NSEC3 records.",
+    "blockRange": [
+      121,
+      121
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6 \\| Experiments",
+    "blockRange": [
+      122,
+      122
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6 | Experiments"
+    ],
+    "text": "We seek to benchmark the in-memory parsing speed of zone files. To our knowledge, there has been no benchmark of zone file parsing previously. Previous work [13] has focused on data queries—based on an already loaded database. Unfortunately, some popular DNS systems such as BIND and PowerDNS do not offer a standalone parser: rather, they integrate zone file pars- ing with the construction of the database. Thankfully, two of the fastest and most popular DNS systems (Knot DNS and NSD) have functions that merely parses the data from a file. Like simdzone, they allow us to pass a function as a parameter that receives the parsed records. By passing a trivial function (e.g., one that merely counts records), we can measure the parsing speed itself.",
+    "blockRange": [
+      123,
+      123
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6.1 \\| Software",
+    "blockRange": [
+      124,
+      124
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.1 | Software"
+    ],
+    "text": "For benchmarking, we consider three software packages.\n\n1. Our own simdzone parser1 . We use the code version identi- fied by the commit tag aab6386. It is written in C: it con- sists of over 35,000 lines of code and about 1,000 distinct functions. Of this total, our tests alone consists of nearly 8,000 lines of code. The software follows the high-level architecture presented in Section 5. Additionally, some processor-dependent code is organized in three different kernels of functions: fallback, westmere and haswell. These kernels are specific to processors having no supported SIMD instructions, to x64 processors equivalent to Intel Westmere processors (16-byte SIMD) and to x64 equivalents or supe- rior to Intel Haswell processors (32-byte SIMD). At runtime, we select the best kernel for the current processor. Further, we have a large set of generic functions that are written in a processor-independent manner but can be compiled several times to match different processors.\n2. We use Knot DNS version 3.3.4 part of the Ubuntu Linux distribution (version 24.04).\n3. We compare against the parser used by NSD up to ver- sion 4.9.2 —prior to its adoption of simdzone. To help repro- ducibility, we extracted the parser to its own library, and we make it freely available.3 It relies on Flex and Bison. We use the versions of Flex and Bison available as part of Ubuntu 24.04 for benchmarking purposes.",
+    "blockRange": [
+      125,
+      128
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.1 | Software",
+      "3. We compare against the parser used by NSD up to ver- sion 4.9.2 —prior to its adoption of simdzone. To help repro- ducibility, we extracted the parser to its own library, and we make it freely available.3 It relies on Flex and Bison. We use the versions of Flex and Bison available as part of Ubuntu 24.04 for benchmarking purposes."
+    ],
+    "text": "Though details differ, all three software packages are used in a similar manner:",
+    "blockRange": [
+      129,
+      129
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.1 | Software"
+    ],
+    "text": "• A parser structure is constructed and initialized. For example, a default TTL is specified (we use 36,000).\n\n• A callback function is assigned. During the main processing, this function is called each time a record is parsed. This func- tion accepts several values: the name, the type, the class, the TTL and the RDATA of the record.\n\n• We must also assign a filename to the parser. The parser han- dles file inputs.\n\n• We then call a parsing function that will process the records in sequence and call the assigned callback function repeatedly—until the zone file has been completely parsed or a fatal error is encountered.\n\n• When the parsing is completed, we call a closing function that closes the files.",
+    "blockRange": [
+      130,
+      134
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.1 | Software",
+      "• When the parsing is completed, we call a closing function that closes the files."
+    ],
+    "text": "Our complete benchmarking framework is also freely available.4 To help reproducibility, we publish as part of the benchmark framework a Docker file based on the ubuntu:24.04 image, and we run our benchmarks inside a Docker container: Docker containers running under a Linux system have practi- cally no overhead except for input/output operations [34, 35]. Our C software is built using the CMake build system. We\n\nbuild the software in release mode using CMake’s defaults (-O3-DNDEBUG). The compiler is GCC 13.2—the default com- piler under Ubuntu 24.04.\n\nOur software first runs each function once (without timing), and then we run it five times, measuring the average and the min- imum time. We include a pure file read function along with the three parsing functions. We verify that the difference between the average and the minimum time is less than 1% in all parsing func- tions. The non-parsing file reading function has more variation (about 20%), but it is also significantly faster.",
+    "blockRange": [
+      135,
+      137
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0043",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6.2 \\| Benchmarking Method",
+    "blockRange": [
+      138,
+      138
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.2 | Benchmarking Method"
+    ],
+    "text": "Zone files are used to persist zone data to disk. While zone files can be copied by means of a file transfer protocol, the presentation format is never used over the network. Thus we seek to measure the speed with which we can deserialize zone files.\n\nA methodological issue is that the zone file parsing functions from Knot DNS, NSD, and our own simdzone assume that the data resides on disk. Disk performance varies greatly, from a few megabytes per second to gigabytes per second. Some recent disks support speeds above ten gigabytes per second. Network band- width varies in a similar manner. To avoid benchmarking the specific disk from our benchmarking system, we rely on the fact that our operating system buffers the zone files to memory when reading it more than once. We can verify that disk access is no longer a bottleneck by including a disk-read benchmark as part of our software. Specifically, we verify that we can read the zone files at speeds greater than 5 GB/s, which is several times greater than our parsing speed. Alternatively, we could have used a RAM disk.\n\nWe deliberately make our results independent from disk per- formance. Our benchmark is computational: it depends on the performance of our processor. As a side effect, it makes our measurements more precise: there is little source of variance. In real-world systems, there are other bottlenecks than pure parsing speed—but these considerations are outside of our scope.",
+    "blockRange": [
+      139,
+      141
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0045",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6.3 \\| Data",
+    "blockRange": [
+      142,
+      142
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.3 | Data"
+    ],
+    "text": "We picked two important Top-Level Domain (TLD) zone files: .com and .se. Both are freely available: from the Centralized Zone Data Service (CZDS) and the Swedish Internet Foundation, respectively. Table 2 presents the general characteristics of these zone files.",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0047",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6.4 \\| Hardware",
+    "blockRange": [
+      144,
+      144
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.4 | Hardware"
+    ],
+    "text": "We conduct our tests on a Linux server with two Intel Xeon Gold 6338 (x64 Ice Lake microarchitecture, 2019) processors",
+    "blockRange": [
+      145,
+      145
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.4 | Hardware"
+    ],
+    "text": "<table>\n<tr><th></th><th>TABLE 2 | Datasets.</th><th></th><th></th><th></th></tr>\n<tr><td>Zone</td><td>Bytes</td><td>Records</td><td>Comments</td><td>Date</td></tr>\n<tr><td></td><td>.com 24.7 GB</td><td>412,174,597</td><td>0</td><td>May 3 2024</td></tr>\n<tr><td>.se</td><td>1.4 GB</td><td>8,509,650</td><td>8</td><td>May 6 2024</td></tr>\n<tr><td colspan=\"5\">785</td></tr>\n</table>",
+    "blockRange": [
+      146,
+      146
+    ],
+    "page": 8,
+    "table": {
+      "rows": 5,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.4 | Hardware"
+    ],
+    "text": "zone file. (b)\n\nFIGURE 9 \\| Parsing speed in gigabytes per second. (a) .com\n\nwith 376 GB of DDR4 (3200 MT/s) memory. These processors have a maximal frequency of 3.49 GHz with a base frequency of 2 GHz. They have 48 MB of last-level cache. Though such a system is capable of running multiple threads at once, all of our code is deliberately single-threaded. However, the relatively large amount of memory makes it possible to keep the zone files in cache—practically avoiding disk access. Our processor supports advanced SIMD instructions (AVX-512), but we limit our imple- mentation to AVX2 instructions: AVX2 is available on almost all currently sold x64 processors unlike AVX-512.",
+    "blockRange": [
+      147,
+      149
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0051",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 6.5 \\| Results",
+    "blockRange": [
+      150,
+      150
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.5 | Results"
+    ],
+    "text": "Figure 9 presents the parsing speed for the two zone files. In both instances, the zone parser runs at over 0.8 GB/s. The sec- ond fastest parser is Knot DNS with a performance of 0.19 GB/s to 0.32 GB/s: it makes simdzone three to four times faster. The NSD parser has much lower performance, being about ten times slower than simdzone: 0.05 GB/s to 0.07 GB/s.\n\nTo help understand our performance, we use performance coun- ters to record the number of instructions retired by byte as well as the number of instructions per cycle and the effective frequency. See Table 3. We find that simdzone uses less than half the num- ber of instructions than Knot DNS, and less than one tenth the number of instructions than NSD 4.9. The simdzone parsers also retire more instructions per cycle than Knot DNS, with a slightly lesser effective frequency. Thus, overall, the simdzone parser requires fewer instructions than a competing parser such as Knot DNS while being able to retire more instructions per cycle—at least in these tests. It matches our expectation: we require fewer instructions to process the same data in part because our soft- ware architecture is designed for SIMD instructions. In turn, a single SIMD instruction might carry the work that would require several conventional instructions. Importantly, we significantly reduce the number of needed instructions while maintain- ing a relatively high rate of instruction execution (instructions per cycle).\n\nUsing profiling, we find that the speed of simdzone is limited in part by the parse_rrsig_rdata function when pars- ing the .se zone. It is our main function, which processes RRSIG records, testing for the presence of various tokens (type, algorithm, TTL, time, base64 sequences, etc.) and parsing them\n\n.se zone file.\n\nTABLE 3 \\| Performance counters: retired instructions per input byte, instructions retired per cycle, and effective CPU frequency.\n\n(a) .com",
+    "blockRange": [
+      151,
+      156
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0053",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.5 | Results"
+    ],
+    "text": "| Name | Instr./Byte | Instr./Cycle | Freq. (GHz) |\n| --- | --- | --- | --- |\n| simdzone | 12 | 3.5 | 2.8 |\n| Knot DNS | 27 | 2.6 | 3.1 |\n| NSD 4.9 | 204 | 3.3 | 3.49 |",
+    "blockRange": [
+      157,
+      157
+    ],
+    "page": 9,
+    "table": {
+      "rows": 4,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.5 | Results"
+    ],
+    "text": "(b) .se",
+    "blockRange": [
+      158,
+      158
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0055",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.5 | Results"
+    ],
+    "text": "| Name | Instr./Byte | Instr./Cycle | Freq. (GHz) |\n| --- | --- | --- | --- |\n| simdzone | 11 | 3.4 | 2.8 |\n| Knot DNS | 23 | 1.4 | 3.2 |\n| NSD 4.9 | 127 | 2.9 | 3.49 |",
+    "blockRange": [
+      159,
+      159
+    ],
+    "page": 9,
+    "table": {
+      "rows": 4,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "6.5 | Results"
+    ],
+    "text": "as they are encountered. We find that 44% of all records in the .se zone are of type RRSIG. The .com zone only contains 5% of records of type RRSIG. In contrast, about half of the records in the .com zone are of type NS and the corresponding func- tion (parse_ns_rdata) takes a significant fraction of the running time (≈ 15%). Irrespective of the chosen zone file, we find that the function maybe_take is a significant burden corresponding to nearly a third of the running time according to our profiling data. This function advances to the next record while handling open and closing parentheses and taking care of buffer management.",
+    "blockRange": [
+      160,
+      160
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0057",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## 7 \\| Conclusion",
+    "blockRange": [
+      161,
+      161
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "7 | Conclusion"
+    ],
+    "text": "Our initial hypothesis is that the good results obtained by the simdjson library for parsing JSON can be generalized to the parsing of zone files. Our results support our hypothesis: We reach parsing speeds that are close to a gigabyte per second. The improved performance comes in part from a reduction in the number of instructions. However, we do not expect that our results are optimal. Further engineering efforts might increase further our performance.\n\nWe have adopted a fast base64 decoder. Yet our decoder does not use SIMD instructions. Future work should examine the benefit of SIMD-optimized base64 decoding [19, 20] for zone files.\n\nThere are also other directions to explore. ARM-based processors have become more popular on servers: Amazon’s Graviton pro- cessors are one example. Yet currently, simdzone only provides acceleration for x64 processors. Future work should consider the advanced instructions available on ARM processors such as SVE and NEON. SIMD code written for x64 processors does not directly translate into optimally efficient ARM NEON or SVE code due to architectural differences, although some soft- ware libraries such as SIMDe may provide a fast conversion. For example, there is no direct equivalent to the vpmovmskb instruction.\n\nFurthermore, we should expect that gains are possible if we lever- age the AVX-512 instructions available on many server-class x64 processors. The AVX-512 instruction sets not only support wider registers (64 bytes), but they also introduce many new powerful instructions. For example, many of its instructions support mask- ing so that we can load, store or operate on only part of a SIMD register. The new compression/decompression instructions can dynamically prune or insert values (bytes or words) into exist- ing registers. Similarly, though simdzone relies on a single core, future work should consider multicore parallelism [36, 37].\n\nOur work focused on the efficient in-memory parsing of zone files. Since deploying simdzone in NSD, we received comments from some independent users testifying that loading their zone files was much faster.5 Yet DNS servers have many functions, and parsing is just one component. Future work should quantify the benefits of such parsing in the operation of a DNS server. Fur- ther, we expect other tools could benefit from adopting simdzone in the future (e.g., ldns-signzone, Unbound). Future work should quantify the benefits of simdzone within these tools.\n\n3. P. Hoffman and K. Fujiwara, “DNS Terminology,” 2024 Internet Engi- [neering Task Force, https://www.rfc-editor.org/rfc/rfc9499.](https://www.rfc-editor.org/rfc/rfc9499)\n4. P. Mockapetris, “Domain Names — Concepts and Facilities,” 1987 Internet Engineering Task Force, https://datatracker.ietf.org/doc/html [/rfc1034.](https://datatracker.ietf.org/doc/html/rfc1034)\n5. P. Mockapetris, “Domain Names — Implementation and Specifica- tion,” 1987 Internet Engineering Task Force, https://datatracker.ietf.org[/doc/html/rfc1035.](https://datatracker.ietf.org/doc/html/rfc1035)\n6. T. Bray, “The JavaScript Object Notation (JSON) Data Interchange For- mat,” 2017 Internet Engineering Task Force, https://tools.ietf.org/html [/rfc8259.](https://tools.ietf.org/html/rfc8259)\n7. J. Keiser and D. Lemire, “On-demand JSON: A better way to parse doc- uments?,” Software: Practice and Experience 54, no. 6 (2024): 1074–1086.\n8. G. Langdale and D. Lemire, “Parsing gigabytes of JSON per second,” VLDB Journal 28, no. 6 (2019): 941–960.\n9. R. Chandramouli and S. Rose, “An Integrity Verification Scheme for DNS Zone File Based on Security Impact Analysis,” in 21st Annual Com- puter Security Applications Conference (ACSAC’05) (2005): 10.\n10. M. Korczy ´nski, M. Król, and M. Van Eeten, “Zone Poisoning: The How and Where Of Non-Secure DNS Dynamic Updates,” in Proceedings of the Internet Measurement Conference (2016) 271–278.\n11. S. K. R. Kakarla, R. Beckett, T. Millstein, and G. Varghese, “Scale: Automatically Finding RFC Compliance Bugs in DNS Nameservers,” in 19th USENIX Symposium on Networked Systems Design and Implementa- tion (NSDI 22) (2022) 307–323.\n12. “DNS Benchmark,” 2024, https://www.knot-dns.cz/benchmark/.\n13. G. Lencse, “Benchmarking Authoritative DNS Servers,” IEEE Access 8 (2020): 130224–130238.\n14. M. Georgescu and L. Pislaru, “Benchmarking Methodology for IPv6 Transition Technologies,” 2017 Internet Engineering Task Force, [https://tools.ietf.org/html/rfc8219.](https://tools.ietf.org/html/rfc8219)\n15. R. van Engelen, “Constructing Finite State Automata for High-Performance XML Web Services,” in Proceedings of the Inter- national Conference on Internet Computing (2004): 975–981.\n16. M. G. Kostoulas, M. Matsa, N. Mendelsohn, E. Perkins, A. Heifets, and M. Mercaldi, “XML Screamer: An Integrated Approach to High Perfor- mance XML Parsing, Validation and Deserialization,” in Proceedings of the 15th International Conference on World Wide Web WWW 06 (2006): 93–102.\n17. R. D. Cameron, K. S. Herdy, and D. Lin, “High Performance XML Parsing Using Parallel Bit Stream Technology,” in Proceed- ings of the 2008 Conference of the Center for Advanced Studies on Collaborative Research: Meeting of Minds CASCON 08 (2008): 17:222–17:235.\n18. Y. Nizipli and D. Lemire, “Parsing Millions of Urls Per Second,” Soft- ware: Practice and Experience 54, no. 5 (2024): 744–758.\n19. W. Muła and D. Lemire, “Faster Base64 Encoding and Decoding Using AVX2 Instructions,” ACM Transactions on the Web (TWEB) 12, no. 3 (2018): 1–26.\n20. W. Muła and D. Lemire, “Base64 Encoding and Decoding at Almost the Speed of a Memory Copy,” Software: Practice and Experience 50, no. 2 (2020): 89–97.\n21. J. Dann, R. Wagner, D. Ritter, C. Faerber, and H. Froening, “PipeJ- SON: Parsing JSON at Line Speed on FPGAs,” Association for Comput- [ing Machinery, https://doi.org/10.1145/3533737.3535094](https://doi.org/10.1145/3533737.3535094) in Proceedings of the 18th International Data Management on New Hardware DaMoN’22 (2022): 1-7.\n22. T. Hahn, A. Becher, S. Wildermann, and J. Teich, “Raw Filtering of JSON Data on FPGAs,” In Design, Automation & Test in Europe Conference & Exhibition (DATE) (2022): 250–255.",
+    "blockRange": [
+      162,
+      186
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## Author Contributions",
+    "blockRange": [
+      187,
+      187
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "Author Contributions"
+    ],
+    "text": "Jeroen Koekkoek: Conceptualization; investigation; software; Node.js integration; experimentation; writing-review and editing. Daniel Lemire: Conceptualization; software; validation; experimenta- tion; data analysis; writing-original draft; writing-review and editing.",
+    "blockRange": [
+      188,
+      188
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0061",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## Data Availability Statement",
+    "blockRange": [
+      189,
+      189
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "Data Availability Statement"
+    ],
+    "text": "Data sharing is not applicable to this article as no datasets were generated or analysed during the current study.",
+    "blockRange": [
+      190,
+      190
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0063",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## Endnotes",
+    "blockRange": [
+      191,
+      191
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "Endnotes"
+    ],
+    "text": "1 [https://github.com/NLnetLabs/simdzone.](https://github.com/NLnetLabs/simdzone)\n\n2 [https://github.com/NLnetLabs/nsd.](https://github.com/NLnetLabs/nsd)\n\n3 [https://github.com/k0ekk0ek/zonec.](https://github.com/k0ekk0ek/zonec)\n\n4 [https://github.com/lemire/zone_benchmarks.](https://github.com/lemire/zone_benchmarks)\n\n5 [https://lists.nlnetlabs.nl/pipermail/nsd-users/2024-April/003304](https://lists.nlnetlabs.nl/pipermail/nsd-users/2024-April/003304.html)\n\n[.html.](https://lists.nlnetlabs.nl/pipermail/nsd-users/2024-April/003304.html)",
+    "blockRange": [
+      192,
+      197
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0065",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second"
+    ],
+    "text": "## References",
+    "blockRange": [
+      198,
+      198
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing Millions of DNS Records Per Second",
+      "References"
+    ],
+    "text": "1. P. Mockapetris, “Domain Names — Concepts and Facilities,” 1983 Internet Engineering Task Force, https://datatracker.ietf.org/doc/html [/rfc882.](https://datatracker.ietf.org/doc/html/rfc882)\n2. P. Mockapetris and K. J. Dunlap, “Development of the Domain Name System,” in Symposium Proceedings On Communications Architectures and Protocols (1988) 123–133.\n23. J. Peltenburg, Á. Hadnagy, M. Brobbel, R. Morrow, and Z. Al-Ars, “Tens of Gigabytes Per Second Json-To-Arrow Conversion With Fpga Accelerators,” in International Conference on Field-Programmable Tech- nology (ICFPT) (2021): 1–9.\n24. E. Stehle and H. A. Jacobsen, “ParPaRaw: Massively Parallel Parsing of Delimiter-Separated Raw Data,” Proceedings of the VLDB Endowment [13, no. 5 (2020): 616–628, https://doi.org/10.14778/3377369.3377372.](https://doi.org/10.14778/3377369.3377372)\n25. M. Andrews, “Negative Caching of DNS Queries (DNS NCACHE),” [1998, https://datatracker.ietf.org/doc/html/rfc2308.](https://datatracker.ietf.org/doc/html/rfc2308)\n26. B. Schwartz, M. Bishop, and E. Nygren, “Service Binding and Param- eter Specification via the DNS(SVCB and HTTPS Resource Records),” [2023, https://datatracker.ietf.org/doc/html/rfc9460.](https://datatracker.ietf.org/doc/html/rfc9460)\n27. A. Gustafsson, “Handling of Unknown DNS Resource Record (RR) [Types,” 2003, https://datatracker.ietf.org/doc/html/rfc3597.](https://datatracker.ietf.org/doc/html/rfc3597)\n28. A. Fog, Instruction tables: Lists of instruction latencies, throughputs and micro-operation breakdowns for Intel, AMD and VIA CPUs (Copenhagen, Denmark: Copenhagen University College of Engineering, 2022).\n29. D. C. Schmidt, “GPERF: A Perfect Hash Function Generator,” in More C++ Gems (USA: Cambridge University Press, 2000), 461–491.\n30. Z. J. Czech, G. Havas, and B. S. Majewski, “Perfect hashing,” Theoret- ical Computer Science 182, no. 1-2 (1997): 1–143.\n31. S. Josefsson, “The Base16, Base32, and Base64 Data Encodings,” 2006, [https://datatracker.ietf.org/doc/html/rfc4648.](https://datatracker.ietf.org/doc/html/rfc4648)\n32. A. Klomp, “Fast Base64 Stream Encoder/Decoder,” https://github[.com/aklomp/base64.](https://github.com/aklomp/base64)\n33. N. Galbreath, “Fast c-String Transformations,” https://github.com[/client9/stringencoders.](https://github.com/client9/stringencoders)\n34. F. B. Fava, L. F. Laviola Leite, L. F. A. Da Silva, et al., “Assessing the Performance of Docker in Docker Containers for Microservice-Based Architectures,” in 32nd Euromicro International Conference on Parallel, Distributed and Network-Based Processing (PDP) (2024): 137–142.\n35. R. Keller Tesser and E. Borin, “Containers in HPC: A survey,” Journal of Supercomputing 79, no. 5 (2023): 5759–5827.\n36. L. Jiang, J. Qiu, and Z. Zhao, “Scalable Structural Index Construction for JSON Analytics,” Proceedings of the VLDB Endowment 14, no. 4 (2020): [694–707, https://doi.org/10.14778/3436905.3436926.](https://doi.org/10.14778/3436905.3436926)\n37. C. Pavlopoulou, E. P. Carman, Jr., T. Westmann, M. J. Carey, and V. J. Tsotras, “A Parallel and Scalable Processor for JSON Data,” in Interna- tional Conference on Extending Database Technology (EDBT)(2018).",
+    "blockRange": [
+      199,
+      215
+    ],
+    "page": 10
+  }
+]

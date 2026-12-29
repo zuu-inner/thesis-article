@@ -1,0 +1,1986 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Classical and Modern JSON Schema: A Tutorial",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Classical and Modern JSON Schema: A Tutorial"
+    ],
+    "text": "[MOHAMED-AMINE BAAZIZI,](https://orcid.org/0000-0003-2728-5838) Sorbonne University, France\n\n[DARIO COLAZZO,](https://orcid.org/0000-0002-6031-0049) Université Paris Dauphine, France\n\n[GIORGIO GHELLI,](https://orcid.org/0000-0002-0596-6395) University of Pisa, Italy\n\n[CARLO SARTIANI](https://orcid.org/0000-0002-6514-3569), Università degli Studi della Basilicata, Italy\n\n[STEFANIE SCHERZINGER](https://orcid.org/0000-0002-1960-6171), University of Passau, Germany\n\nThe last few years have seen the ubiquitous diffusion of JSON as one of the most widely used formats for publishing and interchanging data, as it combines the flexibility of semistructured data models with well- known data structures such as objects and arrays. While various schema languages for describing JSON data have been proposed in the past (e.g., JSound and Joi), JSON Schema established itself as de-facto standard schema language for JSON data.\n\nThe main aim of this tutorial is to provide the reader with the basic notions about JSON Schema. This tutorial focuses on four main aspects: (1) we first describe Classical JSON Schema and introduce the features that are shared with the latest versions of the specification; (2) we introduce, then, Modern JSON Schema, explain why it differs from Classical JSON Schema, and discuss its novel evaluation model; (3) we analyze tools that support or exploit JSON Schema, like, for example, validators and data generators; and (4) we highlight open research challenges and opportunities related to JSON Schema.\n\nCCS Concepts: • Information systems → Database design and models; • Theory of computation → Type theory.\n\nAdditional Key Words and Phrases: JSON Schema, JSON, schema languages",
+    "blockRange": [
+      1,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## ACM Reference Format:",
+    "blockRange": [
+      10,
+      10
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "ACM Reference Format:"
+    ],
+    "text": "Mohamed-Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2027. Classical and Modern JSON Schema: A Tutorial. ACM Comput. Surv. 59, 2, Article 48 (January 2027), 35 pages. [https://doi.org/10.1145/3859866](https://doi.org/10.1145/3859866)",
+    "blockRange": [
+      11,
+      11
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1 Introduction",
+    "blockRange": [
+      12,
+      12
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction"
+    ],
+    "text": "JSON Schema is a schema language for imposing constraints on the structure and admissible values of a family of JSON documents. In particular, JSON Schema allows users to impose constraints on objects, arrays, and primitive values, such as numbers and strings; these constraints can be richly\n\nThis work has been partially supported by the EU H2020 program under the funding schemes ERC-2018-ADG G.A. 834756\n\n“XAI: Science and technology for the eXplanation of AI decision making” and by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) – grant #385808805.\n\nWe also acknowledge the support of the PRIN Project “BioConceptum” (2022AEEKXS), under the NRRP MUR program funded by NextGenerationEU, of the French National Research Agency (ANR) through the TopOL project (grant ANR-25-CE23-3959-01), and of the PR[AI]RIE-PSAI institute (grant 23-IACL-0008).\n\nAuthors’ Contact Information: Mohamed-Amine Baazizi (corresponding author), Sorbonne University, Paris, France; e- mail: mohamed-amine.baazizi@lip6.fr; Dario Colazzo, Université Paris Dauphine, Paris, Île-de-France, France; e-mail: dario.colazzo@lamsade.dauphine.fr; Giorgio Ghelli, University of Pisa, Pisa, Tuscany, Italy; e-mail: ghelli@di.unipi.it; Carlo Sartiani, Università degli Studi della Basilicata, Potenza, Basilicata, Italy; e-mail: carlo.sartiani@unibas.it; Stefanie Scherzinger, University of Passau, Passau, Germany; e-mail: stefanie.scherzinger@uni-passau.de.\n\n[This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0) [International License.](https://creativecommons.org/licenses/by-nc-nd/4.0)\n\n© 2027 Copyright held by the owner/author(s).\n\nACM 1557-7341/2027/01-ART48\n\n[https://doi.org/10.1145/3859866](https://doi.org/10.1145/3859866)\n\ncombined through traditional logical combiners (e.g., and, or, not, and xor), and recursive data structures can be specified through recursive references.\n\nMany versions have been defined for this language, notably Draft 3 of November 2010 [61], Draft 4 of February 2013 [41], Draft 6 of April 2017 [59], Draft 2019-09 of September 2019 [56], and Draft 2020-12 of December 2020 [57]. Draft 2019-09 introduces two important novelties to the evaluation model: annotation-dependent validation and dynamic recursive references, which have been generalized as general-purpose dynamic references in Draft 2020-12. According to the terminology introduced by Henry Andrews [[23]](https://modern-json-schema.com/), due to these modifications to the evaluation model, Draft 2019-09 is the first draft that defines Modern JSON Schema, while the previous drafts define variations of Classical JSON Schema. JSON Schema currently represents the de facto standard schema language to describe JSON data, and its adoption is almost ubiquitous: for instance, OpenAPI 2.0, 3.0, and 3.1 [5] adopt JSON Schema to describe both input and allowed operations on web services; furthermore, a recent analysis of real-world OpenAPI specs [12] discovered that “in 76% of modern specs, JSON Schema is the literal majority of the YAML file”. Although widely adopted, JSON Schema remains a complex language, with non-trivial semantics and complicated interplays between different operators. In this tutorial article, we will present and discuss the most important and controversial features of Classical and Modern JSON Schema; we will also analyze several classes of JSON Schema tools, ranging from validators to data generators and static analysis tools. Article Outline. The article is organized as follows.\n\n(1) JSON Primer. In this very introductory part of the article, we review the basic notions behind JSON and also introduce some historical notions about JSON Schema.\n\n(2) Classical JSON Schema. In this part, we introduce the basic concepts of JSON Schema and de- scribe in detail Classical JSON Schema. In particular, we focus on boolean operators, keywords, and assertions, as well as static references. We also discuss the implicative semantics of JSON Schema and present the most important complexity results on validation, satisfiability, and in- clusion checking. We will describe Classical JSON Schema through examples, but we will also provide in the supplementary material a rigorous formalization of its validation semantics.\n\n(3) Modern JSON Schema. In this part of the article, we shift our attention towards Modern JSON Schema and, in particular, discuss Draft 2020-12. We begin by introducing dynamic references and then move on to annotations and their impact on validation, with particular emphasis on the role played by the \"unevaluatedProperties\" assertion. We finish this part by discussing the existing complexity results for Modern JSON Schema. Our discussion will be largely based on examples, but we will also introduce a formalization of the new operators of Modern JSON Schema, and discuss the changes to the formal model.\n\n(4) Tools and Applications. In this part, we analyze tools that support the use of JSON Schema, both Classical and Modern, with emphasis on validators, static analysis tools, schema infer- ence and evolution, data generators, and LLM (Large Language Model) handling of JSON Schema.1\n\n(5) Research Opportunities. Finally, we will discuss the future evolution of the standard and outline open problems as potential directions for new research in this area.",
+    "blockRange": [
+      13,
+      28
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "1 Introduction",
+      "(5) Research Opportunities. Finally, we will discuss the future evolution of the standard and outline open problems as potential directions for new research in this area."
+    ],
+    "text": "In the supplementary material, we present a complete formalization of Classical and Modern JSON Schema, and the second part of the Tools and Applications section.",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2 JSON and JSON Schema Primer",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "2 JSON and JSON Schema Primer"
+    ],
+    "text": "JSON is a data format that mixes the flexibility of semistructured models and traditional data structures, such as objects and ordered sequences (arrays). It was born as a subset of the JavaScript\n\n1For space reasons, part of this section can be found in the supplementary material.",
+    "blockRange": [
+      31,
+      32
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "table",
+    "breadcrumb": [
+      "2 JSON and JSON Schema Primer"
+    ],
+    "text": "|  |  | object language [1], but now it is fully independent. Nowadays, JSON is prominently used for data exchange between different applications and systems, but also for connecting different stages of the same pipeline. As shown in the following grammar, JSON offers a syntax for booleans, numbers, strings, objects, and arrays. |  |  |\n| --- | --- | --- | --- | --- |\n| 𝐽 ∶∶= 𝐵 ∣ 𝑅 ∣ 𝐴 | 𝐵 ∶∶= null ∣ true ∣ false ∣ 𝑛 ∣ 𝑠 |  |  | JSON values 𝑛 ∈ Num, 𝑠 ∈ Str Basic values |\n|  | 𝑅 ∶∶= {𝑙1 ∶ 𝐽1 , … , 𝑙𝑛 ∶ 𝐽 𝑛} |  | 𝑛 ≥ 0 | Objects |\n|  | 𝐴 ∶∶= [𝐽 1, … , 𝐽𝑛 ] |  | 𝑛 ≥ 0 | Arrays |",
+    "blockRange": [
+      33,
+      33
+    ],
+    "page": 3,
+    "table": {
+      "rows": 4,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 Basic Values",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 Basic Values"
+    ],
+    "text": "A string 𝑠 is a UTF-8 string surrounded by quotation marks, e.g., \"Cat\".\n\nA number 𝑛 is a rational number represented in base 10 using decimal digits, and it comprises an integer part prefixed by an optional minus sign, and followed by an optional fractional part and/or an optional exponent part, e.g., 90210, -3.141, 17.17E4.\n\nFinally, 𝑛𝑢𝑙𝑙, 𝑡𝑟𝑢𝑒, and f alse are just predefined literals.",
+    "blockRange": [
+      35,
+      37
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 Objects",
+    "blockRange": [
+      38,
+      38
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 Objects"
+    ],
+    "text": "A JSON object is a sequence of zero or more name/value pairs (members) surrounded by curly braces, where a name is just a string and a value can be any JSON value. An empty object, i.e., an object without members, is denoted by {}. The following example shows a simple flat object with no nesting and primitive values only.\n\n{ \" prénom \" : \" Edmond \",\n\n\" nom \" : \" Dantès \",\n\n\" ville \" : \" Marseille \",\n\n\" naissance \" : \"\"\n\n}\n\nIn JSON objects, the member labels are not required to be unique [2]. However, this is generally seen as a very bad practice, as it can lead to unpredictable behavior of applications [37]. Therefore, from now on, we will assume that the member labels are unique. The same assumption is made in JSON Schema, whose data model defines an object as a mapping from names to values.",
+    "blockRange": [
+      39,
+      45
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.3 Arrays",
+    "blockRange": [
+      46,
+      46
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Arrays"
+    ],
+    "text": "An array is a sequence of zero or more comma-separated elements, surrounded by square brackets. An element or item can be any JSON value, without restriction on its complexity. An empty array, i.e., an array without items, is denoted by []. In the following example, we extend the previous object with a new member \"lieux\", whose value is an array comprising an object, a string, and two additional objects.\n\n{ \" prénom \" : \" Edmond \",",
+    "blockRange": [
+      47,
+      48
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0017",
+    "type": "table",
+    "breadcrumb": [
+      "2.3 Arrays"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">\" nom \" : \" Dantès \",</th></tr>\n<tr><td>\" lieux \" :</td><td>[ { \" ville \" : \" Marseille \", \" pays \" : \" France \" },</td></tr>\n</table>",
+    "blockRange": [
+      49,
+      49
+    ],
+    "page": 3,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Arrays"
+    ],
+    "text": "\" Montecristo \",",
+    "blockRange": [
+      50,
+      50
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0019",
+    "type": "table",
+    "breadcrumb": [
+      "2.3 Arrays"
+    ],
+    "text": "| { \" ville \" : \" Rome \", | \" pays \" : \" Italie \" }, |\n| --- | --- |\n| { \" ville \" : \" Paris \", | \" pays \" : \" France \" } |",
+    "blockRange": [
+      51,
+      51
+    ],
+    "page": 3,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Arrays"
+    ],
+    "text": "}\n\n],\n\n\" naissance \" : \"\"\n\n48:4",
+    "blockRange": [
+      52,
+      55
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## M.-A. Baazizi et al.",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0022",
+    "type": "table",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "**Table 1. Drafts of JSON Schema**\n\n| Classical JSON Schema | Modern JSON Schema |\n| --- | --- |\n| Draft 0, Draft 1: 05-December-2009 | Draft 2019-09: 17-September-2019 |\n| Draft 2: 23-March-2010 | Draft 2020-12, revision -00: 18-December-2020 |\n| Draft 3: 22-November-2010 | Draft 2020-12, revision -01: 16-June-2022 |",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 4,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "Draft 4: 31-January-2013\n\nDraft 5: 13-October-2016\n\nDraft 6: 21-April-2017\n\nDraft 7: 19-March-2018",
+    "blockRange": [
+      58,
+      61
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.4 JSON Schema Evolution",
+    "blockRange": [
+      62,
+      62
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "2.4 JSON Schema Evolution"
+    ],
+    "text": "JSON Schema is constantly evolving. It underwent a long revision process, with the first draft dating back to the end of 2009 and the latest draft dating back to June 2022. JSON Schema drafts can be categorized as shown in Table 1.\n\nFollowing Henry Andrews’ classification, drafts from 0/1 to 7 form the so-called Classical JSON Schema, which will be presented in Section 3. Draft 2019-09 introduced disruptive changes to the language: annotation-based validation and recursive references, generalized by Draft 2020-12 by dynamic references. These drafts are collectively known as Modern JSON Schema and will be discussed in Section 4. A further version of the specification is expected to be released in the near future and will be discussed in Section 6.1.",
+    "blockRange": [
+      63,
+      64
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0026",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3 Classical JSON Schema",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0027",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Preliminaries",
+    "blockRange": [
+      66,
+      66
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0028",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Preliminaries"
+    ],
+    "text": "JSON Schema uses JSON syntax. A JSON Schema document (or schema) is either a JSON object that collects assertions, or a boolean value, where true denotes the schema that accepts any value, and false the schema that accepts no value. A JSON Schema document denotes the set of JSON documents (values/instances) that satisfy it.\n\nAn assertion is a name-value pair, where the name indicates the assertion and the value collects its parameters. For example, in \"minLength\" ∶ 3, \"minLength\" is the assertion name and its value is an integer; instead, in \"items\" ∶ {\"type\" ∶ [\"boolean\", \"number\"]}, the value for \"items\" is an object that is itself a schema and the value for \"type\" is an array of strings.\n\nAssertions and schemas can be combined through a powerful set of logical combinators:\n\n— disjunction: \"anyOf\" : [𝑆1, … , 𝑆𝑛];\n\n— explicit conjunction: \"allOf\" : [𝑆1, … , 𝑆𝑛];\n\n— implicit conjunction: {𝑆1, … , 𝑆𝑛}, where the empty conjunction { } is equivalent to true.\n\n— exclusive disjunction: \"oneOf\" : [𝑆1, … , 𝑆𝑛]; and\n\n— negation: \"not\" : 𝑆.\n\nAssertions can be used for multiple and different purposes: (i) primitive type specification, (ii) object specification, and (iii) array specification.",
+    "blockRange": [
+      67,
+      75
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Primitive Type Specification",
+    "blockRange": [
+      76,
+      76
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Primitive Type Specification"
+    ],
+    "text": "JSON Schema supports the following base or primitive types: boolean, string, null, number/integer. A type can be specified through the \"type\" assertion, whose value is either a string chosen from the set {\"null\", \"boolean\", \"number\", \"integer\", \"string\", \"object\", \"array\"}, or an array of such strings. For example, \"type\": \"boolean\" only validates booleans, while \"type\": [\"boolean\", \"null\"] indicates that the null value is also admissible.\n\nEach primitive type has its assertions, like \"multipleOf\", \"minimum\", \"maximum\", \"exclusiveMinimum\", and \"exclusiveMaximum\" for integers and numbers, and \"minLength\", \"maxLength\", and \"pattern\" for strings.",
+    "blockRange": [
+      77,
+      78
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0031",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Missing \"type\" Assertions",
+    "blockRange": [
+      79,
+      79
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0032",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Missing \"type\" Assertions"
+    ],
+    "text": "\"type\" is not mandatory in a schema. Consider, for example, the following schema that contains assertions about numerical values.\n\n{ \"minimum\" : 0,\n\n\"exclusiveMaximum\" : 1317,\n\n\"multipleOf\" : 17\n\n}\n\nThis schema is legal and is satisfied by any object, array, string, boolean, and null value, as well as by any numeric value comprised between 0 and 1317 and being multiple of 17. Since \"minimum\", \"exclusiveMaximum\", and \"multipleOf\" are not relevant for other types, they are trivially satisfied by any non numeric JSON value. This behavior is common to most JSON Schema assertions and is an example of the implicative nature of the semantics of JSON Schema.",
+    "blockRange": [
+      80,
+      85
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0033",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.4 Enumerations and Constants",
+    "blockRange": [
+      86,
+      86
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Enumerations and Constants"
+    ],
+    "text": "\"enum\" : [𝑣1, … , 𝑣𝑛] can be used to restrict the set of admissible values. The only constraint on enumeration values is that all 𝑣1, … , 𝑣𝑛 must be unique. As a consequence, enumerations can be homogeneous or heterogeneous, and they may contain complex values, i.e., objects and arrays. The following example shows a schema that accepts heterogeneous values.\n\n{ \"enum\" : [13, [13, 17], 17, {\" prénom \" : \" Edmond \", \" nom \" : \" Dantès \"} ] }\n\n\"const\" : 𝑣 can be used to restrict the set of admissible values to a single value 𝑣. As for enumera- tions, a constant value can be primitive (e.g., a string), or complex (i.e., an object or an array), as shown in the following example.\n\n{ \"const\" : {\" prénom \" : \" Edmond \", \" nom \" : \" Dantès \"} }",
+    "blockRange": [
+      87,
+      90
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0035",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.5 Object Specification",
+    "blockRange": [
+      91,
+      91
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "The structure of objects can be specified by using and combining multiple assertions. The most important assertion regarding objects is \"properties\" : {𝑘1 ∶ 𝑆1, … , 𝑘𝑛 ∶ 𝑆𝑛}, which specifies that if 𝑣 is an object, then property 𝑘𝑖, if it is present, must have a value conforming to schema 𝑆𝑖.\n\nProperties 𝑘1, … , 𝑘𝑛 are optional. Indeed, \"properties\" constrains their values, but does not impose their presence; furthermore, properties different from 𝑘1, … , 𝑘𝑛 can also be present in 𝑣.\n\nProperties can be declared mandatory using \"required\" : [𝑘′1, … , 𝑘′𝑚]. The following example shows a schema for objects with an optional property \"prénom\" of type string and a mandatory property \"nom\" of type string; any other property may be present, without a constraint on its value.",
+    "blockRange": [
+      92,
+      94
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0037",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "| { \"type\" : \" object \", |  |\n| --- | --- |\n| \"properties\" : { \" prénom \" : { \"type\" : \" string \" | }, |",
+    "blockRange": [
+      95,
+      95
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "\" nom \" : { \"type\" : \" string \" }",
+    "blockRange": [
+      96,
+      96
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0039",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "|  |  | }, |  |  |\n| --- | --- | --- | --- | --- |\n| \"required\" | : | [ | \" nom \" | ] |",
+    "blockRange": [
+      97,
+      97
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}\n\nIt should be observed that \"properties\" and \"required\" may specify different sets of properties.\n\nTo forbid the presence of certain properties, the designer has two options. The first relies on a combination of \"not\" and \"required\", while the second exploits the fact that the false schema accepts no value. The following example shows the schema of objects with mandatory \"nom\", optional \"prénom\" with a string value, as before, and where the \"vivant\" property is forbidden while any other property is allowed without constraints.",
+    "blockRange": [
+      98,
+      100
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0041",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "| { \"type\" : \" object \", |  |\n| --- | --- |\n| \"properties\" : { \" prénom \" : { \"type\" : \" string \" | }, |",
+    "blockRange": [
+      101,
+      101
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "\" nom \" : { \"type\" : \" string \" }, \" vivant \" : false",
+    "blockRange": [
+      102,
+      102
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0043",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "|  |  | }, |  |  |\n| --- | --- | --- | --- | --- |\n| \"required\" | : | [ | \" nom \" | ] |",
+    "blockRange": [
+      103,
+      103
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0044",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}\n\n3.5.1 Closing Objects. Object schemas in Classical JSON Schema are inherently open, every prop- erty that is not mentioned is allowed, with no constraint on the associated value. To close an object schema and, more generally, to constrain the schema of the values of properties not listed in an adjacent \"properties\" assertion, one can use \"additionalProperties\" : 𝑆. 𝑆 can be any schema and, in particular, it can be false. When 𝑆 is false, then no unlisted property is accepted; therefore, \"additionalProperties\" : false allows the schema designer to close the object type.\n\nThe following example shows the schema of objects where the only allowed properties are \"prénom\" and \"nom\", both of type string.",
+    "blockRange": [
+      104,
+      106
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0045",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "| { \"type\" : \" object \", |  |\n| --- | --- |\n| \"properties\" : { \" prénom \" : { \"type\" : \" string \" | }, |",
+    "blockRange": [
+      107,
+      107
+    ],
+    "page": 6,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}\n\n\" nom \" : { \"type\" : \" string \" } },\n\n\"required\" : [ \" nom \" ],\n\n\"additionalProperties\" : false\n\n3.5.2 More Flexibility in Property Specification. Sometimes, it could be useful to have more flexibility in the specification of property names. To this end, one can use the assertion \"patternProperties\" : {𝑝1 ∶ 𝑆1, … , 𝑝𝑛 ∶ 𝑆𝑛}, which works like \"properties\", but this time 𝑝𝑖’s are patterns rather than property names, so that any property whose name matches 𝑝𝑖 must have a value conforming to schema 𝑆𝑖. Patterns must conform to the safe subset of ECMAScript regular expressions described in [6].\n\n\"patternProperties\" is strictly more powerful than \"properties\", as each property name 𝑘 can be mapped into a corresponding pattern \"^k\\$\" only matching 𝑘.\n\nThe following example shows a schema where a non-accented ‘e’ is considered legal in the \"prénom\" property.\n\n{ \"type\" : \" object \",\n\n\"patternProperties\" : { \"^ pr (é\\|e) nom\\$ \" : { \"type\" : \" string \" },\n\n\"^ nom\\$ \" : { \"type\" : \" string \" }\n\n}\n\n}\n\n3.5.3 Combining Multiple \"properties\" Assertions. To combine multiple \"properties\" assertions in the same object schema, it is mandatory to use boolean operators since the specification forbids multiple adjacent \"properties\" assertions. To this end, one can use \"anyOf\", \"oneOf\", and \"allOf\". Consider the following schema, where we combine two \"properties\" through \"anyOf\".\n\n{\n\n\"type\" : \" object \",\n\n\"anyOf\" : [ { \"properties\" : { \" prénom \" : { \"type\" : \" string \" }, \" nom \" : { \"type\" : \" string \" } }, \"required\" : [ \" prénom \", \" nom \" ] },\n\n{ \"properties\" : { \" name \" : { \"type\" : \" string \" },",
+    "blockRange": [
+      108,
+      124
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "|  |  | \" surname \" : { \"type\" : \" string \" } }, |\n| --- | --- | --- |\n| \"required\" | : | [ \" name \", \" surname \" ] } ] |",
+    "blockRange": [
+      125,
+      125
+    ],
+    "page": 7,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}\n\nThis schema is satisfied by:\n\n(i) objects having at least both \"prénom\" and \"nom\", or\n\n(ii) objects having at least both \"name\" and \"surname\".\n\nTherefore, to satisfy this schema, an object must satisfy at least one of the branches of \"anyOf\". For example,\n\n{\"prénom\": \"Edmond\", \"surname\": \"Dantès\"}\n\ndoes not satisfy the schema since it does not satisfy any branch, while\n\n{\"prénom\": \"Edmond\", \"nom\": \"Dantès\", \"name\": \"Edmond\"}\n\nsatisfies the schema, since it satisfies the first branch. Further,\n\n{\"prénom\": \"Edmond\", \"nom\": \"Dantès\", \"name\": \"Edmond\", \"surname\": \"Dantès\"}\n\nsatisfies the schema, since it satisfies both branches.\n\nIt is interesting to observe what happens if we replace \"anyOf\" with \"oneOf\", as shown in the following schema.\n\n{ \"type\" : \" object \",\n\n\"oneOf\" : [ { \"properties\" : { \" prénom \" : { \"type\" : \" string \"},\n\n\" nom \" : { \"type\" : \" string \" } },\n\n\"required\" : [ \" prénom \", \" nom \" ] },\n\n{ \"properties\" : { \" name \" : { \"type\" : \" string \"},",
+    "blockRange": [
+      126,
+      142
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0049",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "|  |  | \" surname \" : { \"type\" : \" string \" }}, |\n| --- | --- | --- |\n| \"required\" | : | [ \" name \", \" surname \" ]} ] |",
+    "blockRange": [
+      143,
+      143
+    ],
+    "page": 7,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}\n\nIn this case, the schema is satisfied by:\n\n(i) objects having at least both \"prénom\" and \"nom\", or\n\n(ii) objects having at least both \"name\" and \"surname\",\n\n(iii) but not by objects having all those properties.\n\nFinally, if we replace \"anyOf\" with \"allOf\", the new schema is satisfied only by objects having at least all \"prénom\", \"nom\", \"name\", and \"surname\" properties.\n\n{ \"type\" : \" object \",\n\n\"allOf\" : [ { \"properties\" : { \" prénom \" : { \"type\" : \" string \"},\n\n\" nom \" : { \"type\" : \" string \" } },\n\n\"required\" : [ \" prénom \", \" nom \" ] },\n\n{ \"properties\" : { \" name \" : { \"type\" : \" string \"},",
+    "blockRange": [
+      144,
+      154
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0051",
+    "type": "table",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "|  |  | \" surname \" : { \"type\" : \" string \" }}, |\n| --- | --- | --- |\n| \"required\" | : | [ \" name \", \" surname \" ]} ] |",
+    "blockRange": [
+      155,
+      155
+    ],
+    "page": 7,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Object Specification"
+    ],
+    "text": "}",
+    "blockRange": [
+      156,
+      156
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.6 Array Specification",
+    "blockRange": [
+      157,
+      157
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "Arrays are ordered collections of JSON values and resemble arrays in functional programming languages like Swift. The most important assertions for describing an array schema in Classical JSON Schema are: \"items\" : [𝑆1, … , 𝑆𝑛]/ \"items\" : 𝑆; \"additionalItems\" : 𝑆; and \"contains\" : 𝑆.\n\nComplementary assertions regarding arrays are \"uniqueItems\", \"minItems\", and \"maxItems\".\n\n3.6.1 \"items\". \"items\" allows one to specify the structure of an array. This assertion comes in two different flavors: \"items\" : [𝑆1, … , 𝑆𝑛] and \"items\" : 𝑆.\n\n\"items\" : [𝑆1, … , 𝑆𝑛] describes the schema of the first 𝑛 items in an array, if any. Therefore, an array [𝐽1, … , 𝐽𝑚] satisfies \"items\" : [𝑆1, … , 𝑆𝑛] if\n\n— 𝑚 ⩽ 𝑛 and 𝐽𝑖 satisfies 𝑆𝑖 for each 𝑖 = 1, … , m, or\n\n— 𝑚 > 𝑛 and 𝐽𝑖 satisfies 𝑆𝑖 for each 𝑖 = 1, … , n.\n\nIn the latter case, items 𝐽𝑛+1, … , 𝐽𝑚 can have any schema. The first case includes the empty array case: when 𝑚 = 0, the assertion \"items\" ∶ [𝑆1, … , 𝑆𝑛] is always satisfied.\n\nExample 1. Consider the following array schema, which describes arrays where the first item is a string, the second item a boolean, and the third item a string, if any.",
+    "blockRange": [
+      158,
+      165
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0055",
+    "type": "table",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "<table>\n<tr><th>{ \"type\" :</th><th colspan=\"2\">\" array \",</th></tr>\n<tr><td>\"items\" :</td><td>[</td><td>{ \"type\" : \" string \" },</td></tr>\n</table>",
+    "blockRange": [
+      166,
+      166
+    ],
+    "page": 8,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "{ \"type\" : \" boolean \"},\n\n{ \"type\" : \" string \" }\n\n]\n\n}\n\nThis schema is satisfied, for example, by the following arrays:\n\n— [ ];\n\n— [\"Marseille\"];\n\n— [\"Marseille\", false, \"Auteil\"]; and\n\n— [\"Marseille\", false, \"Auteil\", 1838].\n\nIt can be observed that the last array comprises a fourth item, which is in accordance with the schema, as only the first three items have schema constraints.\n\nIn its second form, \"items\" : 𝑆 constrains the values of all items of an array and hence imposes a universally quantified constraint. Therefore, array [𝐽1, … , 𝐽𝑛] satisfies \"items\" : 𝑆 if ∀𝑖 = 1, … , 𝑛, 𝐽𝑖 satisfies 𝑆.\n\nExample 2. Consider the following schema.",
+    "blockRange": [
+      167,
+      178
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0057",
+    "type": "table",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "| { \"type\" : | \" array \", |  |\n| --- | --- | --- |\n| \"items\" : | { \"type\" : \" string \", | \"minLength\" : 13 } |",
+    "blockRange": [
+      179,
+      179
+    ],
+    "page": 8,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "}\n\nThis schema describes arrays where all items are strings with at least 13 characters.\n\n3.6.2 Closing Array Types. Similarly to what happens for objects, array types specified through \"items\" : [𝑆1, … , 𝑆𝑛] are open, i.e., they do not impose any constraint on items beyond position 𝑛.\n\nTo also constrain these items, one can use \"additionalItems\" : 𝑆, where 𝑆 is any valid schema. This new schema must be satisfied by any item not captured by an adjacent \"items\" : [𝑆1, … , 𝑆𝑛] assertion. In particular, \"additionalItems\" : false forbids the presence of supplementary items.\n\nFor example, the following schema is not satisfied by [\"Marseille\", false, \"Auteil\", 1838].",
+    "blockRange": [
+      180,
+      184
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0059",
+    "type": "table",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "<table>\n<tr><th>{ \"type\" :</th><th colspan=\"2\">\" array \",</th></tr>\n<tr><td>\"items\" :</td><td>[</td><td>{ \"type\" : \" string \" },</td></tr>\n</table>",
+    "blockRange": [
+      185,
+      185
+    ],
+    "page": 8,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Array Specification"
+    ],
+    "text": "}\n\n{ \"type\" : \" boolean \"}, { \"type\" : \" string \" }\n\n],\n\n\"additionalItems\" : false\n\nWhen \"additionalItems\" ∶ 𝑆 is adjacent to \"items\" ∶ [𝑆1, … , 𝑆𝑛], it constrains all items after the 𝑛th. When it is adjacent to \"items\" ∶ 𝑆, or when there is no adjacent \"items\" keyword, then \"additionalItems\" ∶ 𝑆 is just ignored.\n\n3.6.3 \"contains\": Existential Quantification. \"items\" : [𝑆1, … , 𝑆𝑛] has an open array type semantics, and, indeed, it says nothing about items beyond position 𝑛. On the contrary, \"items\" : 𝑆 imposes a universally quantified constraint, and, hence, all items must satisfy 𝑆.\n\n\"contains\" : 𝑆, first introduced in Draft 6, defines an existential quantification: an array [𝐽1, … , 𝐽𝑛] satisfies \"contains\" : 𝑆 if there exists 𝐽𝑖 such that 𝐽 𝑖 satisfies 𝑆.\n\n\"items\" and \"contains\" may coexist, as shown in the following schema, which describes arrays of strings where at least one string is a date. We use here the optional \"format\" keyword2 that may be used to specify datatypes.\n\n{ \"type\" : \" array \",\n\n\"items\" : { \"type\" : \" string \" },\n\n\"contains\" : { \"type\" : \" string \", \"format\" : \" date \"}\n\n}\n\n3.6.4 \"uniqueItems\". \"uniqueItems\" : true can be used to impose a strong restriction on array items: all items must be different. This restriction applies to items of any type: primitive types, array types, and object types. It can be seen as the only database-like assertion of Classical JSON Schema. As we will see, \"uniqueItems\" : true has a strong impact on the complexity of decision problems.\n\nIn the following schema, we define the schema of arrays of strings, where all strings are different, and at least one string is a date.\n\n{ \"type\" : \" array \",\n\n\"items\" : { \"type\" : \" string \" },\n\n\"contains\" : { \"type\" : \" string \", \"format\" : \" date \" },\n\n\"uniqueItems\" : true\n\n}\n\nIt should be noted that \"uniqueItems\" : false has no effect, since it is equivalent to omitting \"uniqueItems\". Hence, \"uniqueItems\" : false is not equivalent to \"not\" : {\"uniqueItems\" ∶ 𝑡𝑟𝑢𝑒}, as the latter imposes the presence of at least one repeated item [33].",
+    "blockRange": [
+      186,
+      205
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0061",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.7 Structuring Complex Schemas",
+    "blockRange": [
+      206,
+      206
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0062",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "Huge and complex schemas can be difficult to understand, debug, and update. To reduce the com- plexity of a schema and improve its modularity, Classical JSON Schema offers several mechanisms centered on static references and (optional) identifiers. By combining these mechanisms, the de- signer can: (i) improve the modularity of a schema, (ii) refer to external schemas, and (iii) define recursive subschemas.\n\nComplex schemas can be modularized using the following:\n\n— schema and subschema identifiers, declared through \"id\" or \"\\$id\";\n\n— static references, expressed through \"\\$ref\"; and\n\n— JSON Pointer, a simple language for navigating inside JSON.\n\n3.7.1 Schemas and Auxiliary Definitions. Consider the following schema, which is a slight variation of previous schemas.\n\n2An optional keyword is a keyword whose support by validators is not mandatory.\n\n{\n\n\"type\" : \" object \",",
+    "blockRange": [
+      207,
+      215
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0063",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">\"properties\" : { \" prénom \" : { \"type\" : \" string \", \"maxLength\" : 32},</th></tr>\n<tr><td>\" nom \" : { \"type\" : \" string \",</td><td>\"maxLength\" : 32}</td></tr>\n</table>",
+    "blockRange": [
+      216,
+      216
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "},\n\n\"required\" : [ \" prénom \", \" nom \" ],\n\n\"additionalProperties\" : false\n\n}\n\nThis schema describes objects with two mandatory properties \"prénom\" and \"nom\", and no other property. We can observe that properties \"prénom\" and \"nom\" share the same subschema.\n\nWe can modularize the previous schema as follows, by factorizing the schemas of \"prénom\" and \"nom\".",
+    "blockRange": [
+      217,
+      222
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0065",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "| { \"type\" : \" object \", |  |\n| --- | --- |\n| \"properties\" : { \" prénom \" : { \"\\$ref\" | : \"#/ definitions / pr_nom \"}, |",
+    "blockRange": [
+      223,
+      223
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "\" nom \" : { \"\\$ref\" : \"#/ definitions / pr_nom \"} },\n\n\"required\" : [ \" prénom \", \" nom \" ],\n\n\"additionalProperties\" : false ,",
+    "blockRange": [
+      224,
+      226
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0067",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "| \" definitions \" : { |  |\n| --- | --- |\n| \" pr_nom \" | : { \"type\" : \" string \", \"maxLength\" : 32} |",
+    "blockRange": [
+      227,
+      227
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas"
+    ],
+    "text": "}\n\n}\n\nIn the previous schema, \"definitions\" is just a placeholder to collect auxiliary definitions that can be referenced using a JSON Pointer expression [38]. JSON Pointer expressions allow one to navigate inside a JSON document (not necessarily a schema) and reach a single JSON value. A JSON Pointer expression is a sequence of one or more steps, that starts with an absolute URI, where each step denotes a keyword name or an array index. In this case, the initial URI is \"#\", which denotes the root of the current document.\n\nIt should be noted that, while \"definitions\" is indicated in the specifications of Classical JSON Schema as the preferred placeholder for definitions, any other name can be used.\n\n3.7.2 References and Recursion. References can be used to define recursive schemas. In the following schema, we added an \"enfants\" property, whose value is a (possibly empty) array of objects satisfying the schema itself. In this schema, \"\\$ref\" : \"#\" points at the root of the schema.\n\n{ \"type\" : \" object \",\n\n\"required\" : [ \" prénom \", \" nom \" ],\n\n\"additionalProperties\" : false ,\n\n\"properties\" : { \" prénom \" : { \"type\" : \" string \" },\n\n\" nom \" : { \"type\" : \" string \"},\n\n\" enfants \" : { \"type\" : \" array \", \"items\" : {\"\\$ref\" : \"#\" } }\n\n}\n\n}\n\nValidation of a current instance 𝐽 with a current schema 𝑆 may be described as a process where, at every step (1) we validate either the current instance 𝐽 or some subinstances 𝐽𝑖 of the current instance using some schemas 𝑆𝑖 reachable from the current schema 𝑆, and (2) we combine the results of these validations to yield the validation result. For example, validation of 𝐽 by \"anyOf\" ∶ [𝑆1, 𝑆2] validates the same 𝐽 using 𝑆1 and 𝑆2 and combines the results. Validation of [𝐽1, 𝐽2] using \"items\" ∶ [𝑆1, 𝑆2], analyzes 𝐽1 using 𝑆1 and 𝐽2 using 𝑆2, and combines the results.\n\nHence, validation usually entails a navigation from a schema to some contained subschemas, which ensures termination, even in cases when the instance remains 𝐽 . However, a recursive reference entails a navigation to a schema that has already been visited. Hence, to avoid infinite loops during validation, recursion must be guarded to ensure that the instance becomes, eventually, smaller during the process.\n\nWhile in this regard, the specification is quite vague, a possible definition of guarded recursion (also known as well-formedness [50]) is the following. We define the refers-to graph as a graph where we have an edge(𝑆, 𝑘, 𝑆′) if 𝑆 is a schema that refers to 𝑆′ through the keyword 𝑘; formally, we have four possibilities\n\n(1) 𝑆 = {… , 𝑘 ∶ 𝑆′, …} and 𝑘 ∈ {\"not\", \"additionalProperties\", \"items\", \"contains\"};\n\n(2) 𝑆 = {… , 𝑘 ∶ [… , 𝑆′, …], …} and 𝑘 ∈ {\"allOf\", \"anyOf\", \"oneOf\", \"items\"};\n\n(3) 𝑆 = {… , 𝑘 ∶ {… , 𝑝 ∶ 𝑆′, …}, …} and 𝑘 ∈ {\"properties\", \"patternProperties\"};\n\n(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′.",
+    "blockRange": [
+      228,
+      247
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "The guarded recursion constraint says that every cycle in this “refers-to” graph contains an edge whose name is in {\"properties\", \"patternProperties\", \"additionalProperties\", \"items\", \"contains\"}. This ensures that whenever we perform validation and we meet the same schema 𝑆 a second time, at least one non-boolean operator has been traversed, hence the instance that is currently validated is strictly smaller than the one that was met the first time, which ensures termination. A complete formalization of validation for Classical JSON Schema is provided in the supplemental material.\n\n3.7.3 Schema Identifiers. To refer schema 𝑆1 from an external schema 𝑆, there are two possibilities: — using the Retrieval URI of the schema, i.e., the URI from which the schema has been fetched; — associating an id to the schema through the keyword \"\\$id\" (this keyword was called \"id\" in the versions preceding Draft 6).\n\n\"\\$id\" value can be a fully specified URI, or a relative URI that is resolved against the Retrieval URI of the schema. Once resolved, this URI will form the base URI of the schema. In the following schema, we associate to \"\\$id\" a fully specified URI.\n\n{ \"\\$id\" : \" http : // www . abc . com / prenom \",",
+    "blockRange": [
+      248,
+      251
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0070",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">\"type\" : \" string \",</th></tr>\n<tr><td>\"minLength\" :</td><td>1,</td></tr>\n</table>",
+    "blockRange": [
+      252,
+      252
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "\"maxLength\" : 32\n\n}\n\nOnce a schema has a URI identifier, it can be referenced from other schemas using the \"\\$ref\" keyword, as shown in the following schema; however, if a schema has no URI identifier, it can still be referred through its Retrieval URI.\n\n{ \"type\" : \" object \",\n\n\"properties\" : { \" prénom \" : { \"\\$ref\" : \" http : // www . abc . com / prenom \"},\n\n\" nom \" : { \"\\$ref\" : \" http : // www . abc . com / prenom \" }\n\n},\n\n\"required\" : [ \" prénom \", \" nom \" ],\n\n\"additionalProperties\" : false\n\n}\n\n\"\\$id\" can also be used to associate a plain-string identifier 𝑖, that is a string that is not a URI, to a subschema. Through this plain-string identifier, the subschema will be referred locally, using \"\\$ref\" ∶ 𝑖, as shown in the following schema.\n\n{ \"type\" : \" object \",\n\n\"properties\" : { \" prénom \" : { \"\\$ref\" : \" prenom \"},\n\n\" nom \" : { \"\\$ref\" : \" prenom \" }",
+    "blockRange": [
+      253,
+      266
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "|  |  | }, |  |  |\n| --- | --- | --- | --- | --- |\n| \"required\" | : | [ | \" prénom \", \" nom \" | ], |",
+    "blockRange": [
+      267,
+      267
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "<table>\n<tr><th colspan=\"3\">\"additionalProperties\" : false ,</th><th></th></tr>\n<tr><td>\"definitions\"</td><td>:</td><td>{ \" pr_nom \" :</td><td>{ \"\\$id\" : \" prenom \",</td></tr>\n</table>",
+    "blockRange": [
+      268,
+      268
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0074",
+    "type": "table",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">\"type\" : \" string \",</th></tr>\n<tr><td>\"minLength\" :</td><td>1,</td></tr>\n</table>",
+    "blockRange": [
+      269,
+      269
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0075",
+    "type": "text",
+    "breadcrumb": [
+      "3.7 Structuring Complex Schemas",
+      "(4) 𝑆 = {… , 𝑘 ∶ 𝑢, …}, 𝑘 = \"\\$ref\" and 𝑢 is a path that refers to 𝑆′."
+    ],
+    "text": "\"maxLength\" : 32 }\n\n}\n\n}",
+    "blockRange": [
+      270,
+      272
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0076",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.8 Annotations in Classical JSON Schema",
+    "blockRange": [
+      273,
+      273
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "While in this tutorial we focus on the use of JSON Schema to check the correctness of a JSON instance, JSON Schema validation does not only produce a binary valid/non-valid result, but it also attaches annotations to the validated instance. Annotations are pieces of information produced by specific keywords, such as \"title\", \"description\", \"default\", \"properties\", and others. These keywords, when they are in a schema object that successfully validates one location inside an instance, attach a piece of information, called “annotation”, to that location of the instance.\n\nConsider, for example, the following schema.\n\n{ \"properties\" : {\n\n\" code \": {",
+    "blockRange": [
+      274,
+      277
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0078",
+    "type": "table",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">\"anyOf\" : [</th></tr>\n<tr><td>{</td><td>\"type\" : \" integer \",</td></tr>\n</table>",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "\"description\" : \" integer code \"",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0080",
+    "type": "table",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "| }, |  |\n| --- | --- |\n| { | \"type\" : \" string \", |",
+    "blockRange": [
+      280,
+      280
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "}\n\n}\n\n\"description\" : \" string code \" }\n\n]\n\n},\n\n\" category \": { \"type\" : \" string \" }",
+    "blockRange": [
+      281,
+      286
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0082",
+    "type": "table",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "| If | we | use it to validate { \"code\" ∶ \"a12\", \"value\" ∶ 20 }, these are the annotations that are returned. |\n| --- | --- | --- |\n| [ | { | \" instanceLocation \": \"\" , |",
+    "blockRange": [
+      287,
+      287
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "\" schemaLocation \": \"#\" ,\n\n\" annotations \": { \"properties\" : [ \" code \" ] }",
+    "blockRange": [
+      288,
+      289
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0084",
+    "type": "table",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "| }, |  |\n| --- | --- |\n| { | \" instanceLocation \": \"/ code \", |",
+    "blockRange": [
+      290,
+      290
+    ],
+    "page": 12,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema"
+    ],
+    "text": "\" schemaLocation \": \"#/ properties / code / anyOf /1\",\n\n\" annotations \": { \"description\" : \" string code \" }\n\n}\n\n]\n\nThe root of the instance has been annotated by the keyword \"properties\" with the list [ \"code\" ], that is the list of all properties that have been evaluated during validation; \"category\" is not in the list since it is not in the object, and \"value\" is not in the list since it has not been evaluated by the \"properties\" operator. The \"/code\" location of the instance has been annotated with a \"description\" that says \"string code\". Each annotation also contains a “schema location” indicating the position of the keyword in the schema that generated the annotation.3\n\nThese annotations, in Classical JSON Schema, do not affect validation in any way. However, they <u>are part of</u> the validation result, hence they can be used by the application code that invoked the\n\n3The annotation also contains an “evaluation path” that indicates the list of validation steps that have been followed to arrive at the schema location, but we will not describe it here, for reasons of space.\n\nvalidator in order to take actions that depend on “how” the instance has been validated. For example, in this code, the application code may decide to treat data carrying the annotation \"integer code\" differently from those annotated with \"string code\".\n\nKey features of annotations are:\n\n(1) Failure erases annotations: if a subschema 𝑆′ does not validate the part of the instance to which it is applied, all annotations generated by 𝑆′ are erased, which is the reason why, in our example, the annotation \"description\" ∶ \"integer code\" is not part of the result.\n\n(2) Annotations prevent short-circuiting: A validator that does not collect annotations may short-circuit validation of 𝐽 by \"anyOf\" ∶ [𝑆1, 𝑆2]: if 𝐽 satisfies 𝑆1, there is no need to validate with 𝑆2; however, if we collect annotations, then all branches must be evaluated, since all successful branches contribute their own annotations.\n\n(3) Non-standard keywords generate annotations: Although non-standard keywords 𝑘 ∶ 𝐽 that are present in the schema do not affect validation, they generate, by definition, an annotation with keyword 𝑘 and value 𝐽 , hence annotations are a built-in mechanism to define extensions of JSON Schema.",
+    "blockRange": [
+      291,
+      302
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0086",
+    "type": "text",
+    "breadcrumb": [
+      "3.8 Annotations in Classical JSON Schema",
+      "(3) Non-standard keywords generate annotations: Although non-standard keywords 𝑘 ∶ 𝐽 that are present in the schema do not affect validation, they generate, by definition, an annotation with keyword 𝑘 and value 𝐽 , hence annotations are a built-in mechanism to define extensions of JSON Schema."
+    ],
+    "text": "In summary, annotations are a mechanism for passing information about the structure of the validated instance from the validator to the application code. While annotations depend on valida- tion success or failure, validation does not depend on annotations in any way, so a validator that is only used to check validity can safely ignore annotations. However, this changes with Modern JSON Schema: one of the disruptive changes that differentiate Modern JSON Schema from Classical JSON Schema is the fact that, in Modern JSON Schema, validation is dependent on annotations; this will be discussed in detail in Section 4.",
+    "blockRange": [
+      303,
+      303
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0087",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.9 Decision Problems for Classical JSON Schema",
+    "blockRange": [
+      304,
+      304
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "3.9 Decision Problems for Classical JSON Schema"
+    ],
+    "text": "We will discuss four main decision problems for Classical JSON Schema:\n\n— Validation: Does an instance 𝐽 satisfy a schema 𝑆?\n\n— Satisfiability: Does there exist at least one instance 𝐽 that satisfies a given schema 𝑆?\n\n— Inclusion: Do all instances that satisfy a schema 𝑆1 also satisfy a schema 𝑆2?\n\n— Equivalence: Do all instances that satisfy a schema 𝑆1 also satisfy a schema 𝑆2, and vice versa? Validation. Validation has been proved to be P-complete [36, 50]. Pezoa et al. [50] described a 𝑂(‖𝐽 ‖ ⋅ 𝑙𝑜𝑔‖𝐽 ‖ ⋅ ‖𝑆‖) algorithm, where ‖𝐽 ‖ is the size of an instance 𝐽 and ‖𝑆‖ the size of a schema 𝑆; Bourhis et al. [36], instead, described a 𝑂(‖𝐽 ‖2 ⋅ ‖𝑆‖) algorithm, based on a mapping of Classical JSON Schema onto a modal logic.\n\nSatisfiability. A schema can be empty, which means that no JSON instance satisfies it. Detecting unsatisfiable schemas can be extremely challenging due to the combination of multiple, conflicting assertions. In Table 2, we summarize the existing complexity results on satisfiability [36]. It can be observed that recursion, as expected from well-known results in type theory, has a strong impact on complexity; more surprising is the role played by \"uniqueItems\" : true. Even in the “simple” case where no recursion and no \"uniqueItems\" are present, the problem is PSPACE-complete, hence it cannot be efficiently solved.\n\nThe only known algorithm for checking Classical JSON Schema schema satisfiability has been described by Attouche et al. [29, 31]. This algorithm is based on the idea of pushing negations down to the leaves of the schema, and transforming the schema in Disjunctive Normal Form (DNF) by pushing down conjunctions. The algorithm then exhaustively explores the branches of the DNF schema until a satisfiable one is found; if a satisfiable branch is found, then a witness is generated; otherwise, if no satisfiable branch is found, the schema is deemed as unsatisfiable. This exhaustive 48:14",
+    "blockRange": [
+      305,
+      311
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## M.-A. Baazizi et al.",
+    "blockRange": [
+      312,
+      312
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0090",
+    "type": "table",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "**Table 2. Complexity Results About Satisfiability of Classical JSON Schema**\n\n| Classical JSON Schema fragment | Lower bound | Upper bound |\n| --- | --- | --- |\n| No recursion and no \"uniqueItems\" : true | PSPACE-hard | In PSPACE |\n| No recursion and \"uniqueItems\" : true | PSPACE-hard | In EXPSPACE |\n| Recursion and no \"uniqueItems\" : true | EXPTIME-hard | In EXPTIME |\n| Recursion and \"uniqueItems\" : true | EXPTIME-hard | In 2EXPTIME |",
+    "blockRange": [
+      313,
+      313
+    ],
+    "page": 14,
+    "table": {
+      "rows": 5,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "exploration is a direct consequence of the complexity of the problem and it has severe consequences on the time/space performance of the tool: indeed, while the tool exhibits good behavior in many real world cases, there are some schemas for which the tool must generate, store, and explore a DNF with a huge number of branches, which may create severe memory management issues.\n\nIt must also be noted that the tool by Attouche et al. is not capable of handling \"uniqueItems\" operators. This is due to the fact that, in order to decide the satisfiability of an array schema that contains \"items\" ∶ 𝑆, \"minItems\" ∶ 𝑛, and \"uniqueItems\" ∶ true, it is not sufficient to verify that 𝑆\n\nis satisfiable, but also that it contains at least 𝑛 different elements, which is a task with higher computational complexity.\n\nInclusion and equivalence. In Classical JSON Schema, satisfiability and inclusion are equivalent. Indeed, since 𝑆1 ⊆ 𝑆2 iff 𝑆1 ∧ ¬𝑆2 is not satisfiable, one can check whether 𝑆1 ⊆ 𝑆2 by verify- ing whether { \"allOf\" : [𝑆1, {\"not\" ∶ 𝑆2}] } is not satisfiable. Therefore, all complexity results on satisfiability trivially extend to inclusion, and the same considerations hold for equivalence.\n\nHabib et al. [44] described a rule-based, incomplete algorithm for checking inclusion and equiva- lence of schemas. With the rule-based approach, a subtyping problem is reduced to a collection of subproblems by employing a set of deduction rules, until all subproblems have been proven or until a subproblem is found that cannot be proven. In practice, a small set of rules is sufficient to cover a substantial portion of real-world schemas, making this approach well-suited for tools that prioritize efficiency, simplicity, and practicality. However, the rule system is incomplete, meaning that there are pairs 𝑆1, 𝑆2 where inclusion holds but the rules are unable to prove this fact. Furthermore, the rule-based approach features several limitations, e.g., no support for negation on non primitive types and no support for recursion; these limitations are a consequence of the high computational complexity of the problem, and have been introduced to create a tool that is very efficient. Despite these limitations and the incompleteness of the approach, the tool has been successfully adopted for spotting incompatibilities in Snowplow evolving schemas [22].\n\nDue to the equivalence between satisfiability and inclusion, the witness generation tool by Attouche et al. [29] can also be used for inclusion and equivalence checking. With witness generation, the problem 𝑆1 ⊆ 𝑆2 is first reduced to unsatisfiability of the schema \"allOf\" ∶ [𝑆1, {\"not\" ∶ 𝑆2}], a schema that is satisfied by all and only the counterexamples of 𝑆1 ⊆ 𝑆2. This problem is then solved using a complete witness-generation algorithm, that is, an algorithm that either generates an instance of its input schema, i.e., a witness, or reports its unsatisfiability. This approach is complete in principle, but may take too long in practice, since the witness-generation is based on the computation of a DNF for the input schema, and the computation of a DNF for a schema such as \"allOf\" ∶ [𝑆1, {\"not\" ∶ 𝑆2}], which combines conjunction and negation, can have exponential cost even when 𝑆1 and 𝑆2 are quite simple.\n\nIn practice, both the rule-based approach and the witness-based approach described above may fail, yet in complementary ways: rule-based algorithms are fast but incomplete by design, while witness-generation algorithms are complete but so slow that, under any reasonable timeout, they are incomplete in practice as well. In recent work, Baazizi et al. [32] show a way out: They redesign the normalization core of the complete algorithm, so that, on the easy cases, it mimics the behavior of the fast rule-based algorithm, without losing completeness. Thus, a range of use cases that were out of reach before now become tractable.",
+    "blockRange": [
+      314,
+      320
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0092",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.10 Formalization of Classical JSON Schema",
+    "blockRange": [
+      321,
+      321
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "3.10 Formalization of Classical JSON Schema"
+    ],
+    "text": "A complete formalization of Classical JSON Schema is presented in the supplemental material.",
+    "blockRange": [
+      322,
+      322
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0094",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4 Modern JSON Schema",
+    "blockRange": [
+      323,
+      323
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0095",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 Introduction",
+    "blockRange": [
+      324,
+      324
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0096",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 Introduction"
+    ],
+    "text": "Draft 4, published in 2013, was the first version of JSON Schema that got a wide diffusion; it introduced the boolean operators \"anyOf\", \"allOf\", \"oneOf\", and \"not\", was studied by Pezoa et al. [50] and Bourhis et al. [36], and is still widely used today. The three drafts that followed, Drafts 5, 6, and 7, introduced new operators, such as \"const\", \"contains\", \"if\"-\"then\"-\"else\", but all of these operators could be encoded with operators that were already present in the language. Hence, they did not modify the expressive power of the language, or its evaluation model.\n\nIn the meantime, the community of JSON Schema users and developers was discussing a couple of modularization issues which were not satisfactorily addressed by the language, which we call here the “refinement of recursive data structures problem” and the “\"additionalProperties\"/\"\\$ref\" problem”, and which we discuss later on.\n\nAfter a long design phase, these two issues were solved in September 2019, with Draft 2019-09, through the addition of two sets of operators:\n\n— dynamic reference operators (i.e., \"\\$recursiveAnchor\" and \"\\$recursiveRef\", replaced by \"\\$dynamicAnchor\" and \"\\$dynamicRef\" in Draft 2020-12);\n\n— annotation-dependent operators (i.e., \"unevaluatedItems\" and \"unevaluatedProperties\").\n\nHowever, these two pairs of operators heavily affect the evaluation model of JSON Schema, in such a deep way that the drafts that include them, Draft 2019-09 and Draft 2020-12, are collectively called Modern JSON Schema, following the terminology introduced by Henry Andrews [[23]](https://modern-json-schema.com/).\n\nIn the next sections, we first give a quick overview of the other new keywords of Modern JSON Schema. We then introduce the two issues and the two sets of operators mentioned above, and discuss how they affect the evaluation model.",
+    "blockRange": [
+      325,
+      331
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0097",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 The Other New Keywords of Modern JSON Schema",
+    "blockRange": [
+      332,
+      332
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0098",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 The Other New Keywords of Modern JSON Schema"
+    ],
+    "text": "4.2.1 About \"items\", \"additionalItems\", and \"prefixItems\". As already specified, Classical JSON Schema has two forms for the \"items\" keyword:\n\n— The single-schema form \"items\" ∶ 𝑆𝑖, used to describe a homogeneous array; it specifies that all items of the described array satisfy 𝑆𝑖;\n\n— The array-of-schemas form \"items\" ∶ [ 𝑆1, … , 𝑆𝑛 ], used to describe a non-homogeneous array; it specifies a potentially different schema for each of the first 𝑛 elements of the described array.\n\nOptionally, the array form can be completed by a “tail” specification \"additionalItems\" ∶ 𝑆𝑎 that provides a schema for all items after the 𝑛th.\n\nIn Modern JSON Schema, starting from Draft 2020-12, the array form \"items\" ∶ [ 𝑆1, … , 𝑆𝑛 ] has been substituted by the new operator \"prefixItems\" ∶ [ 𝑆1, … , 𝑆𝑛 ], while \"additionalItems\" ∶ 𝑆𝑎 has been substituted by \"items\" ∶ 𝑆𝑖, whose meaning has been extended. When \"items\" ∶ 𝑆𝑖 is not adjacent to any \"prefixItems\" ∶ [ 𝑆1, … , 𝑆𝑛 ], then every element of the array must satisfy 𝑆𝑖; when \"items\" ∶ 𝑆𝑖 is adjacent to \"prefixItems\" ∶ [ 𝑆1, … , 𝑆𝑛 ], then, in Modern JSON Schema, the schema 𝑆𝑖 is only applied to the items that follow the 𝑛th.\n\nThus, any schema with these operators can be translated from Classical JSON Schema to Modern JSON Schema, and backward, according to the following table. Observe that there are exactly five possible combinations of \"items\" with \"additionalItems\"; hence, we report all of them, but only the first three combinations are useful; in the last two, \"additionalItems\" ∶ 𝑆𝑎 is just ignored.",
+    "blockRange": [
+      333,
+      338
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0099",
+    "type": "table",
+    "breadcrumb": [
+      "4.2 The Other New Keywords of Modern JSON Schema"
+    ],
+    "text": "| Classical JSON Schema | Modern JSON Schema – Draft 2020-12 |\n| --- | --- |\n| \"items\" ∶ 𝑆𝑖 | \"items\" ∶ 𝑆𝑖 |\n| \"items\" ∶ [ 𝑆1, … , 𝑆𝑛 ] | \"prefixItems\" ∶ [ 𝑆1, … , 𝑆𝑛 ] |\n| \"items\" ∶ [ 𝑆1, … , 𝑆𝑛 ], \"additionalItems\" ∶ 𝑆𝑎 | \"prefixItems\" ∶ [ 𝑆1, … , 𝑆𝑛 ], \"items\" ∶ 𝑆𝑎 |\n| \"additionalItems\" ∶ 𝑆𝑎 | has no effect, no need to translate |\n| \"items\" ∶ 𝑆𝑖, \"additionalItems\" ∶ 𝑆𝑎 | \"items\" ∶ 𝑆 𝑖 ( \"additionalItems\" is ignored) |",
+    "blockRange": [
+      339,
+      339
+    ],
+    "page": 16,
+    "table": {
+      "rows": 6,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0100",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 The Other New Keywords of Modern JSON Schema"
+    ],
+    "text": "This new syntax is leaner: we have just two operators with one form each, and hence we have just three combinations of these operators (the first three cases in the table above), and all of them are useful. Unfortunately, the new syntax is not backward-compatible, since a Classic schema that uses either \"additionalItems\" ∶ 𝑆, or the array-of-schemas form \"items\" ∶ [ … ] of the \"items\" operator, is not valid in Modern JSON Schema.\n\n4.2.2 \"\\$ref\" as a Regular Keyword. In Classical JSON Schema, \"\\$ref\" ∶ 𝑢 caused the entire object schema that contains it to be substituted with the target, so that all keywords adjacent to \"\\$ref\" ∶ 𝑢 were, in principle, ignored;4 in Modern JSON Schema, \"\\$ref\" ∶ 𝑈 is a regular keyword, so it is combined with adjacent keywords by conjunction, as happens with all other keywords.\n\n4.2.3 The Other Novelties. We describe some of the other minor novelties of Modern JSON Schema. The keyword \"\\$id\" (which was called \"id\" up to Draft 5 and became \"\\$id\" in Draft 6) was used in Classical JSON Schema for two different purposes, defining a URI for a subschema, as in \"\\$id\" ∶ \"https://www.abc.com/prenom\", and defining a local fragment name for a subschema, as in \"\\$id\" ∶ \"prenom\". In Modern JSON Schema, we retain the first use, while in the second case we must use a new operator \"\\$anchor\", as in: \"\\$anchor\" ∶ \"prenom\".\n\nThe keyword \"definitions\" has been renamed \"\\$defs\".\n\nThe new keywords \"minContains\" ∶ 𝑚 and \"maxContains\" ∶ 𝑀 have been added, which mod- ify the semantics of an adjacent \"contains\" ∶ 𝑆𝑐 keyword: when both \"minContains\" ∶ 𝑚 and \"maxContains\" ∶ 𝑀 are present, they specify that the number of items that are present in an array instance and that satisfy 𝑆𝑐 must be included between 𝑚 and 𝑀 ; when one is absent, or both are, then 𝑚 defaults to 1, while 𝑀 defaults to +∞.\n\nFinally, we describe the disruptive novelties of Modern JSON Schema, which are dynamic references and annotation-dependent validation.",
+    "blockRange": [
+      340,
+      345
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0101",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 Refining Recursive Data Structures and Dynamic Reference Operators",
+    "blockRange": [
+      346,
+      346
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0102",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Refining Recursive Data Structures and Dynamic Reference Operators"
+    ],
+    "text": "4.3.1 The Issue and the Solution. The first issue that we are going to discuss is the refinement of recursive data structures. Consider the following schema, which describes a tree without constraints on the field data, since the {} schema validates every instance. The operator \"\\$anchor\" ∶ 𝑘 associates the name 𝑘 with the enclosing schema (that is, the entire schema shown below).\n\n{ \"\\$id\": \" http : // mjs . ex / simpleTree \",\n\n\"\\$anchor\" : \" tree \",\n\n\"properties\" : {\n\n\" data \" : {},\n\n\" children \" : { \"type\": \" array \",\n\n\"items\" : { \"\\$ref\" : \"# tree \" }\n\n4Although some validators did not ignore them.\n\n}\n\n},\n\n\"additionalProperties\" : false\n\n}\n\nWe would like to refine the schema, for example, by specifying that a stringTree is a simpleTree where data is a string. For non-recursive data structures, we would just combine a reference to the original data structure with the extra constraint, as in the following schema.\n\n{ \"\\$id\": \" http : // mjs . ex / stringTree \",\n\n\"\\$ref\" : \" http : // mjs . ex / simpleTree \",\n\n\"properties\" : { \" data \" : { \"type\" : \" string \" } }\n\n}\n\nUnfortunately, this approach does not work for recursive structures: in fact, it refines the top level of the recursive data structure, but the children of stringTree are just required to satisfy { \"\\$ref\": \"#tree\" }, which references the schema simpleTree.\n\nModern JSON Schema solved this problem with the mechanism of dynamic references. For exam- ple, in the following schema, { \"\\$dynamicRef\": \"#tree\" } is a dynamic reference, where dynamic means that the actual schema that is associated with { \"\\$dynamicRef\": \"#tree\" } can only be determined when the schema is actually applied to an instance (we consider here the syntax supported by Draft 2020-12; Draft 2019-09 used a different syntax, and a slightly less powerful version of the same mechanism, described in Section 4.3.3).\n\n{ \"\\$id\": \" http : // mjs . ex / refinableTree \",\n\n\"\\$dynamicAnchor\" : \" tree \",\n\n\"properties\" : {\n\n\" data \" : {},\n\n\" children \" : { \"type\": \" array \",\n\n\"items\" : {\"\\$dynamicRef\" : \"# tree \" }\n\n}\n\n},\n\n\"additionalProperties\" : false\n\n}\n\n{ \"\\$id\": \" http : // mjs . ex / stringTree \",\n\n\"\\$dynamicAnchor\" : \" tree \",",
+    "blockRange": [
+      347,
+      377
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0103",
+    "type": "table",
+    "breadcrumb": [
+      "4.3 Refining Recursive Data Structures and Dynamic Reference Operators"
+    ],
+    "text": "| \"\\$ref\" : \" http : // mjs . ex / refinableTree \", |  |\n| --- | --- |\n| \"properties\" : { \" data \" : { \"type\" : \" string \" } | } |",
+    "blockRange": [
+      378,
+      378
+    ],
+    "page": 17,
+    "table": {
+      "rows": 2,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0104",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 Refining Recursive Data Structures and Dynamic Reference Operators"
+    ],
+    "text": "}\n\nThe evaluation of { \"\\$dynamicRef\" ∶ 𝑢𝑟 } is based on a very peculiar mechanism. First of all, the URI-reference 𝑢𝑟 is submitted to URI normalization, producing a URI 𝑈 #𝑓 , where 𝑈 is an absolute URI and 𝑓 is a fragment that must not be a JSON pointer but a simple name; in this example, it will produce \"http://mjs.ex/refinableTree#tree\". At this point, the system verifies that the resource identified by the URI 𝑈 contains a dynamic anchor 𝑓 ; this test is called the bookending requirement. If the requirement is violated, that is, if no such dynamic anchor exists in that resource, then { \"\\$dynamicRef\" ∶ 𝑘 } is interpreted as { \"\\$ref\" ∶ 𝑘 }. The absolute URI 𝑈 is only used to check this bookending requirement. When it is met, as happens in our example where the resource identified by 𝑈 = \"http://mjs.ex/refinableTree\" contains the dynamic anchor \"tree\", then the interpretation of { \"\\$dynamicRef\" ∶ 𝑈 #𝑓 } does not depend on 𝑈 , but only on the plain name 𝑓 and on the dynamic scope, which is a notion introduced by the specifications of Draft 2020-12.\n\nThe dynamic scope can be understood as a stack of schemas. When the validation of an in- stance 𝐽 with a schema 𝑆 begins, 𝑆 is the bottom element of this stack. Whenever a static reference { \"\\$ref\" ∶ 𝑈 #𝑘 } is followed to validate a subterm 𝐽′ of 𝐽 , the entire schema identified by 𝑈 (not just the subschema identified by 𝑈 #𝑘) is pushed on the stack, and it is popped as soon as the validation of 𝐽 ′ with { \"\\$ref\" ∶ 𝑈 #𝑘 } is terminated.\n\nWhen a normalized dynamic reference { \"\\$dynamicRef\" ∶ 𝑈 #𝑓 } is met, the absolute URI 𝑈 is ignored, and the dynamic scope is searched, starting from the bottom, for the first schema that contains a dynamic anchor for 𝑓 .\n\nFor example, if we validate 𝐽 = { \"data\" ∶ \"a\", \"children\" ∶ [{ \"data\" ∶ \"b\", \"children\" ∶ […] }] } with the base schema \"\\$ref\" ∶ \"http://mjs.ex/refinableTree\", then the dynamic scope only contains \"http://mjs.ex/refinableTree\" (more precisely, the schema identified by this URI), hence \"\\$dynamicRef\" ∶ \"#tree\" searches \"\\$dynamicAnchor\" ∶ \"tree\" inside the schema identified by the URI \"http://mjs.ex/refinableTree\".\n\nIf 𝐽 is validated with the refined schema \"\\$ref\" ∶ \"http://mjs.ex/stringTree\", then the dynamic scope starts with \"…stringTree\". When \"\\$ref\" ∶ \"http://mjs.ex/refinableTree\" is applied, the schema is pushed on the dynamic scope, which becomes [\"…stringTree\", \"…refinableTree\"]. When the content of \"children\" is validated with \"\\$dynamicRef\" ∶ \"#tree\", the dynamic scope is searched from the bottom; the first schema with \"\\$dynamicAnchor\" ∶ \"tree\" is \"…stringTree\", and hence \"\\$dynamicRef\" ∶ \"#tree\" references \"…stringTree#tree\". When this dynamic reference is followed, the schema \"…stringTree\" is pushed on the dynamic scope, which now becomes\n\n[\"…stringTree\", \"…refinableTree\", \"…stringTree\"].\n\nObserve that even if the dynamic scope is managed as a stack, it is not searched from the top, as is customary with stack data structures, but from the bottom, so that, in a sense, the first time \"\\$dynamicAnchor\" ∶ \"#tree\" is met, the meaning of \"\\$dynamicRef\" ∶ \"#tree\" is fixed, independently of how much the dynamic scope grows.\n\nThis mechanism is quite unusual, unique to Modern JSON Schema, and not easy to understand. However, it accomplishes its aim and allows a recursive schema to be refined.\n\nUse cases. Dynamic references have been introduced to refine recursive data structures; while trees and lists are typical examples, the most important use case, which probably motivated this mechanism, is the definition of the recursive metaschema for JSON Schema itself.\n\nThe metaschema is a JSON Schema that defines the structure of a JSON document that is a schema. The standard metaschema, which can be accessed from https://json-schema.org/draft/2020-12/schema, is composed of many fragments, each defining a group of related operators. For example, the schema https://json-schema.org/draft/2020-12/meta/applicator, defines the metaschema for appli- cators such as \"prefixItems\", \"items\", \"contains\", and so on. Observe that in the schema below, while \"properties\" is a keyword, \"prefixItems\", \"items\", and \"contains\", are just field names; when validating a document against this (meta)schema, if a field is named \"items\", then its value must respect the recursive reference \"\\$dynamicRef\" ∶ \"#meta\".\n\n{ \"\\$id\": \" https : // json - schema . org / draft /2020 -12/ meta / applicator \",\n\n\"\\$dynamicAnchor\": \" meta \",\n\n\"properties\": { \"prefixItems\" : { \"\\$ref\" : \"#/ \\$defs / schemaArray \" },\n\n\"items\" : { \"\\$dynamicRef\": \"# meta \" },\n\n\"contains\" : { \"\\$dynamicRef\": \"# meta \" },\n\n...\n\n}\n\n}\n\nAs another example, the schema below specifies that \"unevaluatedItems\", which we will define later, has an argument that is a schema.\n\n{ \"\\$id\": \" https : // json - schema . org / draft /2020 -12/ meta / unevaluated \",\n\n\"\\$dynamicAnchor\": \" meta \",\n\n\"properties\": { \"unevaluatedItems\" : { \"\\$dynamicRef\": \"# meta \" } }\n\n}\n\nAt this point, the complete metaschema is defined by merging all these fragments, as follows, and by using \"\\$dynamicAnchor\" ∶ \"meta\" so that every occurrence of \"\\$dynamicRef\" ∶ \"#meta\" found in any fragment that is reached from here refers to this merged schema.\n\n{ \"\\$id\": \" https : // json - schema . org / draft /2020 -12/ schema \",\n\n\"\\$dynamicAnchor\": \" meta \",\n\n\"allOf\": [\n\n{\"\\$ref\": \" https : // json - schema . org / draft /2020 -12/ meta / applicator \"},\n\n{\"\\$ref\": \" https : // json - schema . org / draft /2020 -12/ meta / unevaluated \"}\n\n]\n\n}\n\nWhen a JSON instance is validated using \"https://json-schema.org/draft/2020-12/schema\", that schema is found at the bottom of the dynamic scope, and hence every time that \"\\$dynamicRef\" ∶ \"#meta\" is found inside any of the subschemas, it will always refer to this conjunctive schema.\n\nThis way of defining the metaschema is extremely helpful, since it allows us to define different partial metaschemas, each of them by combining only the fragments that we want to support. It also allows one to define its own extension of the metaschema, as in the following example, where the standard metaschema is extended by adding a schema constraint for a new operator.\n\n{ \"\\$id\": \" https : // json - schema . org / draft /2020 -12/ extendedschema \",\n\n\"\\$dynamicAnchor\": \" meta \",\n\n\"properties\": { \" myPersonalOperator \": { \"\\$dynamicRef\": \"# meta \" } },\n\n\"\\$ref\": \" https : // json - schema . org / draft /2020 -12/ schema \"\n\n}\n\nRemark 1. Dynamic references vs. polymorphism: Dynamic references are related to the standard polymorphism mechanism that is found in many programming languages, but there are important differences. With a polymorphic type such as Tree\\<T>, you instantiate T with Int by parameter passing, thus obtaining Tree\\<Int>, so that you do not need to know the local name of the formal parameter that is instantiated. With dynamic references, you overwrite a local name, such as tree or meta, that is found inside the recursive schema, hence one needs to know that local schema and, more importantly, inside one specific dynamic scope, every local name can only be rewritten exactly once. This constraint still allows one to define a schema for an array type whose first element satisfies Tree\\<Int> and the second element satisfies Tree\\<String>, since the two elements are validated in two different dynamic scopes. However, using dynamic references, there is no way to instantiate a List\\<T> schema with a List\\<Int> parameter so as to define a schema that behaves as List< List\\<Int> >, since we would need a dynamic scope where the parameter of List is bound to both Int and List\\<Int>, which is not compatible with the overwriting mechanism.\n\nDynamic references are also quite similar to the “self polymorphism” that is typical of object-oriented languages, as studied by Abadi and Cardelli [21], since both mechanisms are used to refine recursive definitions. However, dynamic references are more general than object-oriented “self polymorphism”, since dynamic references are not actually restricted to refinement; a schema defined by a dynamic anchor can be overwritten by another schema that has a totally unrelated definition.\n\n4.3.2 Impact on the Language Semantics. The impact of dynamic references on the expressive power and on the validation problem has been studied by Attouche et al. [30]. That paper formalizes the way dynamic references change the evaluation model, hence the semantics of JSON Schema.\n\nFor Classical JSON Schema, once we assume that the association between URIs and schemas is fixed, the validation of an instance 𝐽 by 𝑆 is either true or false. Hence, the semantics of a schema is just a set of instances or a characteristic function from instances to booleans.\n\nOnce dynamic references are added, validation depends on 𝐽 , on 𝑆, and also on the dynamic scope. Hence, the semantics of a schema is now a function from dynamic scopes and instances to booleans. Equivalently, we can interpret a schema as a function that maps a dynamic scope to a set of instances. Even though this may look like a minor detail, we will see in Section 4.6 that it has important consequences on the computational complexity of validation.\n\nA formal description of dynamic references can be found in the supplementary material.\n\n4.3.3 Dynamic References in Draft 2019-09. In Draft 2019-09, dynamic references were much less expressive than in Draft 2020-12.\n\nAlthough the basic idea of searching the dynamic scope from the bottom was the same, instead of a naming operator \"\\$dynamicAnchor\" ∶ 𝑘, there was an operator \"\\$recursiveAnchor\" ∶ true, which associates the empty anchor with the top level of the current schema.\n\nInstead of \"\\$dynamicRef\" ∶ 𝑘, there was an operator \"\\$recursiveRef\" ∶ \"#\", which is actually equivalent to \"\\$dynamicRef\" ∶ \"#\", and allows access to the first schema in the dynamic scope associated with the empty anchor. Hence, this first version of the mechanism allowed for only one dynamic anchor (the empty anchor) for each dynamic scope, and this anchor could only be associated with the root of the schema where it was defined.\n\nThis mechanism is powerful enough for all the examples we present in this section, but creates a name clash as soon as two different dynamic recursive types are combined in the same scope.5",
+    "blockRange": [
+      379,
+      427
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0105",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 The \"additionalProperties\"/\"\\$ref\" Problem and Annotation-Dependent Validation",
+    "blockRange": [
+      428,
+      428
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 The \"additionalProperties\"/\"\\$ref\" Problem and Annotation-Dependent Validation"
+    ],
+    "text": "We now describe the second crucial innovation: annotation-dependent validation. Here, the issue to be solved was the fact that \"additionalProperties\" has a bad interaction with factorization. If we want to specify an object structure where the only allowed fields are \"from\" and \"data\", we use \"additionalProperties\" ∶ false, as follows.\n\n{ \"\\$schema\": \" https : // json - schema . org / draft /2020 -12/ schema \",\n\n\"\\$id\": \" http : // mjs . ex / closedObject \",\n\n\"properties\": { \" from \": { \"type\": \" string \" },\n\n\" data \": { \"type\": \" string \" } },\n\n\"additionalProperties\": false\n\n}\n\nHowever, there are situations where we need to refer to a schema that is defined elsewhere and to add a “no other properties” constraint, as in the following schema, where \".../closedObject\" is defined to be \"#/\\$defs/msg\" without additional properties. The approach we present here does not work since \"additionalProperties\" refers to any property that is not matched by a keyword \"properties\" or \"patternProperties\" adjacent to \"additionalProperties\". Here, the only validating keyword adjacent to \"additionalProperties\" is \"\\$ref\". Hence, the following schema would apply the false schema to the value of any field, including \"from\" and \"data\".6\n\n5That is, while the mechanisms of Draft 2020-12 forbids List\\<List\\<Int>> but allows List\\<Tree\\<Int>>,the mechanism of Draft 2019-09 forbids both.\n\n6We are using here the Modern form of \"\\$ref\"; in Classical JSON Schema one would substitute \"\\$ref\" ∶ \"/\\$defs/msg\" with \"allOf\" ∶ [ { \"\\$ref\" ∶ \"/\\$defs/msg\" } ].\n\n{ \"\\$schema\": \" https : // json - schema . org / draft /2020 -12/ schema \",\n\n\"\\$id\": \" http : // mjs . ex / closedObject \",\n\n\"\\$ref\": \"#/ \\$defs / msg \",\n\n\"additionalProperties\": false ,\n\n\"\\$defs\": { \" msg \": { \"properties\": {\n\n\" from \": { \"type\": \" string \" },\n\n\" data \": { \"type\": \" string \" }\n\n}\n\n}\n\n}\n\n}\n\nModern JSON Schema solves this issue by introducing the \"unevaluatedProperties\" operator. Here, unevaluated means “not evaluated (directly or indirectly) by any adjacent operator”. While \"additionalProperties\" ∶ 𝑆𝑢 excludes from the validation with 𝑆𝑢 only the properties that have been matched by an adjacent \"properties\"/\"patternProperties\" operator, \"unevaluatedProperties\" also excludes those that are matched by a \"properties\" operator that has been invoked through any chain of \"\\$ref\", \"\\$dynamicRef\", or boolean operators, provided that the root of the chain is adjacent to \"unevaluatedProperties\", as \"\\$ref\" is adjacent to \"unevaluatedProperties\" in the example below, and provided that all operators in the chain succeed. Hence, we can refactorize the preceding schema as follows. The \"\\$ref\" operator evaluates (indirectly) the \"from\" and \"data\" fields; \"unevaluatedProperties\" is applied to all the other fields.\n\n{ \"\\$schema\": \" https : // json - schema . org / draft /2020 -12/ schema \",\n\n\"\\$id\": \" http : // mjs . ex / closedObject \",\n\n\"\\$ref\": \"#/ \\$defs / msg \",\n\n\"unevaluatedProperties\": false ,\n\n\"\\$defs\": { \" msg \": { \"properties\": {\n\n\" from \": { \"type\": \" string \" },\n\n\" data \": { \"type\": \" string \" }\n\n}\n\n}\n\n}\n\n}\n\nIn the example below, the chain of operators is rooted in \"allOf\", which invokes \"\\$ref\" twice, and each \"\\$ref\" invokes \"properties\". When both \"properties\" succeed, then also \"allOf\" succeeds, and hence all the fields \"from\" and \"data\" are regarded as evaluated by an operator adjacent to \"unevaluatedProperties\", as in previous examples.\n\n{ \"\\$schema\": \" https : // json - schema . org / draft /2020 -12/ schema \",\n\n\"\\$id\": \" http : // mjs . ex / closedObject \",\n\n\"allOf\": [ { \"\\$ref\": \"#/ \\$defs / hasFrom \" },\n\n{ \"\\$ref\": \"#/ \\$defs / hasData \" }\n\n],\n\n\"unevaluatedProperties\": false ,\n\n\"\\$defs\": { \" hasFrom \": { \"properties\": { \" from \": { \"type\": \" string \" } } },\n\n\" hasData \": { \"properties\": { \" data \": { \"type\": \" string \" } } }\n\n}\n\n}\n\nHence, the \"unevaluatedProperties\" keyword solves the interaction problem between \"\\$ref\" and \"additionalProperties\", and allows factorization of \"properties\" in a distinct subschema accessed through a \"\\$ref\" operator.\n\nAccording to the Modern JSON Schema specification, \"unevaluatedProperties\" works by ex- amining the annotations that are returned by the adjacent keywords; \"unevaluatedProperties\" is applied to all and only the fields that do not appear in the list of fields evaluated by \"properties\" or \"patternProperties\" in the annotation attached to the current instance.\n\nA formal description of annotation-dependent validation can be found in the supplementary material.\n\n4.4.1 Impacts on the Language Semantics. Annotation-dependent validation has a deep impact on the evaluation model, and hence on the semantics, of JSON Schema. In Classical JSON Schema, the validation of an instance 𝐽 with a schema 𝑆 can be represented as a function that returns a boolean; in Modern JSON Schema, the validation of an instance 𝐽 with a schema 𝑆 must be represented as a function that returns a boolean plus an “annotation” that indicates which fields (or items) have been evaluated; as a consequence, the meaning of a schema changes. While in Classical JSON Schema a schema denotes a characteristic function from instances to booleans (hence, equivalently, a set of instances, or a predicate over instances), when annotation-dependent operators are added, a schema denotes a function from instances to pairs formed by a boolean and a set of annotations (we ignore dynamic references here).\n\nThis semantic change has deep implications. Just to show a simple example, let us say that two schemas 𝑆1 and 𝑆2 are equivalent if, for any schema 𝑆, the set of instances validated by 𝑆 does not change if 𝑆1 is substituted by 𝑆2 or vice versa. In Classical JSON Schema, for any 𝑆, we have the following schema equivalence:7",
+    "blockRange": [
+      429,
+      477
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0107",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 𝑆 ∼ { \"not\" ∶ { \"not\" ∶ 𝑆 } }",
+    "blockRange": [
+      478,
+      478
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0108",
+    "type": "text",
+    "breadcrumb": [
+      "𝑆 ∼ { \"not\" ∶ { \"not\" ∶ 𝑆 } }"
+    ],
+    "text": "Consider 𝑆 = {\"properties\" ∶ { \"a\" ∶ { } }}; in Modern JSON Schema, you cannot substitute this schema 𝑆 with { \"not\" ∶ { \"not\" ∶ 𝑆 } } inside the following schema:\n\n{ \"anyOf\" ∶ [𝑆], \"unevaluatedProperties\" ∶ false }\n\nThe original schema validates { \"a\" ∶ 1 }, since 𝑆 evaluates \"a\" and returns that information into its annotations, so that the schema false is not applied to 1.\n\nOn the other side, the schema { \"not\" ∶ { \"not\" ∶ 𝑆 } } does not return any annotation: even if 𝑆 evaluates \"a\", then the schema { \"not\" ∶ 𝑆 } fails, hence it, by definition, returns no annotation; then, the schema { \"not\" ∶ { \"not\" ∶ 𝑆 } } succeeds, but the annotations have been erased by the failure of { \"not\" ∶ 𝑆 }, hence { \"not\" ∶ { \"not\" ∶ 𝑆 } } returns no annotation, hence false is applied to 1, hence the entire schema fails on { \"a\" ∶ 1 }.\n\nThe same holds for all the following schema equivalences, which hold in Classical JSON Schema but fail after annotation-dependent validation is introduced:\n\n{ \"anyOf\" ∶ [𝑆1, … , 𝑆𝑛] }\t∼ { \"not\" ∶ { \"allOf\" ∶ [{ \"not\" ∶ 𝑆1 }, … , { \"not\" ∶ 𝑆𝑛 }] }}\n\n{ \"allOf\" ∶ [𝑆1, … , 𝑆𝑛] }\t∼ { \"not\" ∶ { \"anyOf\" ∶ [{ \"not\" ∶ 𝑆1 }, … , { \"not\" ∶ 𝑆𝑛 }] }}\n\n{ \"type\" ∶ \"array\", \"contains\" ∶ 𝑆 } ∼ { \"not\" ∶ { \"items\" ∶ { \"not\" ∶ 𝑆 } }}\n\n{ \"type\" ∶ \"array\", \"items\" ∶ 𝑆 } ∼ { \"not\" ∶ { \"contains\" ∶ { \"not\" ∶ 𝑆 } }}\n\nAs another example, unrelated to negation, in Classical JSON Schema we have\n\n{ \"anyOf\" ∶ [true, 𝑆] } ∼ true\n\nHowever, in Modern JSON Schema, the two are not equivalent, since 𝑆 may evaluate some fields, and this information must be retained.\n\n7Observe that this is an equivalence between schemas, not between keywords; if we consider 𝐾 = \"properties\" ∶ 𝑂, we cannot in general substitute the keyword 𝐾 with the keyword \"not\" ∶ { \"not\" ∶ 𝐾 };the substitution becomes possible after you enclose both keywords inside a schema that does not contain \"additionalProperties\".\n\nThese are just examples of the fact that all algorithms that have been designed and all complexity results that have been proven for Classical JSON Schema need to be studied again for Modern JSON Schema because of annotation-dependent validation, and many of them will actually stop working.",
+    "blockRange": [
+      479,
+      492
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0109",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.5 Adoption of Dynamic References and Annotation-Dependent Operators",
+    "blockRange": [
+      493,
+      493
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0110",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 Adoption of Dynamic References and Annotation-Dependent Operators"
+    ],
+    "text": "The mechanism of dynamic references solves an important issue, but it is not easy to understand, partly because it is quite new, and also because, in our opinion, the explanation provided in the specifications is not very clear.\n\nIn an analysis of the Modern JSON Schema schemas that we systematically collected from GitHub, we found very few that use this mechanism.8 This observation is confirmed in an independent analysis by Viotti and Mior [54].\n\nBy comparison, annotation-dependent operators are used much more often. In many schemas, they are used in contexts where their behavior is the same as the corresponding static operators, so that their use is purely stylistic. However, we also found many schemas where they are used in a way that really depends on annotations passed by an adjacent boolean or reference operator.\n\nFor what concerns validator support for dynamic references and annotation-dependent operators, a good share of validators struggles with dynamic references: This can be seen for about a quarter of the validators (at the time of writing) listed on the bowtie report site. The bowtie site shows how validators perform for a standard test suite (we will introduce the bowtie framework in Section 5.1.2). At the time of writing, a quarter of validators fail at least one of the tests of the JSON Schema Test Suite related to dynamic references. In contrast, only two of them fail the annotation-dependent operators tests.",
+    "blockRange": [
+      494,
+      497
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0111",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.6 Theoretical Results about Dynamic References and Annotation-Dependent",
+    "blockRange": [
+      498,
+      498
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0112",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 Theoretical Results about Dynamic References and Annotation-Dependent"
+    ],
+    "text": "Operators\n\n4.6.1 Complexity of Validation. The impact of dynamic references on the validation problem has been studied by Attouche et al. [30]. They prove that validation becomes a PSPACE-complete problem once dynamic references are added to the language. That is a surprising result with some potential impact, as validation is expected to be an extremely efficient operation.\n\nPSPACE is the “combined complexity” of the validation problem, that is, the complexity of the problem where both the instance and the schema are part of the input; when the schema 𝑆 is fixed and the only input is the instance to be validated by 𝑆, then the validation is in P.\n\nThe same paper shows that the validation problem remains in P if one only adds annotation-dependent operators to Classical JSON Schema. This is not surprising, but it is still good news.\n\n4.6.2 Elimination. Elimination of an operator is the process of translating a schema that contains that operator into an equivalent schema that does not contain it. When an operator can be eliminated, that means that this operator does not add expressive power, but it may still be the case that it allows one to express schemas in a more compact way.\n\nAttouche et al. [30] proved that every schema that uses dynamic references can be translated into an equivalent schema that does not use dynamic references, at the price of a potential expo- nential size explosion; this explosion was expected, given that dynamic references make validation PSPACE-complete.\n\n8A query of the GitHub Code Search API in July 2025 yielded 958 schemas using the keyword \"\\$dynamicRef\". After removing duplicates and excluding schemas created solely for testing purposes, as well as variations of the JSON Schema and OpenAPI\n\nspecifications, we identified only 95 distinct schemas; In particular, 60 of these distinct schemas originate from just two\n\nrepositories.\n\n48:24",
+    "blockRange": [
+      499,
+      508
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0113",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## M.-A. Baazizi et al.",
+    "blockRange": [
+      509,
+      509
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0114",
+    "type": "table",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "**Table 3. Complexity Results About Satisfiability of Modern JSON Schema**\n\n| Modern JSON Schema fragment | Lower bound | Upper bound |\n| --- | --- | --- |\n| No dynamic references and no \"unevaluated\\*\" | EXPTIME-hard | In 2EXPTIME |\n| No dynamic references and \"unevaluated\\*\" | EXPTIME-hard | In 3EXPTIME |\n| Dynamic references and no \"unevaluated\\*\" | EXPTIME-hard | In 3EXPTIME |\n| Dynamic references and \"unevaluated\\*\" | EXPTIME-hard | In 4EXPTIME |",
+    "blockRange": [
+      510,
+      510
+    ],
+    "page": 24,
+    "table": {
+      "rows": 5,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0115",
+    "type": "text",
+    "breadcrumb": [
+      "M.-A. Baazizi et al."
+    ],
+    "text": "Attouche et al. [24] also proved that every schema that uses annotation-dependent operators can be translated into an equivalent schema without annotation-dependent operators and that, also in this case, some schemas necessarily incur an exponential explosion.\n\nTo transform any Modern JSON Schema schema into a Classical JSON Schema, the two elim- ination algorithms must be applied one after the other (in any order), resulting in a potentially two-times-exponential explosion. It is not yet known whether it is possible to eliminate both sets of operators with a single exponential upper bound.\n\n4.6.3 Complexity of Satisfiability/Equivalence/Inclusion. Until now, no native algorithm has been defined for the satisfiability/equivalence/inclusion problem of Modern JSON Schema, and no specific complexity bound has been studied. Hence, the only known algorithms and results are the lower bounds that immediately derive from the fact that Modern JSON Schema extends Classical JSON Schema, and the upper bounds that derive from our ability to eliminate both families of operators at the price of an exponential blow up. Table 3 presents these lower and upper bounds.\n\nDue to their elementary derivation, the resulting gaps are considerably wider than those estab- lished for Classical JSON Schema, suggesting significant opportunities for future research.\n\n4.6.4 Practical Implications of the Complexity Results. These results, for Classical and Modern JSON Schema alike, have direct practical consequences.\n\nValidation is in P for Classical JSON Schema, and also for Modern JSON Schema in the absence of dynamic references [30]. Hence, validation can be performed efficiently in these cases, but only if the implementation adopts techniques such as those of Pezoa et al. and Bourhis et al. [36, 50] to avoid evaluating the same (subschema, subinstance) pair many times; a naïve implementation can be driven to exponential time by recursive schemas with shared references.\n\nThe PSPACE-hardness result for validation in presence of dynamic references has limited rele- vance in the typical scenario, where the schema is fixed and trusted, since validation for a fixed schema remains polynomial, and where, moreover, dynamic references are rarely used (Section 4.5). However, it exposes an attack surface: any conformant validator processing external schemas, as in schema registries or agents consuming third-party tool descriptions, is subject to PSPACE-hard attacks based on adversarial schemas with dynamic references.\n\nFor satisfiability, inclusion, and equivalence, hardness implies that no tool can be at once complete, general, and uniformly efficient: every tool must either accept exponential worst-case behavior and look for special case optimizations [29], or trade completeness and coverage for efficiency [44].\n\nFinally, the exponential cost of eliminating dynamic references and annotation-dependent opera- tors suggests that schema designers who care about static analyzability should use them sparingly.",
+    "blockRange": [
+      511,
+      519
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0116",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5 Tools and Applications",
+    "blockRange": [
+      520,
+      520
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0117",
+    "type": "text",
+    "breadcrumb": [
+      "5 Tools and Applications"
+    ],
+    "text": "In this section, we will discuss the most significant tools supporting the adoption of JSON Schema. There are several classes of tools and we refer to the website maintained by the JSON Schema community [4] for an extensive list. Figure 1 provides a high-level overview of the tool ecosystem.\n\nFig. 1. Overview over the tool ecosystem.\n\nTo the left, we show validators, that is, tools to check whether a JSON value 𝐽 satisfies a schema 𝑆 (green arrows in the figure). Validators are the largest group of tools, and discussed in more detail in Section 5.1. Given several JSON instances, tools for schema discovery automatically infer JSON Schema specifications from collections of JSON documents (blue arrows in the figure). We provide an overview of the most prevalent approaches in Section 5.3, in which we also discuss the related field of studying schema evolution. Schemas may also be inferred from other artifacts, such as conceptual models or source code. There is further a range of static analysis tools which can be used to compare different schemas or to statically analyze the properties of a schema. This includes schema linters, tools migrating between drafts, or tools for checking containment (purple arrow in the figure). We dedicate Section 5.2 to selected static analysis tools. Finally, there are tools for deriving various artifacts given a schema (orange arrows). This includes programming types, programming code, or Web UIs. Most importantly, there are several tools for generating JSON values starting from a schema. Such data generators will be discussed in Section 5.3. Lastly, in Section 5.4, we discuss the increasingly important role of JSON Schema in LLM-driven data generation.",
+    "blockRange": [
+      521,
+      523
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0118",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 Validators",
+    "blockRange": [
+      524,
+      524
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0119",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators"
+    ],
+    "text": "Validators are essential tools in the JSON Schema ecosystem. Indeed, they allow one to check whether an input document 𝐽 conforms to a given schema 𝑆, but also to verify whether a schema 𝑆 conforms to the metaschema describing a specific version of the specification.\n\n5.1.1 Programming language support. There are many validators for the JSON Schema language, often supporting several drafts. The JSON Schema community website [4] currently lists about 90 validators in 20 different programming languages, a testament to the broad ecosystem support. Table 4 lists numbers of validators available for important programming languages.\n\n5.1.2 Types of validators. We can distinguish different types of validators:\n\n• Most validators, like Swift DynamicJSON [60], are part of more complex libraries, and can be used programmatically, inside user’s code.\n\n• Some validators (for example [3]) provide an intuitive web interface which is helpful in interactive exploration;",
+    "blockRange": [
+      525,
+      529
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0120",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• Some validators (for example [3]) provide an intuitive web interface which is helpful in interactive exploration;"
+    ],
+    "text": "![image](images/10.1145_3859866.chunks/image_001.png)\n\nTable 4. Validators per programming language, excerpt from the JSON Schema website (as of August 2026)",
+    "blockRange": [
+      530,
+      531
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0121",
+    "type": "table",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• Some validators (for example [3]) provide an intuitive web interface which is helpful in interactive exploration;"
+    ],
+    "text": "| Language | Classical JSON Schema | Modern JSON Schema |\n| --- | --- | --- |\n| .NET | 5 | 5 |\n| C++ | 5 | 2 |\n| Go | 3 | 3 |\n| Java | 12 | 12 |\n| JavaScript | 5 | 10 |\n| Kotlin | 4 | 3 |\n| Perl | 4 | 3 |\n| PHP | 3 | 1 |\n| Python | 5 | 4 |\n| Ruby | 3 | 2 |\n| Rust | 2 | 2 |",
+    "blockRange": [
+      532,
+      532
+    ],
+    "page": 26,
+    "table": {
+      "rows": 12,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0122",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators"
+    ],
+    "text": "• some validators return detailed machine-readable validation output [58], which may be processed programmatically, for example to highlight errors;\n\n• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28].",
+    "blockRange": [
+      533,
+      534
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0123",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "Meta-validator bowtie. Each validator comes with its own installation instructions, interfaces, and parameters. This can make it tedious to try out validators. The bowtie framework [35] offers a convenient solution for this problem: It allows one to easily install, run, and also compare different validators. Currently, 50 validators are supported. Thus, bowtie is a meta-validator. Its container- based architecture allows users to easily “pull” a new validator implementation, and to run all validators using a uniform command-line interface.\n\n5.1.3 Validation overhead. If an application validates all its JSON input, it is inevitably slowed down by this runtime overhead. For large JSON instances, this can additionally require substantial memory, since validators commonly load the entire instance into main memory. Recent research has investigated how to reduce these resource overheads. Building on the precompilation techniques already employed by existing validators (such as ajv [9]), Viotti and Mior [54] compile JSON Schemas into an optimized low-level validation language. They then effectively apply several schema-specific optimizations to accelerate validation. Le Glaunec et al. [43] introduce a new family of pushdown automata to enable streaming validation, while the JSON input is parsed. This reduces the main memory consumption for large inputs, and can also improve the validation run time.\n\n5.1.4 Benchmarking. For assessing the quality of a validator and its conformance to the specifica- tion, the JSON Schema Test Suite [49] is a crucial resource. This test suite is a fairly large collection of test cases aimed at checking specific validation issues. It covers all major JSON Schema drafts and comprises (at the time of writing) more than 460 small schemas with altogether over 2.2K valid/invalid instances for Draft 2020-12.\n\nIn Figure 2, we show a sample test case from the suite (Draft 2020-12). Each test case contains a description, a schema, and one or more tests packed inside the \"tests\" array. Each test, in turn, is represented by an object with a description, an instance to be validated (i.e., the \"data\" property), and the expected outcome. For example, in the test case of Figure 2, two arrays are matched against a schema: the first (line 14) is expected to pass validation, the second (line 19) is expected to fail.\n\n1 {",
+    "blockRange": [
+      535,
+      539
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0124",
+    "type": "table",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "| 2 |  | \" description \": \" unevaluatedItems depends on multiple nested contains \", |\n| --- | --- | --- |\n| 3 | \" schema \": { |  |\n| 4 |  | \"\\$schema\" : \" https : // json - schema . org / draft /2020 -12/ schema \", |\n| 5 | \"allOf\" : [ |  |\n| 6 | { \"contains\" : { \"multipleOf\" : 2 } }, |  |\n| 7 | { \"contains\" : { \"multipleOf\" : 3 } } |  |",
+    "blockRange": [
+      540,
+      540
+    ],
+    "page": 27,
+    "table": {
+      "rows": 6,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0125",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "8\t],\n\n9\t\"unevaluatedItems\" : { \"multipleOf\" : 5 }\n\n10 },\n\n11 \" tests \": [\n\n12\t{",
+    "blockRange": [
+      541,
+      545
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0126",
+    "type": "table",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "| 13 |  | \" description \": \"5 not evaluated , passes unevaluatedItems \", |\n| --- | --- | --- |\n| 14 | \" data \": [ 2, 3, 4, 5, 6 ], |  |\n| 15 | \" valid \": true |  |",
+    "blockRange": [
+      546,
+      546
+    ],
+    "page": 27,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0127",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "16\t},\n\n17\t{",
+    "blockRange": [
+      547,
+      548
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0128",
+    "type": "table",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "| 18 |  | \" description \": \"7 not evaluated , fails unevaluatedItems \", |\n| --- | --- | --- |\n| 19 | \" data \": [ 2, 3, 4, 7, 8 ], |  |\n| 20 | \" valid \": false |  |",
+    "blockRange": [
+      549,
+      549
+    ],
+    "page": 27,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0129",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Validators",
+      "• the mjs validator also produces a detailed explanatory proof tree [30], and it can be rendered for humans to inspect [28]."
+    ],
+    "text": "21\t}\n\n22 ]\n\n23 }\n\nFig. 2. A sample test case from the JSON Schema Test Suite.\n\nThe JSON Schema Test Suite also contains a sub-collection of tests covering annotations. Each test case is formed by a schema, an array of JSON instances, and the expected annotations for each instance. This sub-collection supports both Modern JSON Schema and Classical JSON Schema.\n\nOf course, the most important use case of this test suite is as unit tests to assess the correctness of validators. For this purpose, the test suite also finds application in academic research, e.g., [30, 50, 54], yet the suite is popular for also testing other research prototypes in the JSON Schema ecosystem (e.g., [25, 27, 29, 32, 42, 44]). Moreover, the test suite is also used for comparing validators w.r.t. run time, as discussed shortly.\n\nThe meta-validator bowtie, introduced above, also integrates with the test suite. Its command-line interface allows one to compare multiple validators against a single test case, against the entire test suite, and also against user-provided collections of test cases. The online bowtie report allows one to interactively filter and explore which validators succeed at which test cases. The results of almost daily runs of the tests are published online.9 At the time of writing this article, the test cases where most validators fail (whether by producing the incorrect result, or by producing a runtime error), concern dynamic references, \"unevaluatedItems\" or \"properties\", followed by problems with the format of strings.10\n\nbowtie also uses the test suite to benchmark validators with regard to validation speed.11 Thus, the bowtie report and benchmark are helpful resources when choosing a validator. However, it should be observed that runtimes are influenced by container handling and that also the test suite schemas may not be representative of actual and realistic inputs. A more realistic benchmark for measuring validation speed has recently been proposed by Viotti and Mior [54].\n\n9The latest bowtie report is available online at [https://bowtie.report/](https://bowtie.report/)\n\n10 A historical snapshot of this report in JSON format is available online at [https://github.com/bowtie-json-schema/report-](https://github.com/bowtie-json-schema/report-history) [history](https://github.com/bowtie-json-schema/report-history)[. We mined this report to determine the most problematic test cases.](https://bowtie.report/#/benchmarks)\n\n11The bowtie benchmark is available at [https://bowtie.report/#/benchmarks](https://bowtie.report/#/benchmarks)",
+    "blockRange": [
+      550,
+      560
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0130",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 Static Analysis Tools",
+    "blockRange": [
+      561,
+      561
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0131",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Static Analysis Tools"
+    ],
+    "text": "The interplay among different assertions in JSON Schema may be quite obscure. Therefore, it may be quite difficult to understand the formal properties of a schema and, in particular, whether a schema is satisfiable. Furthermore, whenever a new version of a schema is produced, it is of paramount importance to understand if the new version is “compatible” with the previous one.\n\nIn this section, hence, we will describe the most relevant static analysis tools for JSON Schema, with particular emphasis on tools for checking schema satisfiability and schema inclusion. We will focus our discussion on the tools for Classical JSON Schema, since there are almost no tools for Modern JSON Schema.\n\n5.2.1 Schema satisfiability. In Classical JSON Schema and Modern JSON Schema, a schema can be empty. Empty schemas are usually the consequence of the combination of conflicting subschemas, but it is very easy to show a simple example of an unsatisfiable schema. Consider, for example, the schema shown below.\n\n1 {\n\n2 \"type\" : \" array \",\n\n3 \"items\" : { \"enum\" : [ \" France \", \" Italie \"] },\n\n4 \"minItems\" : 3,\n\n5 \"uniqueItems\" : true\n\n6 }\n\nThis schema describes arrays of items coming from the [ \"France\", \"Italie\"] enumeration; each array must contain at least three items, and all items must be unique. Since there are only two possible different values for array items, the schema cannot be matched by any JSON array, and, therefore, is empty.\n\nIn the case just discussed, unsatisfiability is related to a conflict between the minimum number of items per array, the number of distinct values in the enumeration, and the \"uniqueItems\" : 𝑡𝑟𝑢𝑒\n\nassertion; as a consequence, it is quite easy to spot the conflicts and fix the schema. However, in common cases, unsatisfiability is the result of the interplay of complex subschemas through boolean combinators like \"oneOf\" and \"not\".\n\nThe only existing tool for satisfiability checking has been described by Attouche et al. [29]. This tool, which supports Classical JSON Schema Draft 6 without \"uniqueItems\", works by mapping an input schema into an equivalent algebraic expression in Disjunctive Normal Form, and by then merging the adjacent operators that are combined by conjunctions; the tool, finally, checks whether at least one disjunct is satisfiable; if one is found, the tool generates a witness, i.e., a JSON value satisfying the input schema.12\n\n5.2.2 Schema inclusion. Schema inclusion (or schema containment) is the problem of checking whether a schema 𝑆1 is contained in a schema 𝑆2, i.e., each JSON value 𝐽 satisfying 𝑆1 also satisfies 𝑆2. This problem arises in many contexts, for example, when the JSON output of a software module is used as input to another module or when a new version of an existing schema is produced.\n\nThe most prominent tool for checking schema inclusion has been described by Habib et al. [44]. This tool, written in Python and available through pip and the GitHub repository [https://github.com/](https://github.com/IBM/jsonsubschema)[IBM/jsonsubschema,](https://github.com/IBM/jsonsubschema) has been developed in the context of IBM’s open source AutoML framework Lale [34]. jsonsubschema has been specifically tailored for this use case, which explains the presence of severe restrictions: it supports Classical JSON Schema (Draft 4), yet without recursion and generalized negation.\n\n12An online version of the tool is available at [https://jsonschematool-370416.oa.r.appspot.com/](https://jsonschematool-370416.oa.r.appspot.com/) and the source code can be downloaded at [https://github.com/sdbs-uni-p/JSONSchemaWitnessGeneration](https://github.com/sdbs-uni-p/JSONSchemaWitnessGeneration)\n\nThe tool takes as input two schemas 𝑆1 and 𝑆2, and returns three possible results: (i) false, if 𝑆1 is not contained in 𝑆2; (ii) true, if 𝑆1 is contained into 𝑆2; or (iii) unknown, if the tool was not able to take a decision. The 𝑢𝑛𝑘𝑛𝑜𝑤 𝑛 result is motivated by the fact that jsonsubschema exploits a traditional rule-based approach by relying on an incomplete set of rules; therefore, it is possible that no further rule could be applied when comparing two schemas.\n\nDespite the lack of support for recursion and generalized negation, the tool has been successfully used to identify 38 real bugs in the Lale framework.\n\nAs we already pointed out in Section 3.9, in Classical JSON Schema, checking inclusion is equivalent to checking satisfiability. In fact, 𝑆1 ⊆ 𝑆2 if and only if 𝑆1 ∧ ¬𝑆2 is not satisfiable; therefore, the witness generation tool described by Attouche et al. [29] can be used to check whether 𝑆1 ⊆ 𝑆2 by verifying whether { \"allOf\" : [𝑆1, {\"not\" ∶ 𝑆2}] } is not satisfiable. While this tool supports a wider fragment of Classical JSON Schema, it has not been designed nor optimized for checking schema inclusion, and therefore its performance may sometimes be unsatisfactory.\n\nThe above approaches to inclusion checking suffer from complementary problems: the rule-based one is fast but incomplete, while witness generation is complete, but, under any reasonable timeout, incomplete in practice. In recent work, Baazizi et al. [32] present a solution for this problem: they redesigned the normalization core of the complete algorithm to make it as fast as the rule-based algorithm, without losing completeness. This allows one to analyze real-world schemas whose size or complexity put them out of reach of previous tools. The design is based on the observation that the normalization of \"allOf\" ∶ [𝑆1, {\"not\" ∶ 𝑆2}], seemingly unrelated to the structural comparison of 𝑆1 with 𝑆2, can be implemented in a way that retraces that comparison, hence combining the completeness of the former with the efficiency of the latter.\n\nTest suite. Similarly to the JSON Schema Test Suite (in fact, derived from this test suite), a containment check test suite has been described by Attouche et al. [26]. While very useful for software testing, it does not support Modern JSON Schema and may not be representative of actual and realistic workloads.\n\n5.2.3 Schema analysis tools for Modern JSON Schema. At the time of writing, there are no static analysis tools supporting Modern JSON Schema, apart from Sourcemeta’s jsonschema tool [7], which offers some bundling and schema debugging capabilities. This lack of tools is not surprising, since Modern JSON Schema introduced two important and disruptive changes w.r.t. Classical JSON Schema: dynamic references and an annotation-based evaluation model.\n\nAttouche et al. [30] proved that dynamic references can be rewritten in terms of static references, at the price of an exponential blow-up of the input schema. Attouche et al. [24] also proved that \"unevaluated\\*\" assertions can be eliminated from an input schema, again at the price of an exponential blow-up of the size of the schema. As a consequence, it would be possible to explore the reuse of existing static analysis tools for Classical JSON Schema in the context of Modern JSON Schema, at the price of a single or double exponential blow-up of the size of the schema.",
+    "blockRange": [
+      562,
+      584
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0132",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3 Schema Discovery and Schema Evolution — Data Generation Tools",
+    "blockRange": [
+      585,
+      585
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0133",
+    "type": "text",
+    "breadcrumb": [
+      "5.3 Schema Discovery and Schema Evolution — Data Generation Tools"
+    ],
+    "text": "For space reasons, these classes of tools are described in the supplementary material.",
+    "blockRange": [
+      586,
+      586
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0134",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.4 JSON Schema in the Era of LLMs",
+    "blockRange": [
+      587,
+      587
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0135",
+    "type": "text",
+    "breadcrumb": [
+      "5.4 JSON Schema in the Era of LLMs"
+    ],
+    "text": "JSON Schema plays a central role in LLM applications: it is used for describing the structure of the data output by LLMs, when prompted to produce structured output, and it is also the de facto standard for defining messages exchanged by LLM agents when interacting with each other or when calling external tools, using protocols like Model Context Protocol (MCP) [14] and Agent2Agent (A2A) [8]. In this context, a central problem is ensuring that JSON instances generated by an LLM adhere to the expected JSON Schema description; this is a special case of the structured output generation problem where the structure is described by a schema. The most straightforward strategy is to just prompt the LLM to respect an expected schema. However, such a technique has no guarantee that the generated result will be conforming to the specified schema, given the richness of the JSON Schema language and the probabilistic nature of LLMs. This is why techniques like constrained decoding, which force the generated tokens of LLMs to adhere to a specific grammar, are widely adopted in practice.\n\nThe main idea behind using constrained decoding for generating JSON data conforming to a schema 𝑆 is to translate 𝑆 into a grammar 𝐺 that will be used for preventing the LLM from generating tokens that would violate 𝑆. More precisely, the technique acts directly on the logits of the LLM by computing a mask, using 𝐺, and setting the probability of non-valid tokens to zero or −∞, ensuring that token-sampling considers only valid tokens w.r.t 𝐺. This technique is more effective than direct prompting but remains intrusive and poses many challenges, the main one being the support of all operators of JSON Schema and performance. We review below by considering two classes of solutions: open-source approaches and proprietary solutions of popular LLMs providers.\n\nOpen source solutions. Several open source solutions for constrained decoding exist, although only Outlines [11], Guidance [48], and XGrammar [13] are widely adopted for JSON data generation. These solutions differ in the way they compile the input schema into their internal grammar representation and on the optimizations they may adopt to speed-up generation. Outlines supports several kinds of representations: regular expressions, context-free grammars (CFGs) and Pydantic types although its core mechanism relies on DFAs (Deterministic Finite Automata) which capture regular expressions. Its approach, described by Willard and Louf [55], is based on pre-computing a mask for all the states of the automata, and indexing these masks so as to speedup generation. This incurs a non-negligible compilation time and limits its usage to simple fragments of JSON Schema which can be captured by regular expressions. Guidance [48] supports both regular expressions and CFGs natively but computes the mask dynamically, in parallel with generation. This allows it to avoid the cost of compiling all constraints at once, and to consider a better tradeoff between mask computation and token generation efficiency. XGrammar, which is described by Dong et al. [40], adopts a similar approach to Guidance. It also combines static and dynamic mask computation, depending on whether a token is context-sensitive or context-independent.\n\nNone of these tools support JSON Schema in totality, for efficiency reasons. This has motivated the development of benchmarks like JSONSchemaBench [42] which compares these three frameworks in terms of efficiency, feature coverage, and generation quality, using a large set of real-world schemas and the official Test Suite. An interesting observation is that the logical operators (allOf, oneOf, and not) and the derived negated operators such as conditionals and dependencies are not supported by any approach, while recursion is supported by XGrammar and Guidance, only. The results suggest that Outlines can be used with small to medium size schemas which do not lead to a grammar size explosion, whereas XGrammar and Guidance are more robust and can handle more complex schemas, especially when using additional optimizations.\n\nProprietary solutions. Major LLM providers natively support JSON Schema through their struc- tured output feature. They do not document their underlying technique, but report their limitations and restrictions in their official documentations with a varying level of precision. These limitations are usually motivated by efficiency requirements and the complexity of translating JSON Schema into a formal grammar. For example, OpenAI [20], which provides the most detailed documentation, supports recursive schemas and almost all the operators except conjunction, negation, conditionals and dependencies (dependentRequired and dependentSchemas). It imposes restrictions on the nesting depth and on the size of the schemas, but also on the argument of specific operators like additionalProperties, which must be set to false, and required, which must report all the properties of object assertions. Anthropic [15] has a comparable set of features but does not support recursive schemas and imposes stricter limitations on the number of properties of the entire schemas. Grok [16] supports most of the operators but imposes several restrictions on those with numerical values like minimum/maximum, minLength/maxLength. It also adopts a lenient support for logical operators which are parsed but not enforced and does not mention whether recursion is supported, though non-circular references are supported. DeepSeek [17] has a similar capability to Anthropic, but does not report any restrictions for operators. Gemini [18] and Mistral [19] are poorly documented at the time of writing this article, making it impossible to precisely characterize their features. Dottxt-ai [10] is a commercial tool based on an enhanced version of Outlines with a better account for JSON Schema compared to OpenAI and Anthropic. More precisely, it has better support for string formats, patternProperties, allOf, although it does not specify how it merges schemas, and oneOf which is interpreted as anyOf. Interestingly, this solution does not impose a limitation on the supported schemas, which is different from the other solutions.\n\nIn conclusion, it is important to mention that no tool supports the new features of Modern JSON Schema although Grok and Dottxt-ai adopt the syntax of Draft 2020-12, and that all features reported here are subject to evolution and are only valid at the time of writing.",
+    "blockRange": [
+      588,
+      593
+    ],
+    "page": 29
+  },
+  {
+    "id": "c0136",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6 Research Challenges and Opportunities",
+    "blockRange": [
+      594,
+      594
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0137",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1 Future Evolution of the Standard",
+    "blockRange": [
+      595,
+      595
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0138",
+    "type": "text",
+    "breadcrumb": [
+      "6.1 Future Evolution of the Standard"
+    ],
+    "text": "The upcoming JSON Schema V1 [39] introduces several important changes aimed at simplifying schema semantics and improving interoperability. A major addition is the \"propertyDependencies\" keyword, which generalizes the common “tagged union” pattern currently encoded through verbose combinations of \"if\"-\"then\"-\"else\" or \"oneOf\". The new construct allows schema selection directly based on the value of a property, similarly to OpenAPI discriminators, but with a validation-oriented semantics.\n\nAnother significant change concerns unknown annotation keywords. Previous drafts allowed implementations to silently collect or ignore unknown keywords as annotations, which complicated portability and made typographical errors difficult to detect. The V1 discussions move toward a stricter and more explicit treatment of unknown annotations, clarifying when they should be preserved, ignored, or reported by validators.\n\nV1 also revises the semantics of dynamic references (\"\\$dynamicRef\"/\"\\$dynamicAnchor\"). Dynamic references were introduced in Draft 2019-09 and refined in 2020-12 to support extensible and generic schemas, but their runtime resolution semantics proved difficult to understand and expensive to evaluate. V1 aims to simplify the dynamic scoping model and reduce ambiguities in reference resolution, especially across nested schema resources and dialect boundaries. These revisions are motivated by both implementation experience and by recent theoretical results showing that unrestricted dynamic references significantly increase validation complexity.\n\nOverall, the planned V1 changes appear to move JSON Schema toward a cleaner separation be- tween validation semantics, annotations, and extensibility mechanisms, while preserving backward compatibility for most existing schemas.",
+    "blockRange": [
+      596,
+      599
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0139",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.2 Research Opportunities",
+    "blockRange": [
+      600,
+      600
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0140",
+    "type": "text",
+    "breadcrumb": [
+      "6.2 Research Opportunities"
+    ],
+    "text": "We envision many future research opportunities.\n\nData generation. We showed in the previous sections that tools for generating JSON data starting from a schema already exist. However, these tools have many limitations. In particular, they cannot generate realistic data, nor can they replicate the statistical characteristics of existing smaller datasets; therefore, an interesting research direction is the development of tools that can learn statistical information from existing datasets, in order to replicate them on a larger scale, while offering a strong privacy preservation guarantee, for example, when working with medical data. Furthermore, these tools should also be able to generate realistic property values and take into account semantic correlations between the values of different properties. To this end, it would be interesting to explore the use of local LLMs within more traditional approaches.\n\nJSON Schema evolution. As discussed in Section 5.3, the management of evolving JSON Schema documents — including versioning, compatibility checking between successive schema versions, and principled refactoring — remains largely unexplored, despite its practical importance for long-lived applications, API protocols such as OpenAPI, and emerging LLM tool-calling interfaces. While the schema discovery and inclusion-checking techniques surveyed in this article provide natural building blocks for addressing this problem, several research questions remain open. First, existing inclusion-checking tools are restricted to fragments of Classical JSON Schema, while two key constructs of Modern JSON Schema — dynamic references and unevaluatedProperties — were explicitly designed to support the extension and refinement of pre-existing schemas (see Sections 4.3 and 4.4), and are therefore precisely the constructs most likely to be involved in schema evolution scenarios. For Modern JSON Schema, however, no inclusion-checking algorithm currently exists. Second, inclusion checking typically provides only a binary answer. Practical evolution scenarios, however, would benefit from finer-grained diagnostics, such as identifying the specific schema fragments responsible for incompatibility between versions. Finally, the rich body of work on evolution of NoSQL document stores [45, 51–53] offers operational and cost-related insights that could be transferred to the JSON Schema setting, provided that the semantics of schema-level changes is appropriately formalized.\n\nComplexity of decision problems for Modern JSON Schema. Although the complexity of decision problems for Classical JSON Schema has already been studied, little work has been done for Modern JSON Schema. In particular, there are almost no results for satisfiability, inclusion, and equivalence. To this end, it would be of paramount importance to provide a formal characterization of the denotational semantics of Modern JSON Schema, which takes annotations into account.\n\nBetter support for JSON Schema in LLM systems. The topic of generating JSON data using LLMs is growing, yet existing solutions face several challenges. The major one is related to their partial support of JSON Schema, a consequence of relying on constrained decoding techniques. As these techniques use intermediate grammar-based representations of the input schema, they tend to fall short when dealing with large and complex schemas whose translation can lead to size explosion. A preliminary direction is to formally characterize the limitations of existing translation techniques, in order to better guide users in their use of these techniques. A subsequent direction would be to investigate how to translate the missing JSON Schema fragments into expressive grammars. Finally, studying the tradeoff between the expressivity of grammars used for constraining LLMs and the generation efficiency is an important challenge that could benefit several communities.\n\nAlternative approaches relying on post-processing the generated data like the work of Lu et al. [47] are promising. A recent work by Lee et al. [46] adopts such an approach by exploiting LLMs in a verification-repairing loop in order to overcome the limitations of constrained decoding techniques. This technique is still not able to succeed in all the cases and remains dependent on the sophistication of the LLMs used in the loop. This motivates another direction which consists in investigating deterministic repairing of JSON data w.r.t. JSON Schema.\n\nThe adoption of JSON Schema in protocols like MCP [14] and A2A [8] that are extensively used by autonomous agents opens new challenges. An important challenge is how to check the compatibility of an MCP server with a request issued by an agent, and turns out to be reminiscent of the classic problem of schema equivalence, which itself remains not completely solved as discussed above. Another challenge is how to accelerate the discovery of compatible servers matching the requests of agents not only from a syntactic point of view but also from a semantic perspective.",
+    "blockRange": [
+      601,
+      607
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0141",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7 Conclusions",
+    "blockRange": [
+      608,
+      608
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0142",
+    "type": "text",
+    "breadcrumb": [
+      "7 Conclusions"
+    ],
+    "text": "In this tutorial article, we have described Classical JSON Schema, Modern JSON Schema, and a vast ecosystem of tools and applications for both Classical JSON Schema and Modern JSON Schema. We also discussed the most prominent complexity results on decision problems for JSON Schema, and, in particular, about validation, satisfiability, and inclusion/equivalence.",
+    "blockRange": [
+      609,
+      609
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0143",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Acknowledgments",
+    "blockRange": [
+      610,
+      610
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0144",
+    "type": "text",
+    "breadcrumb": [
+      "Acknowledgments"
+    ],
+    "text": "We are grateful to the larger team and network: Francesco Falleni, Michael Fruth, Kachimsirik- wuo Caleb Imo, Christoph Köhnen, Cristiano Landi, and most notably, Lyes Attouche and Stefan Klessinger.",
+    "blockRange": [
+      611,
+      611
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0145",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## References",
+    "blockRange": [
+      612,
+      612
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0146",
+    "type": "text",
+    "breadcrumb": [
+      "References"
+    ],
+    "text": "[1] 1999. ECMAScript Language Specification (3rd ed.). ECMA International.\n\n[2] 2017. The JSON Data Interchange Syntax. ECMA International.\n\n[3] 2022. JSON Schema validator. Retrieved August 4, 2026 from [https://www.jsonschemavalidator.net](https://www.jsonschemavalidator.net/)\n\n[4] 2025. JSON Schema Tooling. Retrieved May 15, 2025 from [https://json-schema.org/tools](https://json-schema.org/tools)\n\n[5] 2025. OpenAPI Initiative. Retrieved April 8, 2025 from [https://www.openapis.org](https://www.openapis.org/)\n\n[6] 2025. Regular Expressions. Retrieved April 8, 2025 from [https://json-schema.org/understanding-json-schema/reference/](https://json-schema.org/understanding-json-schema/reference/regular_expressions#regular-expressions)\n\n[regular_expressions#regular-expressions](https://json-schema.org/understanding-json-schema/reference/regular_expressions#regular-expressions)\n\n[7] 2025. Sourcemeta JSON Schema. Retrieved June 3, 2025 from [https://github.com/sourcemeta/jsonschema](https://github.com/sourcemeta/jsonschema)\n\n[8] 2026. A2A Protocol. Retrieved August 4, 2026 from [https://a2a-protocol.org/latest/](https://a2a-protocol.org/latest/)\n\n[9] 2026. Ajv JSON Schema validator. Retrieved August 04, 2026 from [https://ajv.js.org](https://ajv.js.org/)\n\n[10] 2026. dottxt-ai. Retrieved August 4, 2026 from [https://docs.dottxt.ai/supported-features](https://docs.dottxt.ai/supported-features)\n\n[11] 2026. dottxt-ai/Outlines. Retrieved August 4, 2026 from [https://github.com/dottxt-ai/outlines](https://github.com/dottxt-ai/outlines)\n\n[12] 2026. JSON Schema Dominates OpenAPI Specs, Yet Goes Unnoticed. Retrieved August 4, 2026 from [https://www.](https://www.linkedin.com/posts/jviotti_if-you-build-apis-and-use-openapi-you-probably-share-7454911040259149824-ArCG) [linkedin.com/posts/jviotti_if-you-build-apis-and-use-openapi-you-probably-share-7454911040259149824-ArCG](https://www.linkedin.com/posts/jviotti_if-you-build-apis-and-use-openapi-you-probably-share-7454911040259149824-ArCG)\n\n[13] 2026. mlc-ai/xgrammar. Retrieved August 4, 2026 from [https://github.com/mlc-ai/xgrammar](https://github.com/mlc-ai/xgrammar)\n\n[14] 2026. Model Context Protocol. Retrieved August 4, 2026 from [https://modelcontextprotocol.io/docs/getting-started/intro](https://modelcontextprotocol.io/docs/getting-started/intro) [15] 2026. Structured model outputs. Retrieved August 4, 2026 from [https://platform.claude.com/docs/en/build-with-claude/](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) [structured-outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)\n\n[16] 2026. Structured model outputs. Retrieved August 4, 2026 from [https://docs.x.ai/developers/model-capabilities/text/](https://docs.x.ai/developers/model-capabilities/text/structured-outputs) [structured-outputs](https://docs.x.ai/developers/model-capabilities/text/structured-outputs)\n\n[17] 2026. Tool Calls. Retrieved November 1, 2026 from [https://api-docs.deepseek.com/guides/tool_calls](https://api-docs.deepseek.com/guides/tool_calls)\n\n[18] 2026. Structured model outputs. Retrieved August 4, 2026 from [https://blog.google/technology/developers/gemini-api-](https://blog.google/technology/developers/gemini-api-structured-outputs/) [structured-outputs/](https://blog.google/technology/developers/gemini-api-structured-outputs/)\n\n[19] 2026. Structured model outputs. Retrieved August 4, 2026 from [https://docs.mistral.ai/studio-api/conversations/](https://docs.mistral.ai/studio-api/conversations/structured-output) [structured-output](https://docs.mistral.ai/studio-api/conversations/structured-output)\n\n[20] May 2026. Structured model outputs. Retrieved August 4, 2026 from [https://developers.openai.com/api/docs/guides/](https://developers.openai.com/api/docs/guides/structured-outputs)\n\n[structured-outputs](https://developers.openai.com/api/docs/guides/structured-outputs)\n\n[21] Martín Abadi and Luca Cardelli. 1994. A semantics of object types. In Proc. LICS (LICS ’94). IEEE Computer Society, 332–341.\n\n[22] Snowplow Analytics. 2022. Iglu Central. Retrieved September 19, 2022 from [https://github.com/snowplow/iglu-central](https://github.com/snowplow/iglu-central)\n\n[23] Henry Andrews. 2023. Modern JSON Schema. Retrieved November 30, 2023 from [https://modern-json-schema.com/](https://modern-json-schema.com/)\n\n[24] Lyes Attouche, Mohamed-Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Stefan Klessinger, Carlo Sartiani, and Stefanie Scherzinger. 2026. Elimination of annotation dependencies in validation for Modern JSON Schema. Theor. Comput. Sci. 1063 (2026), 115645. DOI:[https://doi.org/10.1016/J.TCS.2025.115645](https://doi.org/10.1016/J.TCS.2025.115645)\n\n[25] Lyes Attouche, Mohamed Amine Baazizi, Dario Colazzo, Yunchen Ding, Michael Fruth, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2021. Reproduction package: A Test Suite for JSON Schema Containment. Retrieved August\n\n30, 2021 from [https://zenodo.org/record/5336931#.YshD0XZBxD8](https://zenodo.org/record/5336931#.YshD0XZBxD8)\n\n[26] Lyes Attouche, Mohamed Amine Baazizi, Dario Colazzo, Yunchen Ding, Michael Fruth, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2021. A test suite for JSON Schema containment. In Proc. ER Demos and Posters 2021.19–24. [27] Lyes Attouche, Mohamed Amine Baazizi, Dario Colazzo, Francesco Falleni, Giorgio Ghelli, Cristiano Landi, Carlo\n\nSartiani, and Stefanie Scherzinger. 2021. A tool for JSON Schema witness generation. In Proc. EDBT 2021 .694–697. DOI:[https://doi.org/10.5441/002/edbt.2021.86](https://doi.org/10.5441/002/edbt.2021.86)\n\n[28] Lyes Attouche, Mohamed-Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Kachimsirikwuo Caleb Imo, Stefan Klessinger, Carlo Sartiani, and Stefanie Scherzinger. 2024. JTutor: JSON Schema validation explained. In Actes de la conférence BDA 2024.\n\n[29] Lyes Attouche, Mohamed Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2022. Witness generation for JSON Schema. Proc. VLDB Endow. 15, 13 (2022), 4002–4014. Retrieved from [https:](https://www.vldb.org/pvldb/vol15/p4002-sartiani.pdf) [//www.vldb.org/pvldb/vol15/p4002-sartiani.pdf](https://www.vldb.org/pvldb/vol15/p4002-sartiani.pdf)\n\n[30] Lyes Attouche, Mohamed Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2024. Validation of modern JSON Schema: Formalization and complexity. Proc. ACM Program. Lang. 8, POPL (2024), 1451–1481. DOI:[https://doi.org/10.1145/3632891](https://doi.org/10.1145/3632891)\n\n[31] Lyes Attouche, Mohamed-Amine Baazizi, Dario Colazzo, Giorgio Ghelli, Carlo Sartiani, and Stefanie Scherzinger. 2026. Witness generation for classical JSON Schema. ACM Trans. Database Syst. 51, 4, Article 22 (June 2026), 45 pages. DOI:[https://doi.org/10.1145/3799416](https://doi.org/10.1145/3799416)\n\n[32] Mohamed-Amine Baazizi, Nour El Houda Ben Ali, Dario Colazzo, Giorgio Ghelli, Stefan Klessinger, Carlo Sartiani, and\n\nStefanie Scherzinger. 2026. JSON Schema inclusion through refutational normalization: Reconciling efficiency and\n\ncompleteness. arXiv:[2603.25306](https://arxiv.org/abs/2603.25306) [cs.DB]. Retrieved from [https://arxiv.org/abs/2603.25306](https://arxiv.org/abs/2603.25306)\n\n[33] Mohamed Amine Baazizi, Dario Colazzo, Giorgio Ghelli, CarloSartiani, and StefanieScherzinger. 2023. Negation-closure\n\nfor JSON Schema. Theor. Comput. Sci. 955 (2023), 113823. DOI:[https://doi.org/10.1016/J.TCS.2023.113823](https://doi.org/10.1016/J.TCS.2023.113823)\n\n[34] Guillaume Baudart, Martin Hirzel, Kiran Kate, Parikshit Ram, and Avraham Shinnar. 2020. Lale: Consistent automated\n\nmachine learning. arXiv:[2007.01977](https://arxiv.org/abs/2007.01977). Retrieved from [https://arxiv.org/abs/2007.01977](https://arxiv.org/abs/2007.01977)\n\n[35] Julian Berman. 2024. Bowtie JSON Schema Meta Validator. Retrieved July 22, 2025 from [https://github.com/bowtie-](https://github.com/bowtie-json-schema/bowtie) [json-schema/bowtie](https://github.com/bowtie-json-schema/bowtie)\n\n[36] Pierre Bourhis, Juan L. Reutter, Fernando Suárez, and Domagoj Vrgoc. 2017. JSON: Data model, query languages and\n\nschema specification. In Proc. PODS. 123–135. DOI:[https://doi.org/10.1145/3034786.3056120](https://doi.org/10.1145/3034786.3056120)\n\n[37] Tim Bray. 2018. The JavaScript Object Notation (JSON) Data Interchange Format. Technical Report. Internet Engineering\n\nTask Force (IETF). Standards Track.\n\n[38] P. Bryan, K. Zyp, and M. Nottingham. April 2013. JavaScript Object Notation (JSON) Pointer. Technical Report. Internet Engineering Task Force. Retrieved from [https://www.rfc-editor.org/info/rfc6901](https://www.rfc-editor.org/info/rfc6901)\n\n[39] Jason Desrosiers. 2025. JSON Schema v1 - No more drafts. Retrieved August 4, 2026 from [https://docs.google.com/](https://docs.google.com/presentation/d/1ajXlCQcsjjiMLsluFIILR7sN5aDRBnfqQ9DLbcFbqjI/edit?slide=id.p&pli=1#slide=id.p)\n\n[presentation/d/1ajXlCQcsjjiMLsluFIILR7sN5aDRBnfqQ9DLbcFbqjI/edit?slide=id.p&pli=1#slide=id.p](https://docs.google.com/presentation/d/1ajXlCQcsjjiMLsluFIILR7sN5aDRBnfqQ9DLbcFbqjI/edit?slide=id.p&pli=1#slide=id.p)\n\n[40] Yixin Dong, Charlie F. Ruan, Yaxing Cai, Ruihang Lai, Ziyi Xu, Yilong Zhao, and Tianqi Chen. 2025. XGrammar: Flexible\n\nand efficient structured generation engine for large language models. In Proc. MLSys 2025. OpenReview.net/mlsys.org. Retrieved from [https://openreview.net/forum?id=rjQfX0YgDl](https://openreview.net/forum?id=rjQfX0YgDl)\n\n[41] Francis Galiegue and Kris Zyp. 2013. JSON Schema: Interactive and Non Interactive Validation - Draft-FGE-JSON-Schema- Validation-00. Technical Report. Internet Engineering Task Force. Retrieved from [https://tools.ietf.org/html/draft-fge-](https://tools.ietf.org/html/draft-fge-json-schema-validation-00) [json-schema-validation-00](https://tools.ietf.org/html/draft-fge-json-schema-validation-00)\n\n[42] Saibo Geng, Hudson Cooper, Michal Moskal, Samuel Jenkins, Julian Berman, Nathan Ranchin, Robert West, Eric\n\nHorvitz, and Harsha Nori. 2025. JSONSchemaBench: A rigorous benchmark of structured outputs for language models. arXiv:[2501.10868](https://arxiv.org/abs/2501.10868) [cs.CL]. Retrieved from [https://arxiv.org/abs/2501.10868](https://arxiv.org/abs/2501.10868)\n\n[43] Alexis Le Glaunec, Angela W. Li, and Konstantinos Mamouras. 2025. Streaming validation of JSON documents against\n\nschemas. Proc. VLDB Endow. 19, 3 (Nov. 2025), 509–522. DOI:[https://doi.org/10.14778/3778092.3778109](https://doi.org/10.14778/3778092.3778109)\n\n[44] Andrew Habib, Avraham Shinnar, Martin Hirzel, and Michael Pradel. 2021. Finding data compatibility bugs with JSON\n\nsubschema checking. In Proc. ISSTA. 620–632. DOI:[https://doi.org/10.1145/3460319.3464796](https://doi.org/10.1145/3460319.3464796)\n\n[45] Meike Klettke, Uta Störl, Manuel Shenavai, and Stefanie Scherzinger. 2016. NoSQL schema evolution and big data\n\nmigration at scale. In Proc. IEEE BigData 2016. IEEE Computer Society, 2764–2774.\n\n[46] Ivan Lee, Loris D’Antoni, and Taylor Berg-Kirkpatrick. 2025. Good-enough structured generation: A case study on\n\nJSON schema. In NeurIPS 2025 Fourth Workshop on Deep Learning for Code in the Agentic Era - Poster Session.\n\n[47] Yaxi Lu, Haolun Li, Xin Cong, Zhong Zhang, Yesai Wu, Yankai Lin, Zhiyuan Liu, Fangming Liu, and Maosong Sun. 2025. Learning to generate structured output with schema reinforcement learning. arXiv:[2502.18878](https://arxiv.org/abs/2502.18878) [cs.CL]. Retrieved\n\nfrom [https://arxiv.org/abs/2502.18878](https://arxiv.org/abs/2502.18878)\n\n[48] Michal Moskal, Harsha Nori, Hudson Cooper, and Loc Huynh. 2025. LLGuidance: Making Structured Outputs Go Brrr. Retrieved August 4, 2026 from [https://guidance-ai.github.io/llguidance/llg-go-brrr](https://guidance-ai.github.io/llguidance/llg-go-brrr)\n\n[49] JSON Schema Org. 2025. JSON Schema Test Suite. Retrieved January 8, 2025 from [https://github.com/json-schema-](https://github.com/json-schema-org/JSON-Schema-Test-Suite) [org/JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)\n\n[50] Felipe Pezoa, Juan L. Reutter, Fernando Suárez, Martín Ugarte, and Domagoj Vrgoc. 2016. Foundations of JSON Schema. In Proc. WWW . 263–273.\n\n[51] Stefanie Scherzinger, Meike Klettke, and Uta Störl. 2013. Managing schema evolution in NoSQL data stores. In Proc. DBPL 2013.\n\n[52] Stefanie Scherzinger and Sebastian Sidortschuck. 2020. An empirical study on the design and evolution of NoSQL database schemas. In Conceptual Modeling - 39th International Conference, ER 2020 (Lecture Notes in Computer Science). Springer, 441–455. DOI:[https://doi.org/10.1007/978-3-030-62522-1_33](https://doi.org/10.1007/978-3-030-62522-1_33)\n\n[53] Uta Störl, Meike Klettke, and Stefanie Scherzinger. 2020. NoSQL schema evolution and data migration: State-of-the-art\n\nand opportunities. In Proc. EDBT 2020. OpenProceedings.org, 655–658.\n\n[54] Juan Cruz Viotti and Michael J. Mior. 2025. Blaze: Compiling JSON Schema for 10x faster validation. Proc. VLDB Endow. 19, 2 (Oct. 2025), 279–291. DOI:[https://doi.org/10.14778/3773749.3773764](https://doi.org/10.14778/3773749.3773764)\n\n[55] Brandon T. Willard and Rémi Louf. 2023. Efficient guided generation for large language models. arXiv:[2307.09702](https://arxiv.org/abs/2307.09702). Retrieved from [https://arxiv.org/abs/2307.09702](https://arxiv.org/abs/2307.09702)\n\n[56] A. Wright, H. Andrews, and B. Hutton. 2019. JSON Schema Validation: A Vocabulary for Structural Validation of JSON - draft-handrews-json-schema-validation-02 .Technical Report. Internet Engineering Task Force. Retrieved July 22, 2025\n\nfrom [https://tools.ietf.org/html/draft-handrews-json-schema-validation-02](https://tools.ietf.org/html/draft-handrews-json-schema-validation-02)\n\n[57] A. Wright, H. Andrews, and B. Hutton. 2020. JSON Schema Validation: A Vocabulary for Structural Validation of JSON - draft-bhutton-json-schema-validation-00. Technical Report. Internet Engineering Task Force. Retrieved July 22, 2025\n\nfrom [https://tools.ietf.org/html/draft-bhutton-json-schema-validation-00](https://tools.ietf.org/html/draft-bhutton-json-schema-validation-00)\n\n[58] A. Wright, H. Andrews, B. Hutton, and G. Dennis. 2022. JSON Schema: A Media Type for Describing JSON Documents\n\n- draft-bhutton-json-schema-01. Technical Report. Internet Engineering Task Force. Retrieved July 22, 2025 from",
+    "blockRange": [
+      613,
+      690
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0147",
+    "type": "text",
+    "breadcrumb": [
+      "References",
+      "- draft-bhutton-json-schema-01. Technical Report. Internet Engineering Task Force. Retrieved July 22, 2025 from"
+    ],
+    "text": "[https://json-schema.org/draft/2020-12/json-schema-core.html](https://json-schema.org/draft/2020-12/json-schema-core.html)\n\n[59] A. Wright, G. Luff, and H. Andrews. 2017. JSON Schema Validation: A Vocabulary for Structural Validation of JSON - draft-wright-json-schema-validation-01. Technical Report. Internet Engineering Task Force. Retrieved July 22, 2025\n\nfrom [https://tools.ietf.org/html/draft-wright-json-schema-validation-01](https://tools.ietf.org/html/draft-wright-json-schema-validation-01)\n\n[60] Matthias Zenger. 2025. Swift DynamicJSON. Retrieved July 22, 2025 from [https://github.com/objecthub/swift-](https://github.com/objecthub/swift-dynamicjson) [dynamicjson](https://github.com/objecthub/swift-dynamicjson)\n\n[61] Kris Zyp. 2010. A JSON Media Type for Describing the Structure and Meaning of JSON Documents - draft-zyp-json- schema-03. Technical Report. Internet Engineering Task Force. Retrieved from [https://json-schema.org/draft-03/draft-](https://json-schema.org/draft-03/draft-zyp-json-schema-03.pdf) [zyp-json-schema-03.pdf](https://json-schema.org/draft-03/draft-zyp-json-schema-03.pdf)\n\nReceived 22 July 2025; revised 16 September 2026; accepted 28 September 2026",
+    "blockRange": [
+      691,
+      696
+    ],
+    "page": 35
+  }
+]

@@ -1,0 +1,1997 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "[Version of Record: https://www.sciencedirect.com/science/article/pii/S2214579622000466](https://www.sciencedirect.com/science/article/pii/S2214579622000466)\n\nManuscript_7d79dc2f68447e5acc64eca5f34179c2",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Accelerating Columnar Storage based on Asynchronous Skipping Strategy",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Accelerating Columnar Storage based on Asynchronous Skipping Strategy"
+    ],
+    "text": "Wenhai Li∗a,b, Zheng Yanga,b, Lingfeng Denga,b, Zhiling Chenga,b, Weidong Wena, Yanxiang Hea\n\naWuhan University, Wuhan, Hubei, PR China, 430072\n\nbPengcheng Laboratory, Shenzhen, Guangdong, PR China",
+    "blockRange": [
+      3,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Abstract",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "Many database applications, such as OnLine Analytical Processing (OLAP), Web-based information extraction or scien-\n\ntific computation, need to select a subset of fields based on several user-defined filters. Developers of these applications\n\nrequire effective assembly methods for on-demand filtering and aggregation, which raises new challenges in deploying\n\nparallel computing components on top of columnar storage.\n\nTo efficiently generate qualified records, an asynchronous skipping strategy is presented to speed up filtering and\n\ndecoding in the column-based storage. Concentrating on filtering-pushdown in parallel analytical workloads, we offer\n\nin-depth analysis on record assembly. We highlight the bottleneck of traditional record-wise assembling methods in the\n\ncases of evaluating analytical tasks on a nested schema. With a concurrent queue structure, an asynchronous skipping\n\nstrategy is presented to evaluate column scan separately by a software pipeline involving a different set of threads. We\n\nshow how to intensively read the sequential blocks of each column, and how to effectively eliminate invalid payloads by\n\nintegrating filtering-pushdown in an asynchronous I/O stack.\n\nWe implement a columnar storage supporting filtering-pushdown in nested schema. Our experiments are conducted on\n\na de-facto standard benchmark using both variant-selectivity scans and ad-hoc queries. The results revealed that in par-\n\nallel I/O-intensive workloads, our implementation improved the I/O performance of the state-of-the arts by 1.3X∼2.7X.\n\nCoupling the asynchronous strategy with filtering-pushdown, our implementation remarkably outperforms its competi-\n\ntors with heavyweight coding workloads on both HDD and SSD.",
+    "blockRange": [
+      7,
+      22
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Keywords:",
+    "blockRange": [
+      23,
+      23
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Keywords:"
+    ],
+    "text": "Columnar storage, Parallel database, Optimization",
+    "blockRange": [
+      24,
+      24
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 1. Introduction",
+    "blockRange": [
+      25,
+      25
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "1. Introduction"
+    ],
+    "text": "In large-scale workloads, columnar storage has been widely used to support massively parallel analytical tasks. It ben- efited the scan-intensive workloads by two features: 1) Dif- ferent from the record-wise organization in row-based stor- age [1], the column-based block manager can make better use of I/O bandwidth by directly removing the irrelevant columns to a query [2]; 2) Combining its item encapsu- lation with hierarchical mapping [3], nested entities [4] can be efficiently correlated for replacing the costly join in database. Unlike the auxiliary indexes built on exter- nal storages [5, 6, 7] or customized [8] for main-memory database [9, 10], columnar storage doest not depend on special query requirements nor introduces extra storage overhead [11].\n\nDue to the complexity of analytical applications, exist- ing assembly methods [12] can not fully exploit the under- lying hardware. For example, a Hash-GroupBy operation can deal with about 107 GroupBy-Aggregate [13] per sec- ond. For a collection of records each is composed of 4-byte hash key and 4-byte aggregate payload, the operation pro- duces 80MB/s throughput. Given a disk with 80MB/s\n\nEmail address: lwh@whu.edu.cn (Wenhai Li∗)\n\nPreprint submitted to Big Data Research\n\nsequential read bandwidth, it will respectively take one second to read all the blocks and to do aggregate on the assembled records.\n\nIf we were to run the query based on a columnar storage (especially in the context of parallel deployment), the two fields (i.e., key and value) could be far from each other es- pecially on large-scale dataset. In record-wise assembly, a storage will read blocks back and forth from the regions of the two columns, yielding a large number of random disk seeks. Even worse, parallel analytical applications, such as MapReduce [14, 15, 16] and Massively Parallel Process- ing (MPP) database [17, 18, 19, 2], generally schedule a certain number of parallel readers, each serving a scan- ner (e.g., Mapper in MapReduce or Select Worker in MPP database). Thus, the file system needs to seek across mul- tiple files, dramatically slowing down the parallel readers. Combining tree-structured data model [20] with spe- cific data layout [21], filtering-pushdown [12] has recently been introduced in storage to reduce the costs of join and aggregation. Based on a couple of bit-wise operations, it can help improve the assembly performance [11] in case of complex filters. Directed by a bitset, we can selectively discard some records as long as their corresponding bits have been set to invalid by the preceding filters. Suppose\n\nAugust 1, 2022\n\n© 2022 published by Elsevier. This manuscript is made available under the Elsevier user license\n\n[https://www.elsevier.com/open-access/userlicense/1.0/](https://www.elsevier.com/open-access/userlicense/1.0/)\n\nthe filters are highly selective, we can potentially skip a se- ries of data blocks. The skipping effectiveness remarkably depends on the block size and selectivity [11]. In general, the smaller the block size of a storage, the higher the skip- ping percentage could be. Clearly, the skipping scheme that benefits from small blocks should be tuned not only for improving I/O effectiveness but also for reducing seek costs.\n\nMulti-core platform has been widely used in this big- data era [22]. Even in the cases of using fast random- access-friendly devices, such as SSDs [23], massive com- putational resources shift the bottleneck from analysis to storage. One can introduce compression to alleviate this bottleneck at the cost of decompression overhead. Existing analytical systems generally decode data blocks followed by record-wise assembly, which may result in idle time due to the cost of block decompression [24]. Intuitively, we could introduce a group of threads to asynchronously eval- uate decoding workloads. Nevertheless, the fine-grained blocks that benefit filtering-pushdown [25] might produce frequency communication, especially when fast SSDs are conducted. It is challenging to build an efficient sched- uler to reduce both the idle time and the communication overhead on modern hardware.\n\nOur observation is that block requests present certain on-disk locality [26] in analytical workloads (Section 3). In existing columnar storage, the items (of all records) in each column are stored in sequential blocks. If a query covers multiple columns or is performed by parallel execu- tors, it will produce fragmented reads. According to the behavior of sequential scan in analytical workloads, we can asynchronously perform the I/O-related tasks to speed up the record-wise operations, even when filtering-pushdown is conducted to remove invalid items in the storage. Two challenging problems are: how to indicate valid items for the block-wise I/O operations, and how to asynchronously feed the record-wise operations without heavy synchroniz- ing costs.\n\nWe focus on a column-oriented I/O stack (Section 5), in which the scheduler can issue the following requests before the preceding request is served, and yet the I/O manager can intensively read the fine-grained blocks. By scheduling three dependent phases in an asynchronous IOWorker, we highlight a slot-based software pipeline for exploiting multi- core resources with minor synchronizing overhead. Our in- tuition is that the slot-based synchronization can not only alleviate the contention between the I/O-related threads and master process, but also facilitate the operational op- timizations for fine-grained and compressed blocks. Based on a two-level slot structure, we show how to efficiently support intensive reads and high-performance decompres- sion.\n\nTo accelerate complex analytical workloads with multi- ple filters, an asynchronous skipping strategy is proposed to filter out unnecessary items in the I/O stack (Section 6). We fulfill the skipping feature directed by a concise bit- vector in the I/O stack, such that the qualified items to be\n\nhandled in the following operations can be progressively reduced based on the preceding filters. We evaluate the filters and the fetching operations in dependent stages un- der the control of scheduler. By this way, the current stage can be asynchronously served by the I/O stack, whereas the following stage will only involve the qualified items that have been reserved so far.\n\nThe rest of this paper is organized as follows. Based on the review of related works in section 2, we present our motivations in Section 3. The column-oriented I/O stack is given in Section 5. We highlight how to efficiently support skipping and decoding in Section 6. The implementation and experiments are given in Section 7 and 8, respectively. Section 9 is the conclusion of this paper.",
+    "blockRange": [
+      26,
+      41
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2. Related Work",
+    "blockRange": [
+      42,
+      42
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "2. Related Work"
+    ],
+    "text": "Columnar storage has been widely used in the data-intensive systems [27, 28, 29, 30] for supporting the workloads with infrequent update [31] or append-only storage services [32]. In the literature, advanced columnar storages are increas- ingly adopted by both MapReduce [15] and MPP databases, of which a common pattern [19] is to scan all of the blocks by a certain number of parallel scanners. A large body of prior work has been undertaken to optimize data organi- zation on external storage [17, 33] or in-memory platform [9, 16, 34].\n\nMethodologies. For the optimizations of columnar storage in the context of using external storages [35, 31, 2] and the applications based on in-memory processing [36, 29, 37], the related methods can be categorized into two categories. The index-based methods [38, 9, 39, 35, 7, 40, 37] build an auxiliary index for each frequently-accessed column or a combination of columns [9], to speed up highly- selective filters on the order-preserved items [35]. Here, the highly-selective filters denotes multiple filters whose accu- mulated selectivity is below a certain value. Similarly, in terms of the order derived from several frequently-queried columns, the data layout method [1, 5, 6, 41, 42, 21] sorts all of the columns to speed up the queries in general cases. By regularizing the selectivity of a query pattern, we may observe a crosspoint [43, 9] of the runtime in using both of the methods. These special-purpose indexes ben- efit some in-memory queries with very heavy index con- struction overhead (by 103× average query time). The data layout optimization based on partition ordering [21] can be employed to speed up the queries that have their fil- tering columns including the partitioning keys. It is inter- esting to provide general pruning supports during sequen- tial scan, such that multiple filters can be fully exploited when we deal with different columns.\n\nNested Concepts. As an extreme case of vertical partitioning [44], columnar storage maintains consecutive blocks for each of the columns to effectively obtain a subset of columns for a user-defined query. It can be used to deal with hierarchical entities correlated by foreign keys [4], such that the costly joins on the foreign keys can be re-\n\nplaced by the scan operations with a complexity linear in the size of the entity [3]. To this end, a nested schema should be given to describe the structural columns using schematic nodes, each is denoted by a pair of name and type, i.e., node : ⟨name, type⟩. For the one-to-many re- lationship from a parent node to its children, a special column (e.g., array [45, 25] or Replication Level [20]) can be used to map the child items to their corresponding par- ent item [25]. We denote the columnar storage supporting nested schema as nested columnar storage.\n\nThe key component of a nested columnar storage is the mapping manager, using which one can assemble the items for each record on account of the query-declared columns. Different from the main-memory optimizations, the related works [25, 46, 20, 12] focus on how to boost assembling in the database application. The results in [25, 11, 12] re- vealed that record assembly dominates the total analytical costs, and in practice many of the mapping and reading requests are unnecessary for a user-defined query.\n\nTechniques. The optimization on external storage has been undertaken in different layers of analytical sys- tems. Data layout is addressed in [26] for purposes of proximal I/O in random update workloads. It offers a prototype Data Layout Engine (DLE) to produce near se- quential on-disk layout for supporting serial reads. It can be shown that in parallel read cases, non-sequential I/O might be generated in the scenario of sequential on-disk layout. Besides the optimizations in object storage de- vices [47, 33], the logically partitioning techniques [1] have been widely adopted in query-driven [5, 6, 48] or domain- specific [41, 42] applications. It is a non-trivial task to provide a general-purpose strategy for large-scale analysis. Data compression [49, 50, 24, 51, 52] has been introduced in many storage systems [45, 53, 17], where the block-wise decompression is necessary for the following record assembly. It should be noticed that column-specific com- pression [29] turns out to be more efficient due to different compressibility [50, 54] of different columns.\n\nRecent advancements [36, 25, 12] in columnar storage have emphasized the need to endow applications with di- rect access to storage. CORES [25] delivers valid payloads in filter-and-fetch query using bit-wise operations [55, 10, 7]. It presents a general skipping scheme to speed up as- sembly, where the valid I/O workload significantly depends on the block size and selectivity. For parallel analytical tasks with certain I/O locality, however, it could be dif- ficult to efficiently skip invalid items across compressed blocks.\n\ndǁŽƌĞĐŽƌĚƐ/ĂŶĚ//ƌĞƐƉĞĐƚŝǀĞůǇŝŶĐůƵĚĞƚǁŽĐŽůƵŵŶƐĂŶĚ͘\n\nZĞĐŽƌĚ/",
+    "blockRange": [
+      43,
+      51
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0012",
+    "type": "table",
+    "breadcrumb": [
+      "2. Related Work"
+    ],
+    "text": "|  | WƌŽĐĞƐƐŝŶŐ ŽůƵŵŶ ŽůƵŵŶ хϮϬ ^hD;Ϳ |  |\n| --- | --- | --- |\n| ƐƐĞŵďůǇ΂͗ϭϵ͕͗ϵϳ΃ ZĞĐŽƌĚ// | &ŝůƚĞƌŝŶŐ | ŐŐƌĞŐĂƚĞ |\n| ƐƐĞŵďůǇ΂͗Ϯϭ͕͗ϴϬ΃ | &ŝůƚĞƌŝŶŐ | ŐŐƌĞŐĂƚĞ |\n\n**Figure 1: Record-wise evaluation of filter-and-aggregate query.**",
+    "blockRange": [
+      52,
+      52
+    ],
+    "page": 3,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0013",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3. Assembling Problems in Columnar Storage",
+    "blockRange": [
+      53,
+      53
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "3. Assembling Problems in Columnar Storage"
+    ],
+    "text": "This section details the behavior of sequential reads, and analyzes the assembly overhead of existing columnar stor- age. We discuss the system bottleneck, followed by a brief summation of the limitations of related techniques. Be- fore we present the related techniques, we present the key concepts as follows.\n\nRelated concepts. In the literature, a record consists of a pre-defined collection of fields (or attributes) each has an attribute type. If the records have their fields following hierarchical structures, we denote them as nested records and call their record structure as a nested data schema. A nested schema may have its fields as composed type, such as array, map, and etc [25]. Each instance follow- ing a nested schema is an (instance) record, and the value of a field is denoted as (data) unit. The units of a field (across all records) can be organized as column. In tradi- tional storage engines, different entities will be organized as records. In other words, all the fields of a record should be sequentially stored on disks. In contrast, columnar store maintains the records following column-first order, where different records have their values (of a field) sequentially clustered on disks, while a record may have its field units far apart from each other.",
+    "blockRange": [
+      54,
+      55
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "table",
+    "breadcrumb": [
+      "3. Assembling Problems in Columnar Storage"
+    ],
+    "text": "**Table 1: Related concepts and their symbols and examples.**\n\n<table>\n<tr><th>Symbol</th><th>Concept</th><th>Comments</th><th></th></tr>\n<tr><td>S = {S1, ···}</td><td>Schema</td><td></td><td>A structure with m fields</td></tr>\n<tr><td>Si</td><td>Column</td><td></td><td>An attribute in a schema</td></tr>\n<tr><td>I/II/r</td><td>Record</td><td></td><td>An instance record</td></tr>\n<tr><td>I → Si</td><td>Field</td><td></td><td>The field value of a record</td></tr>\n<tr><td>Si →M Sj</td><td>Mapping</td><td></td><td>Mapping from Si to its children</td></tr>\n<tr><td>F</td><td>Filter</td><td></td><td>Filtering conditions on fields F</td></tr>\n<tr><td>P</td><td>Fetching</td><td></td><td>Fetching Operations on fields F</td></tr>\n<tr><td>A</td><td>Aggregate</td><td>Aggregations</td><td></td></tr>\n<tr><td colspan=\"4\">3.1. Behavior of Record-Wise Assembly</td></tr>\n</table>",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 3,
+    "table": {
+      "rows": 10,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "3. Assembling Problems in Columnar Storage"
+    ],
+    "text": "The filter-and-aggregate query can be defined as a series of functional operations (operators) that are respectively placed on several columns in a given schema. Let us sup- pose a nested schema S = {S1,...,Sm} has been given, a query contains f filters (F : {F1,...,Ff }), each applying a filtering condition Fi to a column Si. Based on the results of F, it evaluates an aggregate operator A{P} to do ag- gregate based on a subset of fetching columns, i.e., P ⊆ S.\n\nFigure 1 shows how to evaluate a query based on tra- ditional columnar storage, where two records are in turn processed by three operations, i.e., Assembly, Filtering and Aggregate. For a record I : ⟨A, B⟩, Assembly is evaluated by the storage to produce the record. Then, the filter on column A prunes record I, and the aggregate on column B generates the final result based on the filter. In the workflow, a master process needs to evaluate the three op- erations, respectively.\n\nTo assemble a record, we first allocate memory based on a nested schema. Next, we read a block and deserialize the items to fill the memory structures. As shown in Fig- ure 2, the three steps on each record are denoted by Nest- ing, Reading and Filling, respectively, whereas the items of each column are persisted on a serials of blocks. Let us take record I for example to demonstrate the record-wise assembly. We first read block #1 to fill its column A, i.e., I → A. Next, we need to fill its column B with block #101. Obviously, if we have an extremely large amount of records, due to the column-based block layout, the block of item I → B could be far from that of I → A.\n\nI/O behavior of skipping model. In general, we can drive filter-and-evaluation method to skip invalid items progressively using filtering-pushdown. As demonstrated in Figure 2, since I → A has been pruned by the filter A > 20 (as given in Figure 1), item I → B can be directly discarded during the assembly process. To this end, we first evaluate filter A > 20 on all the items in column A. Next, we generate a bitset bs = {01 . . .}, in which a bit “1” denotes a valid record r (of which the item r.A satisfies the filtering condition, i.e., r.A > 20), and “0” otherwise. Di- rected by this bitset, we can skip block #101 to save the costs derived from I → B. In a filter-and-aggregate query, therefore, only the valid items (e.g., II → B) need to be processed in the Filling and Aggregate stages.\n\nExtensions to general cases. We consider the prob- lem of nested schema [20]. Formally, if two columns Si, Sj have a one-to-many relationship [11] in a schema S, we introduce Si →M Sj to denote the fact that an item in the parent column Si includes at most M items in the child column Sj . We can discard at most M items in Sj if their corresponding item in Si has been pruned; or vice versa. Based on two bit-wise operations rollup and drilldown [25], we can perform the skipping process by delivering the pay- loads from Ci to Cj .",
+    "blockRange": [
+      57,
+      61
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2. Problems of On-Demand Read",
+    "blockRange": [
+      62,
+      62
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "To reveal the I/O bottleneck of columnar storage, we mea- sure the record-wise assembly of three columnar storages based on two micro-benchmarks derived from TPCH [56].\n\ndǁŽƌĞĐŽƌĚƐ/ĂŶĚ//ƌĞƐƉĞĐƚŝǀĞůǇŝŶĐůƵĚĞƚǁŽĐŽůƵŵŶƐĂŶĚ͘",
+    "blockRange": [
+      63,
+      64
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0019",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "<table>\n<tr><th>ZĞĐŽƌĚ/</th><th>ŽůƵŵŶ</th><th>ŽůƵŵŶ EĞƐƚŝŶŐ ZĞĂĚŝŶŐďůŽĐŬϭ &amp;ŝůůŝŶŐ EĞƐƚŝŶŐ <u>ZĞĂĚŝŶŐďůŽĐŬϭϬϭ</u> &amp;ŝůůŝŶŐ</th></tr>\n<tr><td colspan=\"3\">ZĞĐŽƌĚ//</td></tr>\n<tr><td></td><td></td><td>EĞƐƚŝŶŐ ZĞĂĚŝŶŐďůŽĐŬϮ &amp;ŝůůŝŶŐ EĞƐƚŝŶŐ <u>ZĞĂĚŝŶŐďůŽĐŬϭϬϮ</u> &amp;ŝůůŝŶŐ</td></tr>\n<tr><td colspan=\"3\">ZĞƋƵĞƐƚŽƌĚĞƌŝŶƌĞĐŽƌĚͲǁŝƐĞĂƐƐĞŵďůǇ</td></tr>\n<tr><td></td><td>ηďůŽĐŬϭ <u>ηďůŽĐŬϭϬϭ</u></td><td>ηďůŽĐŬϮ ηďůŽĐŬϭϬϮ</td></tr>\n<tr><td colspan=\"3\">KŶͲĚŝƐŬďůŽĐŬŽƌĚĞƌŝŶĐŽůƵŵŶĂƌƐƚŽƌĂŐĞ</td></tr>\n</table>",
+    "blockRange": [
+      65,
+      65
+    ],
+    "page": 4,
+    "table": {
+      "rows": 6,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "ŽůƵŵŶ\tŽůƵŵŶ",
+    "blockRange": [
+      66,
+      66
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0021",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "| ηďůŽĐŬϭ | ηďůŽĐŬϮ |\n| --- | --- |",
+    "blockRange": [
+      67,
+      67
+    ],
+    "page": 4,
+    "table": {
+      "rows": 1,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0022",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "|  | ηďůŽĐŬϭϬϭ | ηďůŽĐŬϭϬϮ |\n| --- | --- | --- |",
+    "blockRange": [
+      68,
+      68
+    ],
+    "page": 4,
+    "table": {
+      "rows": 1,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "Figure 2: The assembly stage of two records, each respectively consisting of a filtering column A and an aggregate column B.\n\nProblems in skipping model. We generate (by a scale of 150X) 150GB dataset and fill three of its tables into a nested schema, i.e., Customer → Orders → LineItem (“COL” for short). The nested schema is composed of 33 columns with two one-to-many mappings, namely, C →10 O →4 L. We employ the fetching operations of query Q-07 to evaluate the effects of selectivity and block size. The query is executed on a Linux server with a Seagate ST4000DM005 disk, offering 230MB/s sequential read bandwidth (as given in Table 6).\n\nWe assess the skipping strategy using variant number of tasks, each respectively fetching three of the columns at level L. We evaluate its fetching operations based on two filters, respectively related to columns C.custkey and L.shipdate. The above filtering condition on L.shipdate in Q-07 is regularized to generate different selectivity. It should be mentioned that without skipping, it will read at most 20GB to assemble all the items in the three columns. Based on different configurations, we trace the fetching I/O size, throughput and runtime, as shown in Figure 3. Clearly, the metrics are significantly affected by the con- figurations.\n\n• As given in Figure 3a, the I/O size is gradually de- creasing when we decrease the block size and selec- tivity.\n\n• In Figure 3b, the I/O throughput remarkably drops when we conduct more tasks yet smaller block size.\n\n• Degradation from increasing readers. The runtime with eight tasks (in Figure 3d) is on average 1.5X higher that of the single task (given in Figure 3c). Problems of non-skipping scan. We introduce two state-of-the-art platforms, i.e., Trevni [45] and Parquet [53], to detail the problems on both HDD and SSDs. As shown in Table 6, our SSDs platform includes 128GB main mem- ory and four Samsung 850 SSDs (up to 1.8GB/s band- width). We evaluate five COL-related queries (in Table 5) on 600GB dataset. The Raw size of COL is about 568GB, and compress COL by two methods Snappy [57] and De- flate [58]. In the experiments, we measure Trevni using a block size of 64KB, and evaluate Parquet using 1MB pages. Table 2 gives the average I/O throughput. We observe the following results.\n\n• The I/O throughput is less than 1/3 of the band- width of HDD (230MB/s). The two storages reach their throughput peaks at N2 (on Trevni) and N8 (on Parquet).\n\n• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number).",
+    "blockRange": [
+      69,
+      76
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "As discussed above, the I/O throughput is significantly af- fected by the record-wise assembly, especially when a large number of small blocks are conducted on slow HDD. More- over, the coding methods might degrade assembling perfor-",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0025",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| 30<br>20<br>10<br>I/O size (GB) 0<br>6400 8 4<br>980243 16<br>83 64 32<br>18 256128<br>2.5 1024512<br>Selectivity (× 10 -6) Block size (KB)<br>(a) Fetching I/O size | 14 ×104<br>Task×1-1MB 12 Task×8-1MB Task×1-4KB Task×8-4KB<br>10<br>8<br>6<br>Traced I/O throughput (KB/s)<br>4<br>0 50 100 150<br>Time stamp (3 seconds)<br>(b) I/O throughput (S = 0.0064) |\n| --- | --- |",
+    "blockRange": [
+      78,
+      78
+    ],
+    "page": 5,
+    "table": {
+      "rows": 1,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "200\t600\n\n400\n\n100\n\n200\n\n0\t0\n\nAssembly time (s)\tAssembly time (s)\n\n6400\t8 4 6400\t8 4\n\n980243\t16\t980243\t16\n\n83\t6432\t83\t6432\n\n18 256128\t18 256128\n\n2.5 1024512\t2.5 1024512\n\nSelectivity (× 10-6) Block size (KB) Selectivity (× 10-6) Block size (KB)\n\n(c) Runtime with single task\t(d) Runtime with eight tasks\n\nFigure 3: Effect of Selectivity/Block size in fetching stage.\n\nTable 2: Average I/O throughput (in MB/s) of COL-related queries. The queries are executed by variant Number of tasks (from 1 to 32) and various codings on Trevni and Parquet.\n\ntype disk coding N1 N2 N4 N8 N16 N32",
+    "blockRange": [
+      79,
+      94
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0027",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| Trev | HDD Snappy | 67 | 71 | 68 | 65 | 41 | 39 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Trev | HDD Deflate | 41 | 52 | 51 | 48 | 31 | 35 |",
+    "blockRange": [
+      95,
+      95
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0028",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| Trev | SSD | Snappy | 36 | 66 | 121 | 222 | 397 | 517 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Trev | SSD | Deflate | 17 | 33 | 62 | 119 | 227 | 283 |",
+    "blockRange": [
+      96,
+      96
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0029",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| Parq | HDD Snappy | 22 | 34 | 54 | 61 | 60 | 58 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Parq | HDD Deflate | 13 | 23 | 42 | 51 | 47 | 45 |",
+    "blockRange": [
+      97,
+      97
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0030",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| Parq | SSD | Snappy | 16 | 29 | 60 | 114 | 221 | 257 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Parq | SSD | Deflate | 13 | 25 | 39 | 92 | 144 | 173 |",
+    "blockRange": [
+      98,
+      98
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "Coding size of Trev\tCoding size of Parquet",
+    "blockRange": [
+      99,
+      99
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0032",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| Raw | Snappy | Deflate | Raw | Snappy | Deflate |\n| --- | --- | --- | --- | --- | --- |\n| 478GB | 206GB | 131GB | 325GB | 181GB | 132GB |",
+    "blockRange": [
+      100,
+      100
+    ],
+    "page": 5,
+    "table": {
+      "rows": 2,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "mance (which heavily depends on the ratio of I/O through- put to coding size). It is important to support flexible scheduling in columnar storage, such that both sequen- tial read and high-performance decoding can be evaluated efficiently. In addition, the assembling efficiency heavily depends on the ratio of the throughput to the coding size. From Table 2, we observe that some coding methods might degrade assembling performance even in the cases of using slow HDD. It is because of the heavy decompression cost of the coding methods, such as Deflate. Considering the smaller assembly cost of skipping method [25], it could be useful to offer flexible scheduling especially for the heavy- weight coding methods.\n\nTo compare the effects of redundant IOs, we evaluate four columnar stores based on TPCH benchmark queries. We utilize Snappy coding method on all competitors, and trace their I/O sizes and I/O counts. Table 3 gives the metrics by two groups of sub-tables. As shown in the ta- bles, although Trevni results in higher I/O volume in each query, its I/O count outperforms that of Parquet due to its simple mapping structures. Due to the skipping strat- egy, CORES is superior to Trevni as invalid blocks could be removed from IO stack during its filtering-pushdown.\n\nTable 3: Average I/O volume (in GB) and I/O counts of dif- ferent queries in TPCH benchmark with a scale factor of 600, in which all columnar stores utilize Snappy coding method.",
+    "blockRange": [
+      101,
+      103
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0034",
+    "type": "table",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "| GB/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Parquet | 49 | 54 | 39 | 54 | 54 | 45 | 44 | 45 | 49 | 56 |\n| Trev | 54 | 58 | 35 | 62 | 58 | 48 | 47 | 48 | 54 | 62 |\n| CORES | 53 | 37 | 24 | 41 | 47 | 37 | 35 | 37 | 43 | 51 |\n| CORES∗ | 40 | 28 | 19 | 22 | 32 | 24 | 18 | 17 | 24 | 23 |\n| 105/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| Parquet | 18 | 20 | 15 | 21 | 21 | 16 | 16 | 16 | 18 | 21 |\n| Trev | 9.7 | 10 | 7.8 | 12 | 10 | 8.6 | 8.3 | 8.6 | 9.8 | 12 |\n| CORES | 9.5 | 7.3 | 5.5 | 8.7 | 8.4 | 7.5 | 7.4 | 7.5 | 8.5 | 9.2 |\n| CORES∗ | 8.6 | 4.5 | 3.7 | 3.6 | 6.8 | 3.7 | 3.9 | 4.1 | 5.3 | 5.2 |",
+    "blockRange": [
+      104,
+      104
+    ],
+    "page": 5,
+    "table": {
+      "rows": 10,
+      "cols": 11
+    }
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "• The increase of I/O throughput drops remarkably when we conduct thirty-two tasks (N32) on SSDs, although we expect gradual increase of I/O throughput in in- creasing task (by up to 40, which is the total H/W thread number)."
+    ],
+    "text": "However, the improvement is limited by the large block size of CORES. CORES∗ introduces asynchronous skipping strategy based on small data blocks, which ensures that more blocks could be skipped when the selectivity is mod- erate. As shown in the table, both the I/O volume and I/O counts of CORES∗ are remarkably smaller than that of CORES.",
+    "blockRange": [
+      105,
+      105
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read"
+    ],
+    "text": "4. Column-wise Asynchronous Processing",
+    "blockRange": [
+      106,
+      106
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "3.2. Problems of On-Demand Read",
+      "4. Column-wise Asynchronous Processing"
+    ],
+    "text": "This section analyzes the vulnerabilities of existing colum- nar stores that our study aims to overcome. It highlights the benefits of asynchronous processing strategy in dif- ferent perspectives. We show how to reduce redundant overhead by lightweight filtering in the IO layer. Very dif- ferent from existing works, we present an asynchronous processing strategy to parallelize different operators such that both filtering and decoding can be evaluated based on our proposed concise block structures.",
+    "blockRange": [
+      107,
+      107
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0038",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1. Existing Column-based Methods",
+    "blockRange": [
+      108,
+      108
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "4.1. Existing Column-based Methods"
+    ],
+    "text": "In general, a user query needs to access only part of the target entities, of which the related columns are clustered in different regions in a columnar store. After IO stack receives the request, it will in turn extract the related fields from different blocks to assemble records for DBMS engine. As traditional stores can not apply the filtering conditions, many of the records will be abandoned by DBMS in the following process. Thus, both the redundant assemblies in the IO stack and the filtering costs in DBMS will vary linearly with the increase of invalid records.\n\nIn the column-wise storage engines, it is vital to elim- inate the unnecessary IO workloads in the perspectives of both projection and select clauses. As for projection clause, when a query comes, the irrelevant columns will be directly pruned to save the IO bandwidths. Next, the columns that are related to the user query will be assembled as records for the executor of DBMS. Given several select conditions, many records could be filtered out due to the strong prun- ing power of selection. For example, a user query wants to retrieve the orders that have their “order prices” between \\$100 and \\$200, which could take only 0.1 percentage of the stock orders. In other words, the vast majority of the as- sembled records in the IO layer are useless for the following\n\nFigure 4: Assembly methods of different columnar stores.\n\n...\tDL RL\t... 2040 ... 2040 ... 2040 ... P1 2 C11 P1 1 0 C11 P1 2042 C11\tP1 2 C11 P2 3\tP2\tP2 2045\tP2 5\n\nC12\t1 1 C12\tC12\tC12\n\n2042\n\nC21\t1 0 C21\tC21\tC21\n\nC22\t1 1 C22\tC22\tC22\n\nC23\t1 1 C23\tC23\tC23\n\n2045\n\nA. Trevni\tB. Parquet C. CORES\tD. CORES\\*\n\nexecution in DBMS. These redundant assembled records significantly affect the performance of the IO stack, and thus introduce heavy processing overhead to DBMS.\n\nIn existing Columnar stores, little attention has been paid to eliminate the redundant assembly costs. As a pio- neer columnar storage, Trevni [45] utilizes nested schema to directly generate assembled records, without any though consideration of the filtering conditions. One of its follow- ers, i.e., Parquet [53], partially supports filtering conditions based on user hints. However, it requires the filtering fields to be stored in a pre-defined order, which significantly af- fects its usability in general user cases. Another user hint- driven columnar store, CORES [25], introduces large block size for efficiency purposes. As larger blocks may increase the hit ratio of data blocks, it can hardly skip blocks when user queries provide only moderate filtering power [25].\n\nWe demonstrate the key structures of existing storage engines by Figure 4, where two records (i.e., P1 and P2) that respectively have two (e.g., C11, 12) and three (e.g. C21···23) child items. As the mapping structures are quite different, skipping unnecessary data units may introduce significant IO overhead when we consider these methods. As shown in Figure 4(A-C), there is no global information in Trevni and Parquet. Thus, their assembly process can hardly support skipping strategy because we need to scan the mapping relationship for each record, resulting in a lot of assembly overhead. In contrast, CORES introduces a global array for each record for skipping purposes. How-\n\nRecords Valid 1 <u>\\~\\~Invalid 2</u> <u>Invalid 3\\~\\~</u> ...\tDBMS Filtering\t\\~\\~Output\\~\\~ Columnar\n\n<u>Record 1</u>\t<u>Record 2</u>\t<u>Record 3</u>\t...\n\nPage 1\tPage 101\tPage 2\tPage 102\n\nPage 51\tPage 103\tPage 52\tPage 104\n\nDisk blocks\n\nColumn-A\tColumn-B\tColumn-C\n\n#1 #2 ... #51 #52 ... #101 #102 #103 #104\n\n(a) Redundant IOs and random reads in traditional methods. Figure 5:\n\never, the global array needs to be computed in “one shoot”, which may result in heavy space usage and can hardly sup- port segmented processing. For supporting direct location with minor space overhead, we maintain segmented map- ping information in bitvector for each IOWorker (as shown in Figure 4d.), such that the block-wise skipping strategy can be efficiently supported during the filtering process.",
+    "blockRange": [
+      109,
+      131
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2. Lightweight Filtering & Batching Reading",
+    "blockRange": [
+      132,
+      132
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "4.2. Lightweight Filtering & Batching Reading"
+    ],
+    "text": "To eliminate invalid records before assembly, we apply fil- ters in the IO stack. Ideally, column-based storage systems maintain the units of each field in sequential blocks, which fits well with the column-wise filtering operators of DBMS. By doing so, we can efficiently remove invalid records and accelerate disk reads using batching IOs.\n\nLet us take Figure 5b as example to demonstrate our main idea of how to reduce assembly and IO costs. From Figure 5a, we know that some invalid records (Record2· · · ) should not be assembled as their fields on Column-A do not satisfy the filtering condition. As shown in Figure 5b, we can apply the filtering condition before we cope with the other fields such that both the IOs and the assem- bly costs of these records could be eliminated by the IO stack. Clearly, half of the data blocks in the figure will not be handled when we first apply the filtering condition on Column-A. Another different benefit shown in Figure 5b is that two pages, i.e., Page1-2 can be read sequentially in the column-wise workflow which can be served in batch by IO stack. When we conduct small block size (e.g., 4KB), the batching IOs could significantly improve system per- formance.\n\nThe question is how to indicate record validity based on multiple filtering conditions before we produce assem- bled records for DBMS. In existing columnar stores, only CORES partially support this filtering-pushdown strategy in the IO layer. However, it will maintain a large collec- tion of bits for indicating the validity of the records in their entirety. Clearly, this may result in a massive amount of memory footprint when in large-scale applications. More- over, it falls short of perfect IO effectiveness because of",
+    "blockRange": [
+      133,
+      135
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0042",
+    "type": "table",
+    "breadcrumb": [
+      "4.2. Lightweight Filtering & Batching Reading"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\"><u>Filling</u> Valid 1 DBMS</th></tr>\n<tr><td colspan=\"2\"><u>Filtering</u> <u>Filtering</u> <u>Valid 1</u> Fetching Master <u>Record 1</u> <u>Record 2</u> <u>Page 1</u> <u>Page 51</u> Page 101 Page 2 <u>Record 3</u> <u>Record 4</u> IO workers</td></tr>\n<tr><td></td><td rowspan=\"2\">Sequential reads<br>#2 ... #51 #52 ... #101 #102 #103 #104</td></tr>\n<tr><td colspan=\"2\">#1</td></tr>\n</table>",
+    "blockRange": [
+      136,
+      136
+    ],
+    "page": 6,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "4.2. Lightweight Filtering & Batching Reading"
+    ],
+    "text": "(b) Asynchronous processing across different IO stages.\n\nIllustration of asynchronous processing strategy via skipping the columns that have been progressively pruned by\n\nfiltering. The traditional methods in Figure 5a need to address all of the related fields with their data blocks far apart from each other. The strategy in Figure 5b conducts IO workers to asynchronously skip invalid blocks and read only valid blocks in batch.\n\nFigure 6: Pipelining block reads and processing in IO stack.\n\nPlan\t<u>Filling</u> Valid 1 DBMS\n\nTwo stages\n\nMaster\n\nFiltering Filtering Fetching\n\nCQ #1 BV #51 BV #101 Record 1\n\n#2 Skipped #52 skipped #102\n\nIO Worker\n\n<u>Read 1</u>\tRead2\t<u>Read 3</u>\n\nDecoding\n\nIO workers\n\nSequential reads\tDisk blocks\n\n#1 #2 ... #51 #52 ... #101 #102 #103 #104\n\ncostly filtering methods. It in turn reads each data block followed by filtering operations, such that the latter always waits for the former given small data blocks. In Figure 5b, only Record1 is valid based on the filtering operations, we could skip Page52 (as Record3/4 are invalid) suppose each data block maintains two units. However, if we double the block size, the read overhead will double even if three out of four units have been removed by the filtering operation. We introduce asynchronous processing strategy to cope with the costly IOs while guaranteeing its effectiveness based on small data blocks. Especially in the cases using multiple filtering operations, we drive the IOs by separat- ing threads (denoted by IOWorker), and connect IOWorker and Master (thread) based on concurrent queues (CQ) and concise bit vectors. By this way, each IOWorker can de- cide how to make better use of IO bandwidth (e.g., using batching IOs or skipping invalid data blocks) based on the bit vectors, and the filtering operations of Master could be freed from reading (and decoding) small blocks.",
+    "blockRange": [
+      137,
+      153
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3. Pipelining Operations atop Asynchronous Strategy",
+    "blockRange": [
+      154,
+      154
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy"
+    ],
+    "text": "So far, we have demonstrated how to improve IO efficiency based on efficient filtering-pushdown and asynchronous pro- cessing. Next, we highlight a stage-based scheduling method that exploits operation pipeline based on efficient IOs. Our main idea is to deliver the indicators of valid records across different record-processing operators driven by batching reads. We will detail how to employ concurrent queue to pipeline IOWorker and Master for purposes of sequential reads, and how to efficiently deliver valid payloads based on concise bit vectors. We consider parallel IO scenarios where the IO stack serves multiple DBMS working threads, and provide a pivot design to shore up a bunch of data pro- cessing methods in IO stack, including filtering-pushdown, data compression, batching and skipping IOs.\n\nBy integrating a certain number of filters in each re- quest, we notify the IO stack to filter out a massive amount of unnecessary data units and fetch only valid records for DBMS. In the rest of this paper, we denote the two stages as Filtering and Fetching stages, respectively. In the very beginning, IO Worker sequentially reads a batch of data blocks for the first filtering condition, and appends the\n\nblocks onto a concurrent queue. Master asynchronously picks out each block to apply the filtering condition. It will forward a bitvector (indicating valid records) to trigger the next filtering condition. After all filtering conditions have been applied, Fetching stage will assemble records for DBMS. In the process, IOWorker works in parallel with each stage of Master. It tries to fill the concurrent queue to ensure the efficiency of Master.\n\nWe utilize the bitvector in IOWorker to skip invalid data blocks. As shown in Figure 6, after Block2 (of Column-A) has been scanned, we find that Record3/4 are invalid due to the first filtering condition. Next, IOWorker will skip Block52/102 in the following process. We switch the two stages by regularizing the capacity of concurrent queue, such that the size of bitvector can be significantly reduced. In the pipelining framework, IOWorker focuses on block reads to prepare data for Master process. It decides to skip a certain number of data blocks by counting the zero bits in each bitvector, and initializes a new batch after the Fetch- ing stage of the current batch has completed. Besides the skipping strategy, we support different decoding methods in IOWorker to improve IO efficiency. It always decompress each data block after batching reads to alleviate the work- loads of Master. When multiple working threads of DBMS want to extract records based on slow disks, we introduce file locks to improve IO performance based on batching IOs. We will detail the evaluation techniques in Section 6.\n\n5. Column-Centered Running Framework",
+    "blockRange": [
+      155,
+      159
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy",
+      "5. Column-Centered Running Framework"
+    ],
+    "text": "To guarantee intensive reads, we need to exploit the local- ity of different operations in record assembly. Instead of assembling records one by one, we separate the I/O-related operations from the master process, such that a specific thread can be used to intensively read the sequential blocks of each column. In this section, we will present our design goals, and propose a running framework to schedule staged operations based on column order.\n\nIllustrative example. Let us take the query in Sec- tion 3.2 to demonstrate how drive our running framework using an efficient scheduling model. In the example query Q-07 (in TPCH), we encounter two filters and three fetch- ing columns. The following gives the SQL of the query, where the brackets offer the column abbreviations.\n\nSELECT L.discount (“ld”), L.extendedprice (“le”), L.shipdate (“ls”) FROM COL WHERE C.nationkey (“cn”) in @SET1\n\nAND L.shipdate (“ls”) BETWEEN “1995-01-01” AND “1996-12-31”\n\nIn the example, a select clause composed of three dis- junctive filters, saying “cn” in @SET, “ls” ≥ “1995...” and “ls” < “1996...”, could be evaluated before block reads for the projection clause (on “ld”, “le” and “ls”). In the rest of this section, we present a two-staged running framework to parallelize filtering and fetching operations.\n\n1The query in [56] needs to join Customer with N ation. We evaluate filtering in the storage using a set of qualified nationkeys.\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_001.png)",
+    "blockRange": [
+      160,
+      166
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0047",
+    "type": "table",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy",
+      "5. Column-Centered Running Framework"
+    ],
+    "text": "<table>\n<tr><th>Customer: a-h</th><th>filter!\"#!</th><th>fetch: ld, le, ls, filter</th><th></th><th></th></tr>\n<tr><td>Order: a-k</td><td>\\$%\"&amp;%\"'()*</td><td>filter: ls &gt; ‘1995…’</td><td>filter: ls &lt; ‘1996…’</td><td>filter: cn in @SET</td></tr>\n<tr><td colspan=\"5\">Lineitem: a-p</td></tr>\n</table>",
+    "blockRange": [
+      167,
+      167
+    ],
+    "page": 8,
+    "table": {
+      "rows": 3,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy",
+      "5. Column-Centered Running Framework"
+    ],
+    "text": "C C",
+    "blockRange": [
+      168,
+      168
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0049",
+    "type": "table",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy",
+      "5. Column-Centered Running Framework"
+    ],
+    "text": "<table>\n<tr><th>O1</th><th>O1</th><th></th><th>cn in @SET</th><th>filter</th></tr>\n<tr><td>L11</td><td></td><td>11</td><td></td><td></td></tr>\n<tr><td></td><td>O2</td><td></td><td>ls &gt; '1995…’</td><td>and</td></tr>\n<tr><td>L12</td><td></td><td>2,2</td><td>ls &lt; '1996...'</td><td></td></tr>\n<tr><td></td><td>L11</td><td></td><td>cn in @SET</td><td>and</td></tr>\n<tr><td>O2</td><td>L21</td><td>0100</td><td></td><td></td></tr>\n<tr><td>L21</td><td></td><td>,-.\",/.\",0</td><td>+!\",-.\",/.\",0</td><td></td></tr>\n<tr><td>L22</td><td>L12</td><td></td><td></td><td>ls &gt; '1995...' ls &lt; '1996...'</td></tr>\n<tr><td colspan=\"5\">L22</td></tr>\n</table>",
+    "blockRange": [
+      169,
+      169
+    ],
+    "page": 8,
+    "table": {
+      "rows": 9,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy",
+      "5. Column-Centered Running Framework"
+    ],
+    "text": "fetch!\"+!\",-.\",/.\",0\n\nRow Column\n\nFigure 7: Demonstration of translating JSON-based schema and query to drive two-staged running framework via bitvector.\n\nTargeting the filter-and-aggregate query, we have fig- ured out the I/O degradation derived from small blocks and massive parallelism. From the micro-benchmark based on filtering-pushdown, we observe that small blocks ben- efit reducing the I/O size in common filtering conditions (of which the total selectivity is about 10−3). Our main target is to not only support filtering-pushdown efficiently in columnar storage but also eliminate the I/O degrada- tion in case of small blocks (e.g., less than 64KB). To this end, we need to exploit I/O locality for common filter-and- aggregate use cases in the context of parallel processing.\n\n5.1. Main Framework for Exploiting Column I/O Locality Motivations. Keeping in mind that a user-defined query may have arbitrary filters and aggregates of which the pro- cessing overhead imposed by the related fields might be very heavy. If we read each block followed by the record- wise assembly (as what the traditional platform adopted), until the I/O-irrelevant stages (i.e., Filling, Filtering and Aggregate, etc.) have completely processed the items in the preceding block, the following blocks can not be read. The total runtime of these stages might be larger than tens of milliseconds per block, thus the costly rotation in mag- netic drives will significantly affect the I/O throughput. Regarding this problem, it could be better to separate the I/O-related operations from others, such that the block- based I/O requests of a column can be processed in batch. Based on this column-centered evaluation model, we can expect better I/O intensity.\n\nTo provide a systematic resolution on modern hard- ware, we also address the usability of heavyweight coding method. As a server may be composed of hundreds of CPU cores, one can evaluate each analytical task with more computing resources. To achieve higher performance, we could separate the decoding workloads from the I/O-related operations, and asynchronously decompress blocks using a group of threads. Thus, an efficient scheduler is cru- cial to drive the decoding process across multiple threads, and to reduce the communication latency among the asyn- chronous threads.\n\nIn a high level, the framework is composed of five key components to translate JSON-like query to staged query plan followed by efficient scheduling. We abstract the pro-\n\ncess based on a composite query as shown in Figure 7. To demonstrate how to exploit column I/O locality, we highlight three critical steps of the process, as follows.",
+    "blockRange": [
+      170,
+      177
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "4.3. Pipelining Operations atop Asynchronous Strategy"
+    ],
+    "text": "• Mapping structures for nested schema. To present a general column view for each single schema, Schema manager maintains a schema for each data set which can be utilized to translate a collection of records to column-wise data blocks. As shown in the left part in Figure 7, for the nested schema C → O → L, two mapping arrays are maintained for the two-layered one-to-many relationships, as demonstrated by the arrows C → O and O → L in the figure, which will be utilized by the executor.\n\n• Staged plan generation for disjunctive filters. A user request will be translated to two collections of fields that respectively correspond to the filtering and fetch- ing stages, in which each filtering field will be associ- ated with several disjunctive filters. Here, Query an- alyzer extracts the labeled conditions in the JSON- like input query. Next, Query generator generates the fields of the filtering and fetching stage based on the two JSON keywords, i.e., filter and fetch.\n\n• Bitvector-centred scheduler. Staged executor will take two collections of fields as input, and probe Schema manager to extract the relationship of these fields. It generates a bitvector to denote the valid units dur- ing the filtering process. As shown in the center of Figure 7, for the four units on level Lineitem, we maintain a bitvector and iteratively deliver filtering results on each of the four bits. The final bitvector has only one valid bit to drive the fetching stage. For the illustrative example, the three filters will be evaluated before fetching operations. As shown in the fig- ure, to extract the valid fields (i.e., “ld”, “le” and “ls”) in the fetching stage, the filtering stage will generate a bitvector by delivering the filtering results. In doing so, the mapping structure can be used to transfer the valid bits following the hierarchical relationship. For example, the first “Customer” record has two “Order” records (i.e., O1, O2), which respectively embed two “Lineitem” records. In the very beginning of the filtering stage, two “Order” records (belonging to the first valid “Customer” record) will be reserved after the filter on “cn”. They will produce four valid bits due to the nested relationship. Based on the filter on “ls”, only one of them could be reserved for the fetching operations. In the two-stage process, the filtering and fetching operations are connected by a bitvector.",
+    "blockRange": [
+      178,
+      180
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0052",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2. Staged Scheduler",
+    "blockRange": [
+      181,
+      181
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0053",
+    "type": "text",
+    "breadcrumb": [
+      "5.2. Staged Scheduler"
+    ],
+    "text": "To avoid alternating among different readers, we propose a staged scheduler to deal with a large batch of blocks based on column order. Our motivation is to read the sequential blocks of each column in a controllable period. We generate an IOWorker thread to undertake the I/O-related opera- tions for each Master process. Thus, we build a concurrent queue (denoted by CQ) to transfer data blocks. Given a 8\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_002.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_003.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_004.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_005.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_006.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_007.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_008.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_009.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_010.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_011.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_012.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_013.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_014.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_015.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_016.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_017.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_018.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_019.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_020.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_021.png)\n\nCQ, IOWorker will continuously append data blocks to its tailer by Push operation, such that Master can obtain the blocks asynchronously from its header (by Pop). Based on intensive read in IOWorker, this design can exploit I/O bandwidth due to the following aspects.\n\n• Column-oriented scheduling. In Master, we divide a task into two dependent stages, i.e., filtering and aggregate (or fetching). Filters are evaluated one by one in the filtering stage. In each stage, items are stored in the slots in CQ, each is composed of a list of blocks.\n\n• Lightweight computation in IOWorker. IOWorker only needs to deal with the I/O-related operations, in- cluding memory allocation, reads and packing. To intensively issue I/O requests, we allocate a batch of pages in each round, and pack these pages (blocks) into a slot.",
+    "blockRange": [
+      182,
+      205
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "5.2. Staged Scheduler",
+      "• Lightweight computation in IOWorker. IOWorker only needs to deal with the I/O-related operations, in- cluding memory allocation, reads and packing. To intensively issue I/O requests, we allocate a batch of pages in each round, and pack these pages (blocks) into a slot."
+    ],
+    "text": "For the illustrative example, as given in Figure 8, the two stages executed in Master need to obtain the blocks from CQs, which can be asynchronously filled by IOWorker. As shown in the figure, 1 and 2 respectively offer the col- umn readers on “cn” and “ls”, whereas the CQs denoted by 3 4 5 separately feed the fetching operations on “ld”, “le” and “ls”. When we evaluate the query, we consecu- tively trigger five CQs (which have been identified by their orders from 1 to 5 ) in the figure. After two filters have been completely evaluated through 1 and 2 , we obtain the final bitvector and close 2 . Next, based on the de- rived bitvector in the filtering stage, the scheduler triggers 3 4 5 to fetch valid records for aggregating. The schedul- ing details are as follows.\n\nIn the filtering stage, based on the schema, we analyze the query and extract (by (1) Matching) the metadata of related columns. The example query consists of two filters, of which the data blocks will be maintained by two CQs ( 1 and 2 ), respectively. We trigger 1 to connect with IOWorker. Then, Master continuously extracts the header of 1 (by Pop) to do filtering (by (2) Filtering) on the items of “cn”. As long as the items of “cn” have been handled, a bitvector will be generated to denote the current valid items in level C.\n\nYƵĞƌǇ\n\n;ϰͿEĞƐƚŝŶŐ\tĞůŝǀĞƌŝŶŐ\t;ϴͿ&ŝůůŝŶŐ\t;ϵͿ&ĞƚĐŚŝŶŐ\n\n;ϭͿDĂƚĐŚŝŶŐ ;ϯͿDĂƉƉŝŶŐ ;ϱͿDĂƉƉŝŶŐ\n\n;ϮͿ&ŝůƚĞƌŝŶŐ\tďŝƚǀĞĐƚŽƌ\t;ϳͿ/ƚĞƌĂƚŝŶŐ\t;ϭϬͿ\n\nŐŐƌĞŐĂƚĞ\n\n^ĐŚĞŵĂ\n\nWŽƉ\tWŽƉ\n\n;ϲͿdƌŝŐŐĞƌ",
+    "blockRange": [
+      206,
+      215
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0055",
+    "type": "table",
+    "breadcrumb": [
+      "5.2. Staged Scheduler",
+      "• Lightweight computation in IOWorker. IOWorker only needs to deal with the I/O-related operations, in- cluding memory allocation, reads and packing. To intensively issue I/O requests, we allocate a batch of pages in each round, and pack these pages (blocks) into a slot."
+    ],
+    "text": "| DĂƐƚĞƌ | Y | ďůŽĐŬ Y |\n| --- | --- | --- |\n| /KtŽƌŬĞƌ | ďŝƚǀĞĐƚŽƌ | ƐůŽƚ |\n| WƵƐŚ | WƵƐŚ |  |\n| ;/ͿůůŽĐĂƚŝŽŶ | ;//ͿZĞĂĚŝŶŐ | ;///ͿWĂĐŬŝŶŐ |",
+    "blockRange": [
+      216,
+      216
+    ],
+    "page": 9,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "5.2. Staged Scheduler",
+      "• Lightweight computation in IOWorker. IOWorker only needs to deal with the I/O-related operations, in- cluding memory allocation, reads and packing. To intensively issue I/O requests, we allocate a batch of pages in each round, and pack these pages (blocks) into a slot."
+    ],
+    "text": "Figure 8: Workflow in the staged scheduler. The dataflow is divided into two parts, respectively serving filtering stage (by dotted lines) and fetching/aggregate stage (by dashed lines).\n\nNext, we deliver this bitvector by drilldown (based on",
+    "blockRange": [
+      217,
+      218
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0057",
+    "type": "text",
+    "breadcrumb": [
+      "5.2. Staged Scheduler"
+    ],
+    "text": "(3) Mapping) for the second filter (reusing (2) Filtering). After we trigger 2 for the second filter, i.e., the one on “ls”, it will be processed directed by the delivered bitvec- tor. In the process, before a CQ is triggered, we conduct\n\n(4) Nesting to notify the metadata of desired column (to IOWorker). At the end of the stage, we obtain a bitvector for the next stage, in which each bit denotes whether a record in level L is necessary.",
+    "blockRange": [
+      219,
+      220
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "5.2. Staged Scheduler",
+      "(4) Nesting to notify the metadata of desired column (to IOWorker). At the end of the stage, we obtain a bitvector for the next stage, in which each bit denotes whether a record in level L is necessary."
+    ],
+    "text": "In the fetching stage, we first trigger (using (6) Trig- ger) 3 4 5 for Master to obtain valid items from the CQs. Based on the bitvector, IOWorker continuously appends slots to the CQs (which will be detailed in Section 6.1). In the other side, Master iterates (using (7) Iterating) on each block in a slot, and fills each record via (8) Filling. Thus, the application can fetch (by (9) Fetching) a record from Master. In this stage, the three CQs are opened at the same time, and will be operated by IOWorker in a round-robin manner. In each round, we will push a fixed number of slots into a CQ. Thus, the readers (driven by (II) Reading) will not be switched frequently during record assembling in Master.\n\nLet us demonstrate how to produce the bitvector and how to deliver the valid bits based on the illustrative ex- ample. In the very beginning, we initialize a bitvector carrying a certain number of “1”s, of which the capacity equals to the cardinality of table “Customer”. Next, the scheduler triggers 1 to apply the filter on “cn”. It only delivers the bits that have their related records satisfying the filter. In the example, as the first record of “Cus- tomer” satisfies the filter, it will deliver the bit to “Order” (i.e., “11”) based on the mapping relationship C → O, and then produces four bits (i.e., “1111”) for “Lineitem” due to O → L. After the filters on “ls” connect with 2 , three bits will be cleared (as “0100” in Figure 7) due to the filtering condition. Based on these bits, the fetching stage produces final results based on the CQs on 3 4 5 .",
+    "blockRange": [
+      221,
+      222
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0059",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.3. Practical Optimizations",
+    "blockRange": [
+      223,
+      223
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "As the key component, IOWorker is used to intensively read for each column. To separate some time-consuming parts (e.g., memory allocation and queue operation) from the I/O reads, we perform the I/O-related workloads based on three dependent phases. Therefore, we can asynchronously feed the computing process of Master by intensively read- ing data blocks for each column in IOWorker.\n\nDriving intensive reads by IOWorker. For purposes of sequential reads, we schedule different workloads inten- sively in IOWorker. We divide the workloads into three phases, denoted as Allocation, Reading and Packing, which are dependent on one another. In each IOWorker, these phases will be evaluated in turn to fill a slot in each round. In Figure 9, Task A needs to read the blocks in File A. The sequential reads in its filtering stage will be performed in two rounds. In the first round, we allocate (by 1 ) a slot with eight pages, such that the sequential blocks #1∼#8 can be read in a batch by 2 . Next, we push this slot to CQ\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_022.png)\n\n\n![image](images/10.1016_j.bdr.2022.100352.chunks/image_023.png)\n\n&ŝůƚĞƌŝŶŐ ƐƚĂŐĞ &ĞƚĐŚŝŶŐƐƚĂŐĞ &ŝůƚĞƌŝŶŐ &ŝůƚĞƌŝŶŐ &ŝůůŝŶŐ <u>&ŝůůŝŶŐ</u> WŽƉ\n\nY\n\nWƵƐŚ\n\n&ŝůƚĞƌŝŶŐ ƐƚĂŐĞ &ĞƚĐŚŝŶŐƐƚĂŐĞ <u>&ŝůƚĞƌŝŶŐ</u> <u>&ŝůƚĞƌŝŶŐ</u> &ŝůůŝŶŐ &ŝůůŝŶŐ WŽƉ\n\nY\n\nWƵƐŚ\n\nůůŽĐĂƚŝŽŶ\t^ůŽƚͲϭ ϭ Ϯ ϯ ϰ ϱ ϲ ϳ ϴ\n\nůůŽĐĂƚŝŽŶ\t^ůŽƚͲϭ ϭ Ϯ ϯ ϰ ϱ ϲ ϳ ϴ\n\ndĂƐŬ\n\n^ĞƋƵĞŶƚŝĂůƌĞĂĚ WƵƐŚ\n\ndĂƐŬ\n\n^ĞƋƵĞŶƚŝĂůƌĞĂĚ WƵƐŚ\n\nůůŽĐĂƚŝŽŶ\t^ůŽƚͲϮ ϵ ϭϬ ϭϭ ϭϮ ϭϯ ϭϰ ϭϱ ϭϲ\n\nůůŽĐĂƚŝŽŶ\t^ůŽƚͲϮ ϵ ϭϬ ϭϭ ϭϮ ϭϯ ϭϰ ϭϱ ϭϲ\n\n^ĞƋƵĞŶƚŝĂůƌĞĂĚ\n\nŝƐŬĨŝůĞůŽĐŬ\n\nŝƐŬ\n\n^ĞƋƵĞŶƚŝĂůƌĞĂĚ",
+    "blockRange": [
+      224,
+      245
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0061",
+    "type": "table",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "\\~\\~&ŝůĞ",
+    "blockRange": [
+      246,
+      246
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0062",
+    "type": "table",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "| ηϵ | ηϭϬ | ηϭϭ | ηϭϮ |\n| --- | --- | --- | --- |\n| ηϭϬϭ | ηϭϬϮ | ηϭϬϯ | ηϭϬϰ |",
+    "blockRange": [
+      247,
+      247
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0063",
+    "type": "table",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "| ηϵ | ηϭϬ | ηϭϭ | ηϭϮ | &ŝůĞ\\~\\~ |\n| --- | --- | --- | --- | --- |\n| ηϭϬϭ | ηϭϬϮ | ηϭϬϯ | ηϭϬϰ |  |\n\n**Figure 9: Intensive read of IOWorkers in two parallel tasks A, B.**",
+    "blockRange": [
+      248,
+      248
+    ],
+    "page": 10,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0064",
+    "type": "text",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "(by 4 ) in the Packing phase. In what follows, we schedule the next round by three phases, e.g., 5 6 7 , to append an- other slot (including blocks #9∼#16) to CQ. We suppose all of the blocks are uncompressed, and will show how to boost decoding in Section 6.3.\n\nTo alleviate alternating among parallel readers on the slow disk, we propose to maintain a lock to serve each of the readers exclusively. To this end, a file lock will be created for a disk, correspondingly. For the readers that intend to read the files on the same disk, the disk file lock should be acquired by one of the readers to be served. As shown in Figure 9, two readers in Task A and B (of which the other phases except for 6 8 are omitted in the figure) respectively read the two files on a same disk. The slot-wise reads, e.g., 2 3 6 8 , can be controlled by the Disk file lock to be performed in two batches, i.e., 2 6 · · · and 3 8 · · · . This strategy can accelerate massive analytic tasks on top of a limited number of hard drives.\n\nThe benefit of asynchronous reads, nevertheless, did not come without a cost. As shown in Figure 8, two main structures (bitvector and CQ) are introduced in the I/O stack. Regarding the space efficiency, we offer two runtime optimizations, as follows.\n\nIn-place deserialization. To guarantee intensive reads and intra-task parallelism, the asynchronous workflow han- dles the items of each column in batch. As demonstrated\n\nin Figure 9, before the Filtering stage (in each task) is com- pletely evaluated, the Fetching stage (the grey ellipses) will not be scheduled. To reduce the memory usage of the (in- memory) objects of each column, in the item-wise filtering,\n\nwe deserialize the items in a binary block one by one. In the Fetching stage, we will fill the columns of each record\n\nby deserializing a fixed number of items, each coming from the latest block of a CQ. If all the pages of a slot have been handled, we call garbage collection (GC) in Master to free the invalid pages. As each item will be directly deserialized from a certain number of bytes within a page, we denote this method as In-place deserialization.\n\nLevel-based bitvector. When we completely eval- uate a filter, a bitvector will be produced to denote the validity of the items. It will introduce a lot of memory\n\noverhead to maintain all the bitvectors in the analysis life- cycle. Instead, we maintain an output bitvector for each level (in a nested schema) in the filtering stage. In eval- uating each of the filters, we resort to an input bitvector, which offers the valid payloads derived from the previous filters. After the evaluation, the valid bits of the pruned results will be merged to the output bitvector. Therefore, the bitvectors that have been associated with the same level will be merged together. If the following filters do not require drilldown, we delete this output bitvector after the payload delivery. For the example given in Figure 8, we need at most two bitvectors in each of the three scheduling stages. The scheduling details are as follows.\n\n1. The filter 1 on “cn” produces an output bitvector (denoted by OBC) at level C, which is used to main- tain the pruning results. It will be delivered to level L (as OBLi).\n2. The filter 2 on “ld” depends on the input bitvector OBLi which is produced in step 1, and will generate an output OBLo to overwrite OBLi.\n3. The fetching stage ( 3 4 5 ) will conduct OBLo for reading, whereas OBLi has been deleted in Step 2.",
+    "blockRange": [
+      249,
+      260
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "5.3. Practical Optimizations",
+      "3. The fetching stage ( 3 4 5 ) will conduct OBLo for reading, whereas OBLi has been deleted in Step 2."
+    ],
+    "text": "Notice that in an analytical task, the input bitvector and output bitvector of a stage will be employed in IOWorker and Master, respectively. The overall memory usage is dominated by the bitvector that is associated with the deepest level. Based on the level-based method, we can reduce the memory overhead of the proposed methods. Given a dataset with 108 records in its deepest level, each consisting of 1KB items, all of the 100GB records will in- troduce a space overhead of 2 × 108/8 bytes, i.e, 25MB.",
+    "blockRange": [
+      261,
+      261
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0066",
+    "type": "text",
+    "breadcrumb": [
+      "5.3. Practical Optimizations"
+    ],
+    "text": "6. Efficient Evaluation Techniques",
+    "blockRange": [
+      262,
+      262
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0067",
+    "type": "text",
+    "breadcrumb": [
+      "5.3. Practical Optimizations",
+      "6. Efficient Evaluation Techniques"
+    ],
+    "text": "In the asynchronous running framework, it is clear that the processing efficiency heavily depends on the availability of the slot in CQs. In the worst case, IOWorker is scheduled in an on-demand manner, such that Master will wait for each slot to be filled. For high-performance processing, we will improve the communication efficiency of CQs. To guaran- tee the computation in Master to be “wait-free”, we will improve the CQ-based software pipeline on the IOWorker side. To accelerate heavyweight decoding, we investigate how to speed up the costly decoding process by introduc- ing multiple threads in IOWorker.",
+    "blockRange": [
+      263,
+      263
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0068",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.1. Threshold-based Control of CQ",
+    "blockRange": [
+      264,
+      264
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0069",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "As presented above, one of the main motivations of the slot-based design is to schedule two executors to respec- tively deal with the analytical and I/O-related workloads. Given a query, the disk reads of IOWorker generally require low background CPU usage. Nevertheless, the computing time in Master can hardly be predicted in an application. For the blocks with few valid items, it will take minor com- puting cost; Otherwise, the computing could be expensive. It might take more time in IOWorker to read some of the\n\nY\n\nͲϭ\n\nWŽƉ\n\nK\n\nKƵƚƉƵƚ\n\n&ŝůƚĞƌŝŶŐ <u>&ŝůƚĞƌŝŶŐ</u> &ŝůƚĞƌŝŶŐ <u>&ŝůƚĞƌŝŶŐ</u>\n\nDĂƐƚĞƌ\n\ndŚƌĞƐŚŽůĚ\n\n/KtŽƌŬĞƌ\n\nWƵƐŚ\n\nWƵƐŚ\t^ĞƋƵĞŶƚŝĂůƌĞĂĚ Ͳϴ\tWƵƐŚ\n\n^ůŽƚͲϭ",
+    "blockRange": [
+      265,
+      277
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0070",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ϭ | Ϯ | ϯ | ϰ | ϱ | ϲ | ϳ | ϴ |\n| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "blockRange": [
+      278,
+      278
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0071",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ϭ\nϭ\nϬ\nϭ",
+    "blockRange": [
+      279,
+      279
+    ],
+    "page": 11,
+    "table": {
+      "rows": 5,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0072",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ͲϮ\nͲϯ",
+    "blockRange": [
+      280,
+      280
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0073",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ĐŶϱ | ĐŶϭ | ĐŶϮ | ĐŶϭ |\n| --- | --- | --- | --- |",
+    "blockRange": [
+      281,
+      281
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0074",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ͳϰ\nͲϱ",
+    "blockRange": [
+      282,
+      282
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0075",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ϰϭ | ϰϮ | ϰϯ | ϰϰ | ϰϱ | ϰϲ | ϰϳ | ϰϴ |\n| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "blockRange": [
+      283,
+      283
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "^ůŽƚͲϲ ůůŽĐĂƚŝŽŶ",
+    "blockRange": [
+      284,
+      284
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0077",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ͳϲ\nͲϳ",
+    "blockRange": [
+      285,
+      285
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0078",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "^ůŽƚͲϳ\n^ůŽƚͲϴ",
+    "blockRange": [
+      286,
+      286
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ηϰϰ",
+    "blockRange": [
+      287,
+      287
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0080",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ηϰϭ | ηϰϮ | ηϰϯ |\n| --- | --- | --- |\n\n**Figure 10: Driving IOWorker by a threshold to fill a set of slots.**",
+    "blockRange": [
+      288,
+      288
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0081",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "blocks compared to the computing time in Master. Let’s demonstrate it by a special example, where only one item in each block is valid in the fetching stage. In this sce- nario, we need to read the block in its entirety, but will take only one-item computing time in Master. If the valid items follow highly unbalanced distribution, we will take more waiting time for the sparse blocks.\n\nTo deal with the blocks that include their valid items in unbalanced distribution, we introduce a threshold-based switch in CQ to fill a series of slots in each round. As shown in Figure 10, we limit the capacity of CQ (denoted as M ) to improve its space efficiency. In each stage, IOWorker iterates over all CQs in round robin, and fills a CQ if its current size is smaller than τ M . Before the slots of a CQ are used up in each round, the other CQs will not be served by IOWorker. Given a threshold τ = 0.75 and capacity limit M = 8, Task A in Figure 10 will be served by IOWorker as long as the current size 5 of CQ is smaller than the limit 0.75×8 = 6. It should be noticed that in the process, the file lock will be held by the IOWorker of Task A during its reading phase. In the figure, IOWorker will read Slots A-6 ∼ A-8 in phase 2 in “one-shot”, and then fill the last three slots by 6 7 8 . Clearly, the larger the threshold of a CQ, the shorter the waiting time of Master and yet the smaller the locking granularity could be. The experiments in Section 8.2 will demonstrate the insensitivity of CQ’s capacity with a size larger than 64.\n\nY WŽƉ\tK>Ž\n\nͲϭ",
+    "blockRange": [
+      289,
+      292
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0082",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "|  | &ŝůƚĞƌŝŶŐ &ŝůƚĞƌŝŶŐ &ŝůƚĞƌŝŶŐ <u>&ŝůƚĞƌŝŶŐ</u> KƵƚƉƵƚ |  |\n| --- | --- | --- |\n|  | ϭ Ϯ | ϴϭ ϴϮ |\n| ^ŬŝƉƉŝŶŐ | Ϭ | Ϭ |\n| ϭ Ϯ ϯ ϰ <u>ϭϲϭ ϭϲϮ ϭϲϯ ϭϲϰ</u> |  | K ƌŝůůĚŽǁŶ |",
+    "blockRange": [
+      293,
+      293
+    ],
+    "page": 11,
+    "table": {
+      "rows": 4,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ϭ\tϬ Ϭ Ϭ Ϭ\n\nK>ŝ\n\n\\~\\~WƵƐŚ\\~\\~\t^ŬŝƉƉŝŶŐ\n\n^ĞƋƵĞŶƚŝĂůƌĞĂĚ\n\nͲϴ\n\nηϰϭ\n\nFigure 11: Asynchronous skipping directed by bitvector OBLi.\n\n^ůŽƚͲϭ",
+    "blockRange": [
+      294,
+      301
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0084",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ϭ | Ϯ | ϯ | ϰ | ϱ | ϲ | ϳ | ϴ |\n| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "blockRange": [
+      302,
+      302
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0085",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ϭ\nϬ\nϭ\nϬ",
+    "blockRange": [
+      303,
+      303
+    ],
+    "page": 11,
+    "table": {
+      "rows": 5,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0086",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ͲϮ\nͲϯ",
+    "blockRange": [
+      304,
+      304
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0087",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| <u>ϭϵϵϰ | ϭϵϵϯ | ϭϵϵϱ | ϭϵϵϭ</u> |\n| --- | --- | --- | --- |",
+    "blockRange": [
+      305,
+      305
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ϭ\n\nϬ",
+    "blockRange": [
+      306,
+      307
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0089",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ͳϰ\nͲϱ",
+    "blockRange": [
+      308,
+      308
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ϭ",
+    "blockRange": [
+      309,
+      309
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0091",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| Ϭ | Ϭ |\n| --- | --- |",
+    "blockRange": [
+      310,
+      310
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0092",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ůůŽĐĂƚŝŽŶ\t^ůŽƚͲϲ",
+    "blockRange": [
+      311,
+      311
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0093",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ϰϮ | ϰϯ | ϰϰ | ϰϱ | ϰϲ | ϰϳ | ϰϴ | ϰϵ |\n| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "blockRange": [
+      312,
+      312
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 8
+    }
+  },
+  {
+    "id": "c0094",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "Ͳϲ\nͲϳ",
+    "blockRange": [
+      313,
+      313
+    ],
+    "page": 11,
+    "table": {
+      "rows": 2,
+      "cols": 1
+    }
+  },
+  {
+    "id": "c0095",
+    "type": "text",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "ηϰϱ",
+    "blockRange": [
+      314,
+      314
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0096",
+    "type": "table",
+    "breadcrumb": [
+      "6.1. Threshold-based Control of CQ"
+    ],
+    "text": "| ηϰϮ | ηϰϯ | ηϰϰ |\n| --- | --- | --- |",
+    "blockRange": [
+      315,
+      315
+    ],
+    "page": 11,
+    "table": {
+      "rows": 1,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0097",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.2. Supporting Skipping Model Efficiently",
+    "blockRange": [
+      316,
+      316
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0098",
+    "type": "text",
+    "breadcrumb": [
+      "6.2. Supporting Skipping Model Efficiently"
+    ],
+    "text": "The skipping model can be integrated in the framework. To this end, we share the input bitvector between IOWorker and Master in each stage, such that the valid items to be processed can be indicated by the bitvector in both sides.\n\nWe illustrate the asynchronous skipping strategy as shown in Figure 11, where a common input bitvector OBLi will be shared by both sides to do filtering on “ld”. As shown in Step 2 in Section 5.3, OBLi is produced by deliv- ering the valid payloads of the first output bitvector OBC (i.e., 1 Drilldown in Figure 11). Suppose each record in level C includes two items in the column in level L (i.e., C →2 L), and each block contains four items. Thus, the four bits in OBC, say OBC[1 − 2], OBC[81 − 82], will be translated to eight bits in OBLi (i.e., OBLi[1 − 4], OBLi[161 − 164]) due to the mapping relationship of C →2 L. The bitvector OBLi is used to drive the subse- quent processes, as follows.\n\n• In Master, the item-wise filtering ( 7 ) will skip ( 6 ) the invalid items denoted by the “0” bits in OBLi.\n\n• In IOWorker, a block will be skipped (e.g., 3 ) if all its four bits (e.g., OBLi[161−164]) are “0” in OBLi. Compared with the operations given in Figure 10, the process in Figure 11 is driven by OBLi. When we read a block by 4 , we need to verify the validity of its items in terms of their corresponding bits in OBLi. We will skip (by 3 ) block #41 as its four items (i.e., the 161st ∼ 164th items) have been denoted as invalid (OBLi[161 − 164]=“0000”). This skipping strategy can be used to save I/O bandwidth in case of highly-selective filters. Asyn- chronously, the operations in Master also depend on OBLi to evaluate the filter on “ld”. It fetches block #1 from Slot A-1, and skip (by 6 ) the first two items because of OBLi[1 − 2] =“00”. Next, it evaluates the filters (by 7 ) on the two items, i.e., “1995” and “1991”, and generates the output bits as OBLo[1 − 4] =“0010” by 8 .",
+    "blockRange": [
+      317,
+      320
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0099",
+    "type": "text",
+    "breadcrumb": [
+      "6.2. Supporting Skipping Model Efficiently",
+      "• In IOWorker, a block will be skipped (e.g., 3 ) if all its four bits (e.g., OBLi[161−164]) are “0” in OBLi. Compared with the operations given in Figure 10, the process in Figure 11 is driven by OBLi. When we read a block by 4 , we need to verify the validity of its items in terms of their corresponding bits in OBLi. We will skip (by 3 ) block #41 as its four items (i.e., the 161st ∼ 164th items) have been denoted as invalid (OBLi[161 − 164]=“0000”). This skipping strategy can be used to save I/O bandwidth in case of highly-selective filters. Asyn- chronously, the operations in Master also depend on OBLi to evaluate the filter on “ld”. It fetches block #1 from Slot A-1, and skip (by 6 ) the first two items because of OBLi[1 − 2] =“00”. Next, it evaluates the filters (by 7 ) on the two items, i.e., “1995” and “1991”, and generates the output bits as OBLo[1 − 4] =“0010” by 8 ."
+    ],
+    "text": "In the process shown above, as Master and IOWorker are asynchronously driven by the CQ-based pipeline, not only invalid items and blocks can be indicated by the input bitvector, but also intra-task parallelism can be evaluated efficiently in case of using small blocks.",
+    "blockRange": [
+      321,
+      321
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0100",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.3. Driving Decoding via Multiple Threads",
+    "blockRange": [
+      322,
+      322
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0101",
+    "type": "text",
+    "breadcrumb": [
+      "6.3. Driving Decoding via Multiple Threads"
+    ],
+    "text": "As shown above, we have presented how to drive an an- alytical task efficiently using two asynchronous executors, such that a separate thread IOWorker can be used to deal with the I/O-related operations. Our basic motivation is to intensively read the valid blocks to guarantee the pro- cessing in Master to be “wait-free”. In many I/O-intensive applications, however, the blocks are compressed using heavyweight coding methods. If we were to decompress the blocks directly in either of the two executors, the de- coding cost might significantly affect the performance. To efficiently support different coding methods, we show how to introduce multiple threads into the framework in a sim- ple way. Our intuition is that as the compressed blocks have similar size, the decoding workloads can be acceler- ated by driving a certain number of threads.\n\nBased on the workflow in Figure 11, we introduce a set of decoding threads to do batched decompression between 4 and 9 . In addition, we maintain a fixed number of threads to decompress the blocks derived from 4 . Given eight blocks {#42 ∼ #49} (as detailed in Slot A-6 in Fig- ure 11) and two decoding threads T1, T2, we divide the blocks into two groups, namely, G1 : {#42 ∼ #45}, G2 : {#46 ∼ #49}. Thus, T1, T2 will decompress the blocks in G1 and G2, respectively. As long as decompression fin- ished, the decoded blocks will be pushed to CQ (similar to 9 ). In doing so, driven by a simple producer-consumer model, the decoding threads can proceed in parallel with the following read in IOWorker.\n\nAlgorithm 1 Key functions of Master and IOWorker threads.\n\n1: function Filtering(S: input query, CQ: concurrent queue) ▷ Master\n\n2: P ← SF , SM\n\n3: Notify IOWorker by bt\t▷ all bits set to “1”\n\n4: do\t▷ filtering and fetching on Master\n\n5: do\t▷ evaluating filters\n\n6:\tClear bits in bt by F\n\n7: while F not empty\n\n8: Iterate to F ′\n\n9: Notify IOWorker with bt\n\n10: Fetch record if b = 1\\| b ∈ bt\n\n11: Replicate bt\t▷ reduce space overhead\n\n12: while CQF not empty\n\n13: end function\n\n14:\n\n15: function ReadAndDecoding(CQ: concurrent queue)\t▷ IOWorker\n\n16: Response for Master\n\n17: do\n\n18: s = \\|bi, bj \\|∣∣ bi, bj ∈ bt ∧ bi = bj = 1\t▷ compute the offset 19: Skip s number of units\n\n20: if disk resident then\n\n21:\tLock file\t▷ locking when necessary\n\n22:\tRead k blocks Bi1,··· ,ik\t▷ k = 10 by default 23:\tUnlock file\t▷ release file lock if acquired\n\n24: end if\n\n25: Decompression\t▷ trigger multiple thread if necessary\n\n26: CQ ← Bi1,··· ,ik\n\n27: while bt not empty\n\n28: end function",
+    "blockRange": [
+      323,
+      351
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0102",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 6.4. Algorithm and Complexity Analyses",
+    "blockRange": [
+      352,
+      352
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0103",
+    "type": "text",
+    "breadcrumb": [
+      "6.4. Algorithm and Complexity Analyses"
+    ],
+    "text": "The main processes are given in Algorithm 1, where two functions respectively present the key steps of Master and IOWorker. They are evaluated on separate threads based on a concurrent queue CQ configured with parametric queue capacity. The algorithm highlights how to pipeline the workloads on both threads based on notifications from Master to IOWorker. In the algorithm, the bitvector is mod- ified by each filter to notify IOWorker by the current valid records.\n\nAs shown in the algorithm, Master initializes the work- flow by generating a plan P (in line 2) composed of the\n\nschema information SP , SM for the two stages. It notify IOWorker by an initial bitvector bt and iteratively apply\n\nthe filtering conditions to the units that have been deliv- ered by concurrent queue. On the other side, IOWorker\n\nasynchronously appends decompressed data blocks (i.e., Bi1,··· ,ik) to the current queue by line 26. Before it reads a batch of blocks, it first decides whether the following blocks carry valid records (as given in line 19) based on the current offset s. It will skip the invalid blocks and de- code the valid ones by line 25. As the CQ is configured with a certain number of in-memory pages, the workflows of Master and IOWorker will be evaluated in a pipelining manner. In other words, during the filtering process given in 6, IOWorker will asynchronously cope with the follow-\n\ning blocks indicated by the previous bitvector (bt). Notice that line 11 replicates the current bitvector (bt) to support the following modifications, while the old version of bt has\n\nbeen forwarded to IOWorker (by line 8) for skipping.\n\nIn the algorithm, the bit-wise bitvector will be reused\n\nby different batching processes, such that the total space overhead mainly depends on the capacity of concurrent queue. The space complexity can be controlled by the capacity \\|Q\\|, which is much smaller the space complexity O(N ) of CORES. In addition, the bitvector will be changed\n\niteratively across multiple filters, thus the time complexity of both filtering and skipping is O(N ). In contrast, CORES needs to merge its bitsets, which may result in the merging complexity by O(f N ) (where the amplification factor f\n\ndepends on the cardinality of data units).",
+    "blockRange": [
+      353,
+      363
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0104",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 7. Implementation Details",
+    "blockRange": [
+      364,
+      364
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0105",
+    "type": "text",
+    "breadcrumb": [
+      "7. Implementation Details"
+    ],
+    "text": "We have implemented the proposed strategy via 4323 lines of Java codes to make it a standalone storage engine [25]. As a columnar storage supporting filtering-pushdown in nested schema, it triggers user requests based on JSON-like query such that the engine can extract valid payloads based on the embedded filtering conditions.\n\nMetadata management. To reduce the memory overhead, we provide a read interface by introducing JSON-like query conditions. In our implementation, we only ex- tract the metadata for the blocks belonging to the query-declared columns. We found that this change simplified\n\nthe query initialization, especially when a small block size is configured for a complex schema. We can avoid a large amount of unnecessary overhead for the useless blocks.\n\nBitvector maintenance. A major source of over- heads in CORES is maintaining at least one bitset for each of the query-declared columns. Given a complex query, this may result in a dozen of bitsets. As we evaluate fil- tering on each column in its entirety, the size of bitvector could be extremely large. Thus, we organize the bitvectors in terms of the data schema and the query pattern. In each level of a schema, we generate only one output bitvector if a column in this level has been declared in the query.",
+    "blockRange": [
+      365,
+      368
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0106",
+    "type": "table",
+    "breadcrumb": [
+      "7. Implementation Details"
+    ],
+    "text": "|  |  | Table 4: Two nested datasets, counting the levels progressively. |  |  |  |  |  | Table 6: Platforms (SR/s denotes IO bandwidth). |  |  |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n|  | Dataset Record #/Level | Size |  | #P Format | Disk | SR/s | CPUs |  | #T Freq. | Memory |\n|  |  | COL 9 × 10 × 4 × 107 568GB 32 TEXT |  |  |  |  |  | HDD 230MB E7-4830 56 2.0GHz 32GB |  |  |\n| PPSL | 1.2 × 4 × 7.5 × 108 |  | 545GB 32 | TEXT | SSDs | 1.8GB | E5-2630 | 40 |  | 2.2GHz 128GB |",
+    "blockRange": [
+      369,
+      369
+    ],
+    "page": 13,
+    "table": {
+      "rows": 4,
+      "cols": 11
+    }
+  },
+  {
+    "id": "c0107",
+    "type": "table",
+    "breadcrumb": [
+      "7. Implementation Details"
+    ],
+    "text": "|  |  |  | Table 5: Total selectivity (τ ) of the queries in TPCH. |  |  |\n| --- | --- | --- | --- | --- | --- |\n|  | Query Q-01 | Q-03 | Q-07 | Q-10 | Q-15 |\n| τ | 97% | 0.5% | 2% Query MQ06 MQ14 MQ17 MQ19 MQ20 | 1.8% | 3.8% |\n| τ | 0.6% | 1.2% | 0.1% Management of thread pool. Our main contri- | 0.003% | 0.13% |",
+    "blockRange": [
+      370,
+      370
+    ],
+    "page": 13,
+    "table": {
+      "rows": 4,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0108",
+    "type": "text",
+    "breadcrumb": [
+      "7. Implementation Details"
+    ],
+    "text": "bution is to implement the I/O stack using a particular thread pool. We offer a method trigger, which is called\n\nby the reading interfaces, such as filter and createSchema. Thus, we can transparently support the asynchronous skip- ping strategy in the filter-and-aggregate query. Based on the thread pool, IOWorker will feed Master (through CQ) by evaluating skippingRead method asynchronously. For some heavyweight coding methods, aioDec can be used to invoke the decoding threads by the user configuration.",
+    "blockRange": [
+      371,
+      372
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0109",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8. Experimental Evaluations",
+    "blockRange": [
+      373,
+      373
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0110",
+    "type": "text",
+    "breadcrumb": [
+      "8. Experimental Evaluations"
+    ],
+    "text": "We conduct the experiments on two groups of workloads, which are derived from TPCH benchmark [56]. The first one, called COL, is generated by three tables of TPCH, of which the main components have been presented in Section 3.2. To measure the efficiency of the proposed methods, we also introduce the modified queries adopted\n\nby [11]. We execute these variant-threshold queries using another nested schema, i.e., PPSL, to measure the skipping effectiveness of the proposed asynchronous I/O stack. In the following, we denote the queries on COL as Q-01, Q- 03, Q-07, Q-10 and Q-15, and call the modified queries on PPSL by MQ-06, MQ-14, MQ-17, MQ-19 and MQ-20 to highlight their changes on the original query conditions in the TPCH benchmark.\n\nThe selectivity2 of these queries is detailed in Table 5. These representative queries3 are chosen from all of the 22 example queries in the TPCH benchmark. We measure the asynchronous I/O stack in comparison with CORES, and denote our asynchronous version as CORES∗4. We also compare them with three competitors, i.e., Avro/Trevni-\n\n1.9 [45] and Parquet-1.6 [53]. We evaluate Avro and Trevni based on their default block size (64KB), and adopt medium (64KB) and large (1MB) block size in Parquet, which are denoted by Parquet and ParqLB, respectively.\n\nWe evaluate all of the experiments on two Linux servers, of which the hardware configurations are shown in Table 6. The experiments focus on the filter-and-aggregate query with variant selectivity. The first server with HDD will be used to measure the benefits of the I/O stack in case of\n\n2Table 5 shows standard selectivity of the queries in TPCH.\n\n3Most of the queries need post-processing in aggregate stage, which will be counted as part of the aggregate cost.\n\n4The implementations will be available as an open source project.\n\nI/O-bounded workloads. The second server contains four Samsung 850 SSDs, which will be used to measure the multi-thread decoding efficiency.",
+    "blockRange": [
+      374,
+      382
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0111",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8.1. Space Usage and Bulk Loading Costs",
+    "blockRange": [
+      383,
+      383
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0112",
+    "type": "text",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "The first experiment evaluates the space usage and load- ing costs of different columnar storages. We conduct the row-based storage, i.e., Avro, for comparison purposes. We translate the records to two groups of JSON-based datasets, and then measure the loading time of the stor- ages using at most 32 tasks on SSDs platform. The results are given in Table 7, where “Def.” denotes Deflate [58]. We highlight the winners of five columnar storages in the table.\n\nTable 7: Storage and loading (T)ime using at most 32 tasks.\n\nDataset\tCOL\tPPSL\n\nSystem Raw T(s) Def. T(s) Raw T(s) Def. T(s)",
+    "blockRange": [
+      384,
+      387
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0113",
+    "type": "table",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "| Avro | 478 | 557 | 181 | 980.6 | 394 | 583 | 169 | 1012 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Trevni | 478 | 3711 | 131 | 15021 | 391 | 3989 | 118 | 17786 |",
+    "blockRange": [
+      388,
+      388
+    ],
+    "page": 13,
+    "table": {
+      "rows": 2,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0114",
+    "type": "table",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "| Parquet | 474 | 723 | 193 | 6102 | 339 | 750 | 164 | 6542 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| ParqLB | 325 | 671 | 132 | 3576 | 207 | 693 | 120 | 4018 |",
+    "blockRange": [
+      389,
+      389
+    ],
+    "page": 13,
+    "table": {
+      "rows": 2,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0115",
+    "type": "table",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "| CORES | 571 | 694 | 210 | 1917 | 538 | 720 | 197 | 2219 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| CORES∗ | 571 | 647 | 210 | 1810 | 538 | 677 | 197 | 2176 |",
+    "blockRange": [
+      390,
+      390
+    ],
+    "page": 13,
+    "table": {
+      "rows": 2,
+      "cols": 9
+    }
+  },
+  {
+    "id": "c0116",
+    "type": "text",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "It is clear that the row-based storage Avro always offers the smallest loading costs due to its in-place record serial- ization. In the column-based competitors, Trevni provides the highest compression ratio (by Deflate) as it always truncates the fixed-length items, e.g., long and integer. Based on these truncated items, however, we cannot di- rectly jump to the desired position for a given skipping step [11]. To efficiently remove unnecessary items, we evaluate CORES(∗) without introducing truncations. As shown in the table, the space usage of CORES(∗) is on average 40% larger than that of Trevni. As Parquet com- presses large blocks by default, the Raw size of ParqLB is significantly smaller than others.\n\nBased on the asynchronous I/O stack (without decod- ing threads), the loading time of CORES∗ is slightly smaller (by 6%) than that of CORES. Since Trevni needs to load all of the records (in each partition it needs at leat 20GB memory) into memory, we restrict the number of loading threads due to the limited memory (128GB). In the load- ing experiment, we conduct four tasks on Trevni, which results in more than 7X and 5X loading time compared to CORES∗ and Parquet, both are evaluated in parallel by 32 loading tasks.\n\nDiscussions. In experiments, the block sizes of Trevni and ParqLB are much larger than others, such that their compression ratios are relatively smaller as much more due to significantly more duplicated values in each data block.",
+    "blockRange": [
+      391,
+      393
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0117",
+    "type": "table",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "<table>\n<tr><th rowspan=\"3\">80<br>60<br>40 MQ-06 MQ-14 I/O size (GB) 20 MQ-17 MQ-19 MQ-20</th><th rowspan=\"4\">180<br>160<br>140<br>120<br>100<br>I/O throughput (MB/s)<br>80<br>4</th><th>SSD-Raw SSD-Def HDD-Raw HDD-Def</th><th rowspan=\"3\"></th><th rowspan=\"4\">1.5<br>3×<br>1<br>0.5<br>Running time (s) 10<br>0<br>4</th><th>SSD-Raw SSD-Def HDD-Raw HDD-Def</th></tr>\n<tr><td colspan=\"2\" rowspan=\"2\"></td><td rowspan=\"2\"></td></tr>\n<tr></tr>\n<tr><td>0<br>4 16 64 256 1024<br>Block size (KB)</td><td colspan=\"2\">16 64 256 1024<br>Block size (KB)</td><td>16 64 256<br>Block size (KB)</td></tr>\n</table>",
+    "blockRange": [
+      394,
+      394
+    ],
+    "page": 14,
+    "table": {
+      "rows": 4,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0118",
+    "type": "text",
+    "breadcrumb": [
+      "8.1. Space Usage and Bulk Loading Costs"
+    ],
+    "text": "1024\n\n(a) I/O size per query. (b) Average throughput. (c) Average runtime.\n\nFigure 12: PPSL query performance by varying block size.\n\nAlthough CORES, Avro and Parquet also conduct their block sizes by 64KB, their massive mapping structures will increase the space overhead especially in the cases of using hierarchical schemas. As for the time complexity, as the original datasets are organized as records, the loading effi- ciency of Avro outperforms others due to its row-oriented methods. In all five columnar storages, Trevni takes much more loading time because it needs to maintain extremely large in-memory mapping structures. As each single file\n\nis larger than 10GB, probing against millions of records could introduce heavy computing overhead. Similar prob- lems also affect the efficiency of Parquet, of which the Repli- cation Level needs costly correlation across different levels in a nested schema. As shown in Figure 4, the mapping structures of CORES(∗) can be generated by sequentially scanning the records. Thus, their loading performance is superior to all other columnar storages in different coding methods.",
+    "blockRange": [
+      395,
+      399
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0119",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8.2. Effects of Parametric Configurations",
+    "blockRange": [
+      400,
+      400
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0120",
+    "type": "text",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "We measure the I/O stack by executing the variant-selectivity workloads with single task. Based on different block size,\n\nwe first evaluate CORES∗ using five PPSL-related queries. Then, we choose a small block size (4KB) to investigate the effect of selectivity and CQ capacity.\n\nBlock size. As for the effect of block size, we evalu- ate five variant-selectivity queries (i.e., MQ-06∼MQ-20) on the platforms with both HDD and SSDs, using two coding methods (i.e., Raw and Def.5). By varying the block size,\n\nwe measure three average metrics, including I/O size, I/O throughput and running time6, as shown in Figure 12.\n\nIt should be mentioned that for a small selectivity value, the ratio of valid blocks (that have at least valid record) in- creases reversely with the number of blocks. If we conduct larger block size, more data blocks will be maintained by the storage engine, such that more valid blocks will be read for a given query. In other words, the higher of a parame- ter for the block size, the lower probability of the skipping volume could be. As shown in Figure 12a, the block size significantly affects the I/O size in these queries. In the experiments in Figure 3, we observed that smaller block size can benefit the skipping strategy in highly-selective queries. From Figure 12a, we found that this benefit is much more significant on the multiple filters (MQ-17∼MQ-\n\n5In the following, we introduce four decoding threads for Deflate. 6We clear memory by “echo 3 > /proc/sys/vm/drop caches”, and measure the runtime by running a query on all of the 32 partitions.",
+    "blockRange": [
+      401,
+      406
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0121",
+    "type": "table",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "<table>\n<tr><th colspan=\"5\"></th></tr>\n<tr><td rowspan=\"5\">2000<br>1500<br>1000<br>500<br>0 10-1</td><td></td><td></td><td colspan=\"2\">SSD-Raw SSD-Def HDD-Raw HDD-Def</td></tr>\n<tr><td></td><td></td><td colspan=\"2\"></td></tr>\n<tr><td></td><td></td><td colspan=\"2\"></td></tr>\n<tr><td></td><td></td><td colspan=\"2\"></td></tr>\n<tr><td colspan=\"2\">10-2 10-3 Selectivity</td><td colspan=\"2\">10-4 10-5</td></tr>\n<tr><td colspan=\"3\">(a) Overlapping time of MQ17.<br>250</td><td colspan=\"2\"></td></tr>\n<tr><td rowspan=\"4\">200<br>150<br>100<br>Pop time (s)<br>50<br>0<br>4</td><td colspan=\"2\" rowspan=\"3\"></td><td>SSD-Raw SSD-Def HDD-Raw HDD-Def</td><td rowspan=\"4\">4</td></tr>\n<tr><td rowspan=\"2\"></td></tr>\n<tr></tr>\n<tr><td colspan=\"3\">16 64 256 1024<br>Blocks per slot</td></tr>\n</table>",
+    "blockRange": [
+      407,
+      407
+    ],
+    "page": 14,
+    "table": {
+      "rows": 11,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0122",
+    "type": "table",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "<table>\n<tr><th colspan=\"4\">1800 SSD-Raw</th></tr>\n<tr><td rowspan=\"5\">1600<br>1400<br>1200<br>1000<br>800<br>600<br>Running time (s) 400<br>200<br>0<br>10</td><td></td><td></td><td>SSD-Def HDD-Raw HDD-Def</td></tr>\n<tr><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td></tr>\n<tr><td colspan=\"2\">-1 10-2 10-3<br>Selectivity</td><td>10-4 10-5</td></tr>\n<tr><td colspan=\"3\">(b) Overlapping time of MQ19. Master and<br>250</td><td>IOWorker).</td></tr>\n<tr><td rowspan=\"4\">200<br>150<br>100<br>Pop time (s)<br>50<br>0<br>4</td><td colspan=\"2\" rowspan=\"4\">16 64<br>Blocks per slot</td><td>SSD-Raw SSD-Def HDD-Raw HDD-Def</td></tr>\n<tr><td rowspan=\"2\"></td></tr>\n<tr></tr>\n<tr><td>256 1024</td></tr>\n</table>",
+    "blockRange": [
+      408,
+      408
+    ],
+    "page": 14,
+    "table": {
+      "rows": 11,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0123",
+    "type": "text",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "Running time (s)\n\nFigure 13: Costs within I/O stack (the middle part in each bin denotes the overlapping time of\n\n4\n\n(a) MQ-17 with variant slot length. (b) MQ-19 with variant slot length.\n\nFigure 14: Pop time of two queries based on variant slot length.\n\n20 have at least two filters). The results in Figure 12b say that, the I/O throughput on the proposed asynchronous I/O stack slightly decreases (by at most 25% on SSDs) when we reduce the block size from 1MB to 4KB. Thus, in Figure 12c, the running time with 4KB blocks is on average 34% smaller than that of 1MB blocks.\n\nSelectivity. Using the block size of 4KB, we detail the runtime of two multi-filter queries, i.e., MQ-17, MQ-19, to analyze the asynchronous behavior of the I/O stack. We vary the selectivity of each query, and plot the runtime of Master and IOWorker. To denote the overlapping run- time between both sides, we divide the runtime into three parts, and plot them in Figure 13. The middle part gives the overlapping time, which can be counted in the (bot- tom) Pop time and the (top) computing time. In the ex- periments, we conduct 16 slots (each including 256 blocks) with a threshold 15 in each CQ.\n\nIt is clear that in all of the experiments, the overlapping time on average takes 60% of the total runtime. It means that, we can save about 37.5% (i.e., 60%/(100% + 60%)) of the runtime by introducing IOWorker to asynchronously feed the computing workloads in Master. In the software pipeline, the waiting time of Master depends on the speed of the underlying I/O operations. In Figures 13a and 13b, due to costly decoding and slow HDD, the Pop time (in the bottom) of HDD-Def is relatively larger than others.\n\nLength of slot. It has been revealed that the capacity of CQ also affects the I/O performance. As shown above, we obtain 37.5% total improvement at the cost of 16MB memory overhead (16 slots×256 blocks×4KB). To measure its effect on I/O performance, we configure a fixed number of slots (by 16) in each CQ, and vary the number of the blocks in each slot. We evaluate the queries using their standard selectivity. Figure 14 gives the Pop time with different length.\n\nIn Figure 14, we observe a minimal Pop time (at about 256) in each of the curve. A small slot length will re- duce the granularity of Push/Pop, such that the frequent contention between IOWorker and Master may significantly affect the performance of CQ. As shown in the figures, the result on the smallest length (i.e., 4 blocks per slot) is on average 4× slower than the best result. With the increase of slot length, the time of filling each slot will in- crease. Thus, the Pop time increases as long as the slot length is larger than 1024.\n\n7000\n\nAvro\n\n6000 Trev 5000 Parquet ParqLB 4000 CORES CORES\\* 3000 2000\n\nRunning time (s)1000\n\n0\n\n1 2 3 4 5\n\nTask number (#)\n\n(b) Runtime of Q03.\n\n7000\n\nAvro\n\n6000 Trev 5000 Parquet ParqLB 4000 CORES CORES\\* 3000 2000\n\nRunning time (s)1000\n\n0\n\n1 2 3 4 5\n\nTask number (#)\n\n(d) Runtime of Q10.\n\nAvro",
+    "blockRange": [
+      409,
+      435
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0124",
+    "type": "table",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "<table>\n<tr><th>300</th><th>Trev Parquet</th></tr>\n<tr><td colspan=\"2\">ParqLB</td></tr>\n<tr><td>200</td><td>CORES CORES*</td></tr>\n<tr><td colspan=\"2\">100</td></tr>\n</table>",
+    "blockRange": [
+      436,
+      436
+    ],
+    "page": 15,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0125",
+    "type": "text",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "I/O throughput (MB/s) 0\n\n1 2 3 4 5 6 7 8\n\nTask number (#)\n\n(e) Runtime of Q15.\t(f) Average I/O throughput.",
+    "blockRange": [
+      437,
+      440
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0126",
+    "type": "table",
+    "breadcrumb": [
+      "8.2. Effects of Parametric Configurations"
+    ],
+    "text": "**Figure 15: Performance comparison by increasing task on HDD.**\n\n<table>\n<tr><th rowspan=\"5\">7000<br>6000<br>5000<br>4000<br>3000<br>2000<br>Running time (s) 1000<br>0</th><th></th><th></th><th colspan=\"3\">Avro Trev</th></tr>\n<tr><td></td><td></td><td></td><td>Parquet ParqLB CORES CORES*</td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td>1</td><td>2<br>Task number (#)</td><td>3</td><td>4</td><td>5</td></tr>\n<tr><td></td><td>(a)</td><td>Runtime of Q01.</td><td></td><td></td><td></td></tr>\n<tr><td rowspan=\"5\">7000<br>6000<br>5000<br>4000<br>3000<br>2000<br>Running time (s) 1000<br>0</td><td></td><td></td><td></td><td rowspan=\"2\">Avro Trev Parquet ParqLB CORES CORES*</td><td rowspan=\"2\"></td></tr>\n<tr><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td>1</td><td>2<br>Task number (#)</td><td>3</td><td>4</td><td>5</td></tr>\n<tr><td></td><td>(c)</td><td>Runtime of Q07.</td><td></td><td></td><td></td></tr>\n<tr><td rowspan=\"5\">7000<br>6000<br>5000<br>4000<br>3000<br>2000<br>Running time (s) 1000<br>0</td><td></td><td></td><td></td><td rowspan=\"2\">Avro Trev Parquet ParqLB CORES CORES*</td><td rowspan=\"2\"></td></tr>\n<tr><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td></td><td></td><td></td><td></td><td></td></tr>\n<tr><td colspan=\"5\">1 2 3 4 5<br>Task number (#)</td></tr>\n</table>",
+    "blockRange": [
+      441,
+      441
+    ],
+    "page": 15,
+    "table": {
+      "rows": 17,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0127",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 8.3. Comparison with the State of the Art",
+    "blockRange": [
+      442,
+      442
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0128",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "In the previous section, we have evaluated the proposed I/O stack using highly-selective queries. We will com- pare it with five state-of-the-art columnar storages using five COL queries, each of which has its selectivity larger than 0.5%. We conduct the experiments using compressed records based on two platforms. The queries will be eval- uated by different number of tasks, each feeding the query by a certain number of partitions. We uniformly dispatch 32 partitions, and measure the runtime by the latest one. Performance on HDD. The runtime of the five queries are given in Figures 15a∼15e. The I/O behaviors of the storages can be referred to Figure 15f, each consisting of the average I/O throughput when we evaluate the parallel tasks. From the results, we observe that the runtime of Avro, Trevni and Parquet gradually increases (by at most 90%) when we increase the tasks. From Section 3.2, we know that due to the disk seeks in the cases of using multiple readers based on small blocks (64KB), the on-demand read of these storages offers poor scalability on HDD. Clearly, in all competitors, only CORES(∗) could fully exploit the I/O bandwidth of HDD.\n\nTable 8: Average I/O volume (in GB) and I/O counts by run- ning TPCH queries based on snappy coding method.",
+    "blockRange": [
+      443,
+      444
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0129",
+    "type": "table",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "| GB/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Parquet | 49 | 54 | 39 | 54 | 54 | 45 | 44 | 45 | 49 | 56 |\n| Trev | 54 | 58 | 35 | 62 | 58 | 48 | 47 | 48 | 54 | 62 |\n| CORES | 53 | 37 | 24 | 41 | 47 | 37 | 35 | 37 | 43 | 51 |\n| CORES∗ | 40 | 28 | 19 | 22 | 32 | 24 | 18 | 17 | 24 | 23 |\n| 105/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| Parquet | 18 | 20 | 15 | 21 | 21 | 16 | 16 | 16 | 18 | 21 |\n| Trev | 9.7 | 10 | 7.8 | 12 | 10 | 8.6 | 8.3 | 8.6 | 9.8 | 12 |\n| CORES | 9.5 | 7.3 | 5.5 | 8.7 | 8.4 | 7.5 | 7.4 | 7.5 | 8.5 | 9.2 |\n| CORES∗ | 8.6 | 4.5 | 3.7 | 3.6 | 6.8 | 3.7 | 3.9 | 4.1 | 5.3 | 5.2 |",
+    "blockRange": [
+      445,
+      445
+    ],
+    "page": 15,
+    "table": {
+      "rows": 10,
+      "cols": 11
+    }
+  },
+  {
+    "id": "c0130",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "Table 9: Average I/O volume (in GB) and I/O counts by run- ning TPCH queries based on deflate coding method.",
+    "blockRange": [
+      446,
+      446
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0131",
+    "type": "table",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "| GB/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Parquet | 37 | 39 | 31 | 39 | 39 | 36 | 35 | 36 | 37 | 40 |\n| Trev | 39 | 41 | 25 | 41 | 40 | 40 | 40 | 40 | 41 | 43 |\n| CORES | 38 | 28 | 18 | 26 | 32 | 31 | 27 | 28 | 30 | 35 |\n| CORES∗ | 29 | 17 | 14 | 16 | 24 | 19 | 13 | 13 | 16 | 15 |\n| 105/Q | 01 | 03 | 06 | 07 | 10 | 14 | 15 | 17 | 19 | 20 |\n| Parquet | 20 | 21 | 17 | 22 | 21 | 17 | 15 | 16 | 17 | 20 |\n| Trev | 9.4 | 9.7 | 7.9 | 12 | 11 | 8.7 | 8.6 | 8.8 | 10 | 12 |\n| CORES | 9.5 | 7.6 | 5.8 | 8.3 | 8.1 | 7.7 | 7.8 | 8.0 | 8.3 | 9.5 |\n| CORES∗ | 7.1 | 4.1 | 3.3 | 3.2 | 5.3 | 3.3 | 3.1 | 3.4 | 4.3 | 4.5 |",
+    "blockRange": [
+      447,
+      447
+    ],
+    "page": 15,
+    "table": {
+      "rows": 10,
+      "cols": 11
+    }
+  },
+  {
+    "id": "c0132",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "The above degradation disappears in using larger block size (e.g., 1MB in ParqLB and 256KB in CORES) or asyn- chronous I/O strategy (i.e., CORES∗). When the selectiv- ity is extremely low (97% of Q-01), as shown in Figure 15a, CORES∗ is slightly (about 2%) better than CORES on sin- gle task, and outperforms the latter by 130% on five tasks. For higher selectivity in queries Q-03∼Q-15, as given in Figures 15b∼15e, the asynchronous scheduling and par- allel decoding strategies of CORES∗ on average provide 110% (and 70%) improvement compared to CORES (and ParqLB). Notice that the I/O bottleneck appears if we use more than two tasks on CORES∗, such that the limited bandwidth hinders the improvement. In Figure 15f, al- though the I/O throughput of CORES∗ steadily increases when we increase the tasks, it takes more than 80% of the I/O bandwidth (184MB/s) when we use more than two tasks. In contrast, ParqLB provides better scalability due to its smaller storage size (in Table 7).\n\nAnalysis on intensive reads. The I/O characters are detailed in Figure 16, where the I/O throughput of two queries are traced to characterize different storages. Let us compare Figure 16b and 16a. It is obvious that the two main stages of CORES∗, i.e., Filtering (bounded by stamp 9 in Figure 16a and stamp 16 in Figure 16b) and Aggregate, run out of the I/O bandwidth by single task (in Figure 16a by Filtering) and two tasks (in Figure 16b by Aggregate), respectively. The results of Q-03 (given in Figures 16d\n\n200\n100\nI/O throughput (MB/s) 0\n5 10 15 20 25\nTime stamp (3 seconds)\n\nTrev\n\nParqLB\n\nCORES\n\nCORES\\*\n\n200\n\n30\n\n(a) Evaluating Q01 by one task.\n\n100\n\nTrev\n\nParqLB\n\nCORES\n\nI/O throughput (MB/s) 0 CORES\\*\n\n5 10 15 20 25 30\n\nTime stamp (3 seconds)\n\n(b) Evaluating Q01 by two tasks.\n\n200\n\n100\n\nTrev\n\nParqLB\n\nCORES\n\nI/O throughput (MB/s) 0 CORES\\*\n\n2 4 6 8 10 12\n\nTime stamp (3 seconds)\n\n(c) Evaluating Q03 by one task.\n\n200\n\n100\n\nTrev\n\nParqLB\n\nCORES\n\nI/O throughput (MB/s) 0 CORES\\*\n\n5 10 15 20 25 30\n\nTime stamp (3 seconds)\n\n(d) Evaluating Q03 by two tasks.\n\nFigure 16: I/O throughput of different columnar storages, where Q-01 and Q-03 are evaluated by one and two tasks, respectively.\n\nAvro\nTrev\nParquet\nParqLB\nCORES\nCORES\\*",
+    "blockRange": [
+      448,
+      485
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0133",
+    "type": "table",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "| 7000 | 7000 | 7000 |\n| --- | --- | --- |\n| 6000 | 6000 | 6000 |\n| 5000 | 5000 | 5000 |\n| 4000 | 4000 | 4000 |\n| 3000 | 3000 | 3000 |\n| 2000 | 2000 | 2000 |\n| Running time (s) 1000 | Running time (s) 1000 | Running time (s)1000 |\n| 0 | 0 | 0 |\n| 1 2 4 8 16 | 1 2 4 8 16 | 1 2 |\n| Task number (#) | Task number (#) (a) Runtime of Q01. (b) Runtime of Q03. (c) |  |",
+    "blockRange": [
+      486,
+      486
+    ],
+    "page": 16,
+    "table": {
+      "rows": 10,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0134",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "Avro\nTrev\nParquet\nParqLB\nCORES\nCORES\\*\n\nAvro\nTrev\nParquet\nParqLB\nCORES\nCORES\\*",
+    "blockRange": [
+      487,
+      488
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0135",
+    "type": "table",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "| 7000 | 7000 |\n| --- | --- |\n| 6000 | 6000 |\n| 5000 | 5000 |\n| 4000 | 4000 |\n| 3000 | 3000 |\n| 2000 | 2000 |\n| Running time (s) 1000 | Running time (s) 1000 |\n| 0 | 0 |\n| 4 8 16 | 1 2 4 8 16 1 2 4 8 16 |\n| Task number (#) | Task number (#) |\n| (d) Runtime of Q10. | (e) Runtime of Q15. |",
+    "blockRange": [
+      489,
+      489
+    ],
+    "page": 16,
+    "table": {
+      "rows": 11,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0136",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art"
+    ],
+    "text": "Avro\nTrev\nParquet\nParqLB\nCORES\nCORES\\*\n\nAvro\nTrev\nParquet\nParqLB\nCORES\nCORES\\*\n\nTask number (#)\n\nRuntime of Q07.\n\nFigure 17: Comparison with SSDs, where six COL queries are respectively evaluated on different storages with increasing task.\n\nand 16c) show that filtering-pushdown can speed up in-memory operations due to higher selectivity, which makes CORES∗ substantially depend on I/O bandwidth.\n\nPerformance on SSDs. Based on the SSDs platform, we reevaluate the workloads and compare the six storages. We conduct more (by 16) tasks and provide the results as shown in Figure 17. As shown in the figures, all the storages benefit from the random-access-friendly SSDs, re- sulting in significant speedup in increasing tasks. For the (almost) non-skipping requirement of Q-01, CORES∗ is on average 0.3X better than its baseline CORES. It is 0.1X and 0.5X better than Trevni and ParqLB, respectively. The improvement is much more significant in the cases of us- ing highly-selective filters. As given in Figures 17b∼17e, CORES∗ offers 1.7X improvement compared to CORES, and on average outperforms Trevni, ParqLB and Parquet by a factor of 3.9X, 7.3X and 12.7X. This superiority, as shown in Figure 17b, is more remarkable in higher selec- tivity.\n\nAnalyses based on block-wise tracing results. To measure the benefits of skipping strategy with small block size, we trace the IOs during each query and record the I/O volume and counts based on different coding meth- ods. Figures 8 and 9 present the results using two different coding methods. Interestingly, although the I/O metrics of CORES is slightly better than Trevni and Parquet, the performance results (e.g., Q03 and Q15) of the former sig- nificantly outperforms that of the latter (as shown in Fig- ures 16/17). This is because of the reduced assembly costs of CORES, which improve its total performance in the per- spectives of both I/O and in-memory operations. As for the comparison between CORES and CORES∗, it is clear that the small block size of CORES∗ on average eliminates 37% of the I/O size of CORES. In addition, as CORES∗ introduces batching reads, it reduce half of the I/O counts compared to CORES especially when fine-grained coding method (e.g., the deflate coding shown in Table 9) is con- ducted on large-scale datasets. The results are consistent\n\non both single-task and multi-task contexts, as the batch- ing reads in the latter case will be enforced as serial due to our proposed file locking method.\n\nSummary. The final results revealed that the asyn- chronous skipping strategy can support intensive I/O read and efficient filtering-pushdown. It is insensitive to the configuration of block size, and can benefit both the highly- selective queries and the non-skipping use cases. The ex- periments on variant-selectivity workloads demonstrated that it can reduce about 37.5% of the runtime based on the software pipeline with 16MB memory overhead (per level) of CQ. The results also showed that it requires a moderate slot length with about 256 blocks per slot. The experi- ments on HDD showed that our implementation CORES∗ outperformed its baseline CORES by 1.1X. It was 1.7X (3.9X, 7.3X and 12.7X) better than CORES (Trevni, Par- qLB and Parquet) on random-access-friendly devices.\n\n9. Conclusions",
+    "blockRange": [
+      490,
+      500
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0137",
+    "type": "text",
+    "breadcrumb": [
+      "8.3. Comparison with the State of the Art",
+      "9. Conclusions"
+    ],
+    "text": "In this paper, an asynchronous skipping strategy is pro- posed to handle the bottleneck of traditional record-wise assembly methods. To efficiently generate qualified records, we presented an asynchronous skipping strategy to speed up filtering and decoding in the column-based storage. We have implemented a software pipeline by introducing an asynchronous I/O stack in an open source columnar stor- age. We show how to intensively read the sequential blocks of each field, and how to eliminate the invalid payloads based on filtering-pushdown with a linear time complex- ity. The experimental results showed that the proposed strategy significantly outperformed its competitors in the context of data compression, especially when a query is composed of highly-selective filters in analytical workloads.",
+    "blockRange": [
+      501,
+      501
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0138",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Acknowledgment",
+    "blockRange": [
+      502,
+      502
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0139",
+    "type": "text",
+    "breadcrumb": [
+      "Acknowledgment"
+    ],
+    "text": "This research was sponsored by the National High Technol- ogy Research and Development Program of China, grant 2017YFC08038; the National Science Foundation of China,\n\ngrant 61572373 and 60903035. Besides the reviewers, we would also thank High Performance Computing Center of Wuhan University and Information Center of Pengcheng Laboratory.\n\nReferences\n\n[1] A. Ailamaki, D. J. Dewitt, M. D. Hill, Data page layouts for re- lational databases on deep memory hierarchies, Springer-Verlag New York, Inc., 2002.\n\n[2] M. Vermeij, W. Quak, M. Kersten, N. Nes, Monetdb, a novel spatial column-store dbms, in: In Academic Proceedings of the 2008 Free and Open Source for Geospatial (FOSS4G) Confer- ence, OSGeo, 2008.\n\n[3] M. H. Scholl, H.-B. Paul, H.-J. Schek, Supporting flat relations by a nested relational kernel, in: VLDB, 1987, pp. 137–146.\n\n[4] H. B. Paul, H. J. Schek, M. H. Scholl, Architecture and imple- mentation of the darmstadt database kernel system, in: ACM SIGMOD, 1987, pp. 196–207.\n\n[5] B. Behzad, S. Byna, M. Snir, Pattern-driven parallel i/o tuning, in: Proceedings of the 10th Parallel Data Storage Workshop, 2015, pp. 43–48.\n\n[6] B. Behzad, H. V. T. Luu, et al, Taming parallel i/o complexity with auto-tuning, in: International Conference on High PER- FORMANCE Computing, Networking, Storage and Analysis, 2013, p. 68.\n\n[7] S. S. Mane, M. Emmanuel, Review and comparative study of bitmap indexing techniques, Data Mining & Knowledge Engi- neering (2014).\n\n[8] J. Liu, Y. Zhuang, Y. Chen, Hierarchical collective i/o schedul- ing for high-performance computing, Big Data Research 2 (3) (2015) 117–126, big Data, Analytics, and High-Performance Computing. doi:https://doi.org/10.1016/j.bdr.2015.01.007.\n\nURL https://www.sciencedirect.com/science/article/pii/S2214579615000088\n\n[9] D. Broneske, V. K¨oppen, G. Saake, M. Sch¨aler, Accelerating multi-column selection predicates in main-memory - the elf ap- proach, in: IEEE International Conference on Data Engineer- ing, 2017, pp. 647–658.\n\n[10] B. He, H. I. Hsiao, Z. Liu, Y. Huang, Y. Chen, Efficient ice- berg query evaluation using compressed bitmap index, IEEE Transactions on Knowledge & Data Engineering 24 (9) (2012) 1570–1583.\n\n[11] W. Wen, Y. Li, W. Li, L. Deng, Y. He, Cores: Towards scan- optimized columnar storage for nested records, ACM Transac- tions on Storage (TOS) 15 (3) (2019) 16.\n\n[12] Z. Wang, S. Chen, Exploiting common patterns for tree-structured data, in: ACM International Conference on Man- agement of Data, 2017, pp. 883–896.\n\n[13] H. Amur, W. Richter, D. G. Andersen, M. Kaminsky, K. Schwan, A. Balachandran, E. Zawadzki, Memory-efficient groupby-aggregate using compressed buffer trees, in: Sympo- sium on Cloud Computing, 2013, pp. 1–16.\n\n[14] K. Shvachko, H. Kuang, S. Radia, R. Chansler, The hadoop distributed file system, in: IEEE Symposium on MASS Storage Systems and Technologies, 2010, pp. 1–10.\n\n[15] J. Dean, S. Ghemawat, Mapreduce: simplified data processing on large clusters, in: Conference on Symposium on Opearting Systems Design & Implementation, 2004, pp. 10–10.\n\n[16] M. Zaharia, M. Chowdhury, T. Das, et al, Resilient distributed datasets: a fault-tolerant abstraction for in-memory cluster computing, in: Usenix Conference on Networked Systems De- sign and Implementation, 2012, pp. 2–2.\n\n[17] A. Behm, A. Behm, V. Borkar, Z. Heilbron, Y. S. Kim, M. Dreseler, M. Dreseler, C. Li, Storage management in aster- ixdb, Proceedings of the Vldb Endowment 7 (10) (2014) 841–852.\n\n[18] S. Alsubaiee, Y. Altowim, A. Behm, A. Behm, V. Borkar, Y. Bu, M. Carey, M. Cheelangi, M. Cheelangi, K. Faraaz, Asterixdb: a scalable, open source bdms, Proceedings of the Vldb Endow-\n\nment 7 (14) (2014) 1905–1916.\n\n[19] Y. Yu, M. Isard, D. Fetterly, M. Budiu, Erlingsson, lfar, P. K. Gunda, J. Currey, Dryadlinq: a system for general-purpose dis- tributed data-parallel computing using a high-level language, in: Usenix Symposium on Operating Systems Design and Im- plementation, OSDI 2008, December 8-10, 2008, Proceedings, 2009, pp. 1–14.\n\n[20] S. Melnik, A. Gubarev, J. J. Long, G. Romer, S. Shivakumar, M. Tolton, T. Vassilakis, Dremel: Interactive analysis of web- scale datasets, Communications of the Acm 3 (12) (2010) 114–123.\n\n[21] L. Sun, S. Krishnan, R. S. Xin, M. J. Franklin, A partitioning framework for aggressive data skipping, Proceedings of the Vldb Endowment 7 (13) (2014) 1617–1620.\n\n[22] J. M. Rumbold, B. K. Pierscionek, What are data? a categorization of the data sensitivity spectrum, Big Data Research 12 (2018) 49–59, big Data Centric Com- putational Intelligence in Bioinformatics and Healthcare. doi:https://doi.org/10.1016/j.bdr.2017.11.001.\n\nURL https://www.sciencedirect.com/science/article/pii/S2214579617302010\n\n[23] D. Tsirogiannis, S. Harizopoulos, M. A. Shah, J. L. Wiener, G. Graefe, Query processing techniques for solid state drives, in: ACM SIGMOD International Conference on Management of Data, 2009, pp. 59–72.\n\n[24] X. Lin, G. Lu, F. Douglis, P. Shilane, G. Wallace, Migratory compression: coarse-grained data reordering to improve com- pressibility, in: Usenix Conference on File and Storage Tech- nologies, 2014, pp. 257–271.\n\n[25] Cores\\*, https://github.com/lwhay/cores.\n\n[26] J. Schindler, S. Shete, K. A. Smith, Improving throughput for small disk requests with proximal i/o., in: Proceedings of the 9th USENIX Conference on File and Stroage Technologies, FAST’11, 2011, pp. 133–147.\n\n[27] Apache hive tm, https://hive.apache.org.\n\n[28] Apache spark, https://spark.apache.org.\n\n[29] A. Lamb, M. Fuller, R. Varadarajan, N. Tran, B. Vandiver, L. Doshi, C. Bear, The vertica analytic database: C-store 7 years later, Computer Science 5 (12) (2012).\n\n[30] V. Borkar, M. Carey, R. Grover, N. Onose, R. Vernica, Hyracks: A flexible and extensible foundation for data-intensive comput- ing, in: IEEE International Conference on Data Engineering, 2011, pp. 1151–1162.\n\n[31] M. Stonebraker, D. J. Abadi, A. Batkin, X. Chen, M. Cherniack, M. Ferreira, E. Lau, A. Lin, S. Madden, E. O’Neil, C-store: a column-oriented dbms, in: International Conference on Very Large Data Bases, Trondheim, Norway, August 30 - September, 2005, pp. 553–564.\n\n[32] A. L. Tatarowicz, C. Curino, E. P. C. Jones, S. Madden, Lookup tables: Fine-grained partitioning for distributed databases, in: IEEE International Conference on Data Engineering, 2012, pp. 102–113.\n\n[33] B. Welch, M. Unangst, Z. Abbasi, G. Gibson, B. Mueller, J. Small, J. Zelenka, B. Zhou, Scalable performance of the panasas parallel file system, in: Usenix Conference on File and Storage Technologies, 2008, p. 2.\n\n[34] J. Ahn, C. Hyun, D. Lee, S. H. Noh, Cache-aware block allo- cation for memory-technology storage targeted file systems, in: Proceedings of the 34th ACM/SIGAPP Symposium on Applied Computing, ACM, 2019, pp. 1424–1431.\n\n[35] P. Lu, S. Wu, L. Shou, K.-L. Tan, An efficient and compact in- dexing scheme for large-scale data store, in: IEEE International Conference on Data Engineering, 2013, pp. 326–337.\n\n[36] Apache arrow, https://arrow.apache.org/.\n\n[37] Y. Zhang, X. Zhou, Y. Zhang, Y. Zhang, M. Su, S. Wang, Vir- tual denormalization via array index reference for main mem- ory olap, IEEE Transactions on Knowledge & Data Engineering 28 (4) (2016) 1061–1074.\n\n[38] K. Beyer, R. Ramakrishnan, Bottom-up computation of sparse and iceberg cubes, Acm Sigmod Record 28 (2) (1999) 359–370.\n\n[39] W. Lehner, R. Cochrane, H. Pirahesh, M. Zaharioudakis, fast refresh using mass query optimization, in: International Con- ference on Data Engineering, 2001, p. 391.\n\n[40] K. Stockinger, Design and implementation of bitmap indices for scientific data, in: Database Engineering and Applications, 2001 International Symposium on, 2001, pp. 47–57.\n\n[41] M. Kaufmann, D. Kossmann, Storing and processing temporal data in a main memory column store, VLDB Endowment, 2013. [42] H. Liu, H. H. Huang, Graphene: fine-grained io management for graph computing, in: Usenix Conference on File and Storage Technologies, 2017, pp. 285–299.\n\n[43] D. Das, J. Yan, M. Zait, S. R. Valluri, N. Vyas, R. Krishna- machari, P. Gaharwar, J. Kamp, N. Mukherjee, Query opti- mization in oracle 12c database in-memory, in: Very Large Data Bases, 2015, pp. 1770–1781.\n\n[44] D. W. Comer, P. S. Yu, A vertical partitioning algorithm for relational databases, in: International Conference on Data En- gineering, 1987, pp. 30–35.\n\n[45] Apache avro, https://avro.apache.org.\n\n[46] F. N. Afrati, D. Delorey, M. Pasumansky, J. D. Ullman, Storing and querying tree-structured records in dremel, Proceedings of the Vldb Endowment 7 (12) (2014) 1131–1142.\n\n[47] C. Maltzahn, E. Molinaestolano, A. Khurana, A. J. Nelson, S. A. Brandt, S. Weil, Ceph as a scalable alternative to the hadoop distributed file system, The magazine of USENIX &amp; SAGE (2010) 38–49.\n\n[48] A. Shanbhag, A. Jindal, Y. Lu, S. Madden, A moeba : a shape changing storage system for big data, Proceedings of the Vldb Endowment 9 (13) (2016) 1569–1572.\n\n[49] P. Gupta, A. Jindal, Jayadeva, D. Sengupta, Combi: Com-\n\npressed binary search tree for approximate k-nn searches in hamming space, Big Data Research 25 (2021) 100223. doi:https://doi.org/10.1016/j.bdr.2021.100223.\n\nURL https://www.sciencedirect.com/science/article/pii/S221457962100040X\n\n[50] D. Harnik, R. Kat, O. Margalit, D. Sotnikov, A. Traeger, To zip or not to zip: effective resource usage for real-time compression, in: Usenix Conference on File and Storage Technologies, 2013, pp. 229–242.\n\n[51] T. Lu, E. Suchyta, J. Choi, et al, Canopus: Enabling extreme- scale data analytics on big hpc storage via progressive refactor- ing, in: Usenix Workshop on Hot Topics in Storage and File Systems, 2017.\n\n[52] Y. Zhang, W. Xia, D. Feng, H. Jiang, Y. Hua, Q. Wang, Finesse: fine-grained feature locality based fast resemblance detection for post-deduplication delta compression, in: 17th {USENIX} Con- ference on File and Storage Technologies ({FAST} 19), 2019, pp. 121–128.\n\n[53] Apache parquet, https://parquet.apache.org.\n\n[54] J. Samanta, J. Bhaumik, S. Barman, Compact and power effi- cient sec-ded codec for computer memory, Microsystem Tech- nologies (2019) 1–10.\n\n[55] T. Zhou, C. Tian, Fast erasure coding for data storage: a comprehensive study of the acceleration techniques, in: 17th {USENIX} Conference on File and Storage Technologies ({FAST} 19), 2019, pp. 317–329.\n\n[56] Tpc-h benchmark, http://www.tpc.org/tpch.\n\n[57] Google snappy, https://google.github.io/snappy/.\n\n[58] Deflate, http://www.zlib.net/.",
+    "blockRange": [
+      503,
+      567
+    ],
+    "page": 16
+  }
+]

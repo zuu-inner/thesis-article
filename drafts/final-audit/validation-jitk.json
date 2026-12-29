@@ -1,0 +1,288 @@
+{
+  "generated": "2026-12-29",
+  "docx": "article\\drafts\\article-jitk.docx",
+  "pdf": "article\\drafts\\article-jitk.pdf",
+  "template_sha256": "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199",
+  "docx_info": {
+    "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+    "title_words": 11,
+    "abstract_words": 218,
+    "abstract_paragraphs": 1,
+    "keywords": [
+      "JSON parsing",
+      "on-demand parsing",
+      "WebAssembly",
+      "Node.js",
+      "performance evaluation"
+    ],
+    "keyword_count": 5,
+    "required_sections": [
+      "INTRODUCTION",
+      "MATERIALS AND METHODS",
+      "RESULTS AND DISCUSSION",
+      "CONCLUSION",
+      "DECLARATION OF AI USE",
+      "AUTHOR CONTRIBUTIONS",
+      "FUNDING",
+      "CONFLICT OF INTEREST STATEMENT",
+      "REFERENCE"
+    ],
+    "required_sections_ok": true,
+    "figures": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "tables": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "source_lines": 10,
+    "captions": [
+      {
+        "text": "Figure 1. Three execution boundaries and five measurement phases.",
+        "length": 65,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 2. Measurement and provenance protocol: warmup, paired rounds, and validation.",
+        "length": 85,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 3. Inference procedure: ratio of medians, paired bootstrap, and claim rule.",
+        "length": 82,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 1. Phase A (full materialization): speedup ratio and 95% CI by document and site.",
+        "length": 87,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 2. Phase B (partial projection): speedup ratio and 95% CI by document and site.",
+        "length": 85,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 3. Phase C (selective traversal): speedup ratio and 95% CI by document and site.",
+        "length": 86,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 4. Access-pattern boundaries (phases A–C): speedup ratio on both sites.",
+        "length": 78,
+        "formula_hits": []
+      },
+      {
+        "text": "Table 4. Phase D (repository): speedup ratio and 95% CI by store path and site.",
+        "length": 79,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 5. Repository boundary: speedup ratio and 95% confidence intervals.",
+        "length": 74,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 6. HTTP endpoint: speedup ratio and 95% confidence intervals by run and site.",
+        "length": 84,
+        "formula_hits": []
+      }
+    ],
+    "caption_count": 10,
+    "caption_max_length": 87,
+    "captions_formula_free": true,
+    "formula_violations": [],
+    "paragraphs_formula_free": true,
+    "equations_omml": 1,
+    "equation_details": [
+      {
+        "number": 1,
+        "math_text": "S = median(TV8,i)median(TZE,i), i = 1, ..., 15",
+        "standalone_display": true,
+        "right_tab": true,
+        "math_run_count": 10,
+        "cambria_math_14pt": true
+      }
+    ],
+    "equation_compliance_issues": [],
+    "equations_jitk_compliant": true,
+    "column_sections": [
+      1,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2
+    ],
+    "two_column_sections": 6,
+    "inline_shapes": 7,
+    "images": [
+      {
+        "width_in": 0.92,
+        "height_in": 0.32,
+        "pixels": [
+          88,
+          31
+        ],
+        "effective_dpi": 96.0
+      },
+      {
+        "width_in": 6.0,
+        "height_in": 3.38,
+        "pixels": [
+          7679,
+          4321
+        ],
+        "effective_dpi": 1279.8
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 2.46,
+        "pixels": [
+          1800,
+          1500
+        ],
+        "effective_dpi": 610.2
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 2.62,
+        "pixels": [
+          1800,
+          1596
+        ],
+        "effective_dpi": 610.2
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 2.26,
+        "pixels": [
+          2002,
+          1532
+        ],
+        "effective_dpi": 678.6
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 1.62,
+        "pixels": [
+          1793,
+          983
+        ],
+        "effective_dpi": 607.8
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 1.32,
+        "pixels": [
+          1867,
+          833
+        ],
+        "effective_dpi": 632.9
+      }
+    ],
+    "min_effective_dpi": 607.8,
+    "reference_count": 42,
+    "references_2022_plus": 42,
+    "references_2021_plus": 42,
+    "references_2022_plus_pct": 100.0,
+    "references_2021_plus_pct": 100.0,
+    "reference_years": [
+      2026,
+      2024,
+      2025,
+      2023,
+      2023,
+      2022,
+      2023,
+      2023,
+      2023,
+      2025,
+      2025,
+      2023,
+      2025,
+      2024,
+      2025,
+      2025,
+      2024,
+      2022,
+      2023,
+      2023,
+      2023,
+      2026,
+      2024,
+      2025,
+      2023,
+      2022,
+      2026,
+      2026,
+      2026,
+      2025,
+      2023,
+      2026,
+      2025,
+      2025,
+      2022,
+      2024,
+      2026,
+      2022,
+      2022,
+      2023,
+      2026,
+      2025
+    ],
+    "core_properties": {
+      "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
+      "author": "Rafi Indra Pramudhito Zuhayr",
+      "subject": "Original Research Article (JITK)"
+    }
+  },
+  "pdf_info": {
+    "pages": 8,
+    "words": 4518,
+    "has_all_references": true,
+    "has_all_figures": true,
+    "has_all_tables": true,
+    "has_ai_declaration": true,
+    "has_journal_banner": false
+  },
+  "checks": {
+    "template_untouched": true,
+    "title_le_14_words": true,
+    "abstract_le_250_words": true,
+    "keywords_at_least_5": true,
+    "required_sections_in_order": true,
+    "figures_complete_and_numbered": true,
+    "tables_complete_and_numbered": true,
+    "source_lines_match_graphics": true,
+    "captions_at_most_96_chars": true,
+    "captions_formula_free": true,
+    "paragraphs_formula_free": true,
+    "editable_equations_present": true,
+    "equations_jitk_compliant": true,
+    "two_column_body": true,
+    "images_at_least_300_dpi": true,
+    "pdf_references_complete": true,
+    "pdf_figures_complete": true,
+    "pdf_tables_complete": true,
+    "pdf_ai_declaration": true,
+    "jitk_page_limit_6_to_8": true,
+    "jitk_min_3500_words": true,
+    "jitk_recent_primary_80pct": true
+  },
+  "failed_checks": []
+}

@@ -1,0 +1,324 @@
+[
+  {
+    "id": "c0001",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Establishing Confidence in Average Metrics",
+    "blockRange": [
+      0,
+      0
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "Lieven Eeckhout\n\nGhent University, Belgium\n\nAbstract—This paper argues for the Bias-Corrected and Ac- celerated (BCa) bootstrapping method to add statistical rigor by computing confidence intervals when reporting average perfor- mance evaluation metrics in computer architecture and systems research and development. BCa can be computed for any average metric and for small data sets that follow a skewed, non-Gaussian distribution, illustrating its broad applicability. The paper further demonstrates the importance and relevance of confidence intervals in concrete case studies.\n\nI. INTRODUCTION\n\nBenchmarking computer systems typically involves collect- ing performance evaluation metrics using a set of benchmarks. To summarize these numbers, researchers and developers revert to averages of some kind using the arithmetic, harmonic or geometric mean. Common performance evaluation metrics include speedup, performance per watt, cache miss rates, etc. The average metric is then used to determine which system is the better performing one, and to what extent.\n\nWhat an average metric does not reveal though is how confident one can be in the overall conclusion, i.e., is the difference statistically significant? While an average metric may suggest which system is the best performing one, it does not reveal whether the difference is a measurable effect one can confidently say is real. Typically, a large average metric difference suggests a statistically significant difference but this does not need to be the case. Vice versa, a small average metric difference suggests an insubstantial difference while in fact it could be statistically significant.\n\nConfidence intervals are widely used in statistics to gain confidence in the conclusion that can be reached based on the available data. Textbook statistics rely on the central limit theory to compute confidence intervals which, unfortunately, do not readily apply to computer architecture metrics.\n\nIn this paper, we argue that Bias-Corrected and Accelerated (BCa) bootstrapping [3] is an appropriate statistical technique for computing confidence intervals for average performance evaluation metrics. BCa applies to any average (not just arith- metic mean, but also harmonic and geometric mean), it adjusts the confidence intervals to account for small data sets, and it does not assume that the underlying distribution is symmetrical or normal, i.e., BCa bootstrapping is appropriate for small data sets that follow a skewed, non-Gaussian distribution.\n\nThis paper further illustrates the importance and relevance of confidence intervals through two concrete case studies. We conclude that (1) reaching conclusions solely based on average evaluation metrics can be misleading, i.e., a substantial difference may turn out to be statistically insignificant while a small difference may turn out to be statistically significant;\n\n(2) a statistically significant difference does not imply that the difference is consistent across all benchmarks; and (3) we",
+    "blockRange": [
+      1,
+      10
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "(2) a statistically significant difference does not imply that the difference is consistent across all benchmarks; and (3) we"
+    ],
+    "text": "demonstrate that confidence intervals need to be computed for\neach pairwise system comparison, i.e., they cannot be derived\nfrom confidence intervals computed over a common baseline.\nII. CONFIDENCE INTERVALS\nWe start by revisiting the concept of a confidence interval as\ndescribed in textbooks [6]. In statistics, the population mean\nμ of a particular metric of interest is estimated by taking a\nsample of size n. The mean of the sample ¯x is then computed\nacross each of the measurements xi (1 ≤ i ≤ n), i.e.,\n∑n\n¯x = i=1 xi.\t(1)\nn\nA measurement xi in the context of this paper is a performance\nevaluation metric of interest for benchmark i. The sample\nmean ¯x is an approximation of the true population mean μ.\nA confidence interval [c1, c2] can be computed around the\nsample mean to quantify the value range that includes the\npopulation mean with a given probability or confidence level.\nA confidence interval with a (1 − α) confidence level hence\nmeans that there is a is situated within the confidence interval. This implies that confidence intervals with a higher confidence level are wider, e.g., a 95% confidence interval is wider than a 90% confidence interval. Textbook statistics provide methods for computing a confidence interval depending on sample size, which we now briefly discuss. This will also reveal why they do not typically apply to computer architecture and systems experiments. 1) Large Sample Size: sample size is large, i.e., interval then builds on the central limit theory which states that, for this large a sample size, distributed with mean vided that the samples population with mean central limit theory does not require that the underlying distri- bution is normal. Instead, it states that the sample mean normally distributed irrespective of the underlying distribution of the population from which the measurements are taken. The confidence interval is symmetrical around (1 − α) probability that the actual We first consider the case where n ≥ 30. Computing the confidence ¯x is approximately Gaussian √ μ and standard deviation σ/ n xi are independent and come from a μ and finite standard deviation σ ¯x: s μ pro- . The ¯x is\nc1,2 = ¯x ± z1−α/2 √ (2)\nn\nwith s the standard deviation of the sample:\ns = √∑ni=1(xi − ¯x)2 . (3)\nn − 1\nThe value z1− α/2 increases with increasing α and is obtained\nfrom a precomputed table.",
+    "blockRange": [
+      11,
+      11
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 2\\) Small Sample Size: The above discussion assumes that the sample variance s is a good estimate for the true population variance σ, which is generally the case for large sample sizes (n ≥ 30). However, for smaller sample sizes (n < 30), this √",
+    "blockRange": [
+      12,
+      12
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "2) Small Sample Size: The above discussion assumes that the sample variance s is a good estimate for the true population variance σ, which is generally the case for large sample sizes (n ≥ 30). However, for smaller sample sizes (n < 30), this √"
+    ],
+    "text": "assumption is typically invalid, i.e., (¯x−μ)/(s/ n) no longer follows a normal distribution but instead follows the Student’s t-distribution with n − 1 degrees of freedom. The confidence interval is then computed as:\n\ns\n\nc1,2 = ¯x ± t1−α/2;n−1 √\t(4)\n\nn\n\nwith t1−α/2;n−1 obtained from a precomputed table: it in- creases with α and decreases with n. Note that as the number of measurements n increases, the Student’s t-distribution ap- proaches the Gaussian distribution.",
+    "blockRange": [
+      13,
+      17
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 3\\) Limitations: The above cannot be readily applied for computing confidence intervals for average evaluation metrics typically used in computer architecture, for a number of rea- sons. (1) Standard statistics can only be used if the arithmetic mean is the appropriate mean. This limitation can be overcome by operating on the inverse metrics if the harmonic mean is appropriate [5], or through a logarithmic transformation in case a geometric mean is deemed appropriate [8]. (2) The sample data mean ¯x is assumed to follow a Gaussian distribution (n ≥ 30) or a Student’s t-distribution (n < 30). In practice, this is often not the case. (3) The above implicitly assumes that the distribution for ¯x is symmetrical around the true mean μ. If the distribution is skewed, the confidence interval should be asymmetrical and be wider along the side where the distribution is skewed. Arguments (2) and (3) are further exacerbated when the number of measurements is small, which is typically the case with only a dozen, or even fewer, benchmarks. Indeed, small sample size likely leads to a skewed, non-Gaussian distribution.",
+    "blockRange": [
+      18,
+      18
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "3) Limitations: The above cannot be readily applied for computing confidence intervals for average evaluation metrics typically used in computer architecture, for a number of rea- sons. (1) Standard statistics can only be used if the arithmetic mean is the appropriate mean. This limitation can be overcome by operating on the inverse metrics if the harmonic mean is appropriate [5], or through a logarithmic transformation in case a geometric mean is deemed appropriate [8]. (2) The sample data mean ¯x is assumed to follow a Gaussian distribution (n ≥ 30) or a Student’s t-distribution (n < 30). In practice, this is often not the case. (3) The above implicitly assumes that the distribution for ¯x is symmetrical around the true mean μ. If the distribution is skewed, the confidence interval should be asymmetrical and be wider along the side where the distribution is skewed. Arguments (2) and (3) are further exacerbated when the number of measurements is small, which is typically the case with only a dozen, or even fewer, benchmarks. Indeed, small sample size likely leads to a skewed, non-Gaussian distribution."
+    ],
+    "text": "III. BOOTSTRAPPING\n\nBootstrapping does not make any assumptions about the un- derlying population distribution. We discuss two bootstrapping methods below: the percentile method and the BCa method [3]. We denote the metric of interest as θ in the discussion to follow; the ‘hat’ function (e.g., ˆθ) denotes the average value across the various measurements or benchmarks.",
+    "blockRange": [
+      19,
+      20
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "1) Percentile Method: This method operates as follows:\n\n- 1\\) Draw a random sample of size n from the original data with replacement, i.e., randomly select n measurements xi while allowing the same measurement to be selected multiple times. For example, for n = 4, a valid resample may be (x3, x2, x2, x4) or (x1, x1, x3, x4).1\n- 2\\) Calculate the metric of interest ˆθ∗b for this resample.\n- 3\\) Repeat steps 1 and 2 thousands of times (e.g., B = 10,000 iterations) to create a distribution of the metric of interest.\n- 4\\) Sort these average metrics from smallest to largest:",
+    "blockRange": [
+      21,
+      25
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "4) Sort these average metrics from smallest to largest:"
+    ],
+    "text": "ˆ∗ ˆ∗ ˆ∗\n\n(θ1 , θ2 ,..., θB ).\n\n1If the measurements xi themselves include confidence intervals [4, 10], a nested sampling strategy can be used: the inner loop uses the known confidence interval to simulate a true value for each measurement xi, after which the outer loop resamples the simulated true values following the bootstrapping method as described.",
+    "blockRange": [
+      26,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 5\\) To calculate the 90% confidence interval, identify the\nvalues at the 5th and 95th percentiles. These serve as c1\nand c2, the lower and upper bounds of the 90% confidence\ninterval, respectively.\nThe percentile method is straightforward to implement, can\nbe computed for any metric of interest, does not necessarily\ncreate symmetrical confidence intervals, and does not make\nany assumption about the underlying population distribution.\n2) BCa Method: The percentile method works well if the\ndata is not highly skewed, i.e., the distribution of the resample\nis well centered relative to the sample metric of interest.\nThe Bias-Corrected and Accelerated (BCa) bootstrap method\nimproves upon the percentile method and is more accurate\nwhen the data is skewed. It works as follows:\n1) Compute the average metric of interest ˆθ from the original\nsample with n measurements.\n2) Generate the bootstrap distribution following steps 1\nthrough 4 as for the percentile method. 3) Compute the bias-correction factor for the asymmetry of the bootstrap distribution relative to the original data: a) Count how many of the bootstrap estimates smaller than the original metric\tˆz0 which is a measure ˆθ ˆθ.\t∗b are\nb) Divide by B and compute the proportion:\n∑B ˆ∗ ˆ\nP = i=1 I (θb < θ) (5)\nB\nwith I(·) the identity function which is equal to one if\nthe condition is true and zero otherwise.\nc) Apply the inverse standard normal cumulative distri-\nbution function Φ−1 to this proportion:\nˆz0 = Φ−1(P ) (6)\nA positive ˆz0 implies that more than half the bootstrap\nreplicates are smaller than the original sample statistic.\nConversely, a negative ˆz0 means that half the bootstrap\nreplicates are larger than the original statistic.\n4) Compute the acceleration factor ˆa which measures how\nrapidly the standard error of ˆθ changes with respect to the\ntrue parameter value θ. This is calculated through Jack-\nknife resampling (leave-one-out) on the original sample:\na) Create n jackknife subsets of the original data where\neach subset drops exactly one measurement. b) Compute the metric of interest for each subset to obtain\nn jackknife estimates: ˆθ(1), ˆθ(2),..., ˆθ(n).\nc) Compute the arithmetic mean of these estimates: ∑n\n¯θ(·) = i=1n ˆθ(i) . (7)\nd) Compute the acceleration factor ˆa which is propor-\ntional to the skewness of the jackknife distribution:\n∑n (ˆ ˆ )3\ni=1 θ(·) − θ(i)\nˆa = ( )1.5 (8)\n( )2\n∑n\n6 i=1 ˆθ(·) − ˆθ(i)",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "table",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "5) To calculate the 90% confidence interval, identify the\nvalues at the 5th and 95th percentiles. These serve as c1\nand c2, the lower and upper bounds of the 90% confidence\ninterval, respectively.\nThe percentile method is straightforward to implement, can\nbe computed for any metric of interest, does not necessarily\ncreate symmetrical confidence intervals, and does not make\nany assumption about the underlying population distribution.\n2) BCa Method: The percentile method works well if the\ndata is not highly skewed, i.e., the distribution of the resample\nis well centered relative to the sample metric of interest.\nThe Bias-Corrected and Accelerated (BCa) bootstrap method\nimproves upon the percentile method and is more accurate\nwhen the data is skewed. It works as follows:\n1) Compute the average metric of interest ˆθ from the original\nsample with n measurements.\n2) Generate the bootstrap distribution following steps 1\nthrough 4 as for the percentile method. 3) Compute the bias-correction factor for the asymmetry of the bootstrap distribution relative to the original data: a) Count how many of the bootstrap estimates smaller than the original metric\tˆz0 which is a measure ˆθ ˆθ.\t∗b are\nb) Divide by B and compute the proportion:\n∑B ˆ∗ ˆ\nP = i=1 I (θb < θ) (5)\nB\nwith I(·) the identity function which is equal to one if\nthe condition is true and zero otherwise.\nc) Apply the inverse standard normal cumulative distri-\nbution function Φ−1 to this proportion:\nˆz0 = Φ−1(P ) (6)\nA positive ˆz0 implies that more than half the bootstrap\nreplicates are smaller than the original sample statistic.\nConversely, a negative ˆz0 means that half the bootstrap\nreplicates are larger than the original statistic.\n4) Compute the acceleration factor ˆa which measures how\nrapidly the standard error of ˆθ changes with respect to the\ntrue parameter value θ. This is calculated through Jack-\nknife resampling (leave-one-out) on the original sample:\na) Create n jackknife subsets of the original data where\neach subset drops exactly one measurement. b) Compute the metric of interest for each subset to obtain\nn jackknife estimates: ˆθ(1), ˆθ(2),..., ˆθ(n).\nc) Compute the arithmetic mean of these estimates: ∑n\n¯θ(·) = i=1n ˆθ(i) . (7)\nd) Compute the acceleration factor ˆa which is propor-\ntional to the skewness of the jackknife distribution:\n∑n (ˆ ˆ )3\ni=1 θ(·) − θ(i)\nˆa = ( )1.5 (8)\n( )2\n∑n\n6 i=1 ˆθ(·) − ˆθ(i)"
+    ],
+    "text": "<table>\n<tr><th>#33 vs #4</th><th>#41 vs #20</th><th>#11 vs #0</th><th>#30 vs #21</th></tr>\n<tr><td>0.53</td><td>0.65</td><td>0.85</td><td>0.36</td></tr>\n<tr><td>0.74</td><td>1.09</td><td>0.86</td><td>0.58</td></tr>\n<tr><td>0.93</td><td>1.12</td><td>0.88</td><td>0.58</td></tr>\n<tr><td>0.95</td><td>1.18</td><td>0.94</td><td>0.66</td></tr>\n<tr><td>1.17</td><td>1.21</td><td>0.94</td><td>0.90</td></tr>\n<tr><td>1.22</td><td>1.23</td><td>0.98</td><td>0.95</td></tr>\n<tr><td>1.50</td><td>1.26</td><td>1.00</td><td>0.98</td></tr>\n<tr><td>1.55</td><td>1.31</td><td>1.02</td><td>0.98</td></tr>\n<tr><td>1.60</td><td>1.32</td><td>1.02</td><td>0.99</td></tr>\n<tr><td>1.69</td><td>1.36</td><td>1.38</td><td>1.09</td></tr>\n<tr><td>1.70</td><td>1.37</td><td>1.65</td><td>1.13</td></tr>\n<tr><td>1.99</td><td>1.38</td><td>1.96</td><td>1.36</td></tr>\n<tr><td>2.16</td><td>1.46</td><td>4.55</td><td>1.78</td></tr>\n<tr><td>harmean</td><td>1.16 1.18</td><td>1.12</td><td>0.81</td></tr>\n<tr><td>CI Student</td><td>0.94 – 1.52</td><td>1.05 – 1.36</td><td>0.96 – 1.33 0.66 – 1.05</td></tr>\n<tr><td>CI percentile</td><td>0.95 – 1.45</td><td>1.04 – 1.30</td><td>0.98 – 1.31 0.66 – 1.00</td></tr>\n<tr><td>CI BCa</td><td>0.90 – 1.39</td><td>0.98 – 1.28</td><td>1.00 – 1.36 0.62 – 0.96</td></tr>\n<tr><td colspan=\"4\">TABLE I: Per-benchmark SPEC CPU 2026 integer speedup</td></tr>\n</table>",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 3,
+    "table": {
+      "rows": 19,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "5) To calculate the 90% confidence interval, identify the\nvalues at the 5th and 95th percentiles. These serve as c1\nand c2, the lower and upper bounds of the 90% confidence\ninterval, respectively.\nThe percentile method is straightforward to implement, can\nbe computed for any metric of interest, does not necessarily\ncreate symmetrical confidence intervals, and does not make\nany assumption about the underlying population distribution.\n2) BCa Method: The percentile method works well if the\ndata is not highly skewed, i.e., the distribution of the resample\nis well centered relative to the sample metric of interest.\nThe Bias-Corrected and Accelerated (BCa) bootstrap method\nimproves upon the percentile method and is more accurate\nwhen the data is skewed. It works as follows:\n1) Compute the average metric of interest ˆθ from the original\nsample with n measurements.\n2) Generate the bootstrap distribution following steps 1\nthrough 4 as for the percentile method. 3) Compute the bias-correction factor for the asymmetry of the bootstrap distribution relative to the original data: a) Count how many of the bootstrap estimates smaller than the original metric\tˆz0 which is a measure ˆθ ˆθ.\t∗b are\nb) Divide by B and compute the proportion:\n∑B ˆ∗ ˆ\nP = i=1 I (θb < θ) (5)\nB\nwith I(·) the identity function which is equal to one if\nthe condition is true and zero otherwise.\nc) Apply the inverse standard normal cumulative distri-\nbution function Φ−1 to this proportion:\nˆz0 = Φ−1(P ) (6)\nA positive ˆz0 implies that more than half the bootstrap\nreplicates are smaller than the original sample statistic.\nConversely, a negative ˆz0 means that half the bootstrap\nreplicates are larger than the original statistic.\n4) Compute the acceleration factor ˆa which measures how\nrapidly the standard error of ˆθ changes with respect to the\ntrue parameter value θ. This is calculated through Jack-\nknife resampling (leave-one-out) on the original sample:\na) Create n jackknife subsets of the original data where\neach subset drops exactly one measurement. b) Compute the metric of interest for each subset to obtain\nn jackknife estimates: ˆθ(1), ˆθ(2),..., ˆθ(n).\nc) Compute the arithmetic mean of these estimates: ∑n\n¯θ(·) = i=1n ˆθ(i) . (7)\nd) Compute the acceleration factor ˆa which is propor-\ntional to the skewness of the jackknife distribution:\n∑n (ˆ ˆ )3\ni=1 θ(·) − θ(i)\nˆa = ( )1.5 (8)\n( )2\n∑n\n6 i=1 ˆθ(·) − ˆθ(i)"
+    ],
+    "text": "numbers alongside the harmean speedup and 90% CI bounds for four pairwise machine comparisons.",
+    "blockRange": [
+      31,
+      31
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 5\\) Adjust the percentile bounds. Instead of using the α/2 and 1 − α/2 percentiles, compute the modified lower and upper percentiles as follows:",
+    "blockRange": [
+      32,
+      32
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "table",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "5) Adjust the percentile bounds. Instead of using the α/2 and 1 − α/2 percentiles, compute the modified lower and upper percentiles as follows:"
+    ],
+    "text": "| ( |  | ˆz0 + zα/2 | ) |\n| --- | --- | --- | --- |\n| α1 = Φ zˆ0 + |  | 1 − ˆa(ˆz0 + zα/2) |  |\n| ( |  | ) ˆz0 + z1−α/2 | (9) |\n| α2 = Φ zˆ0 + |  |  |  |\n|  | with zα/2 and z1−α/2 the standard normal Z-scores for | 1 − ˆa(ˆz0 + z1−α/2) |  |",
+    "blockRange": [
+      33,
+      33
+    ],
+    "page": 3,
+    "table": {
+      "rows": 5,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "5) Adjust the percentile bounds. Instead of using the α/2 and 1 − α/2 percentiles, compute the modified lower and upper percentiles as follows:"
+    ],
+    "text": "the target significance level, e.g., for a 90% confidence interval: z0.05 = −1.645 and z0.95 = 1.645.",
+    "blockRange": [
+      34,
+      34
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 6\\) Determine the confidence interval by computing k1 = α1 · B and k2 = α2 · B. Round k1 and k2 to the nearest integer values, and extract the specific entries from the sorted bootstrap distribution. The confidence interval then equals [ˆθ∗ , ˆθ∗ ].",
+    "blockRange": [
+      35,
+      35
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "6) Determine the confidence interval by computing k1 = α1 · B and k2 = α2 · B. Round k1 and k2 to the nearest integer values, and extract the specific entries from the sorted bootstrap distribution. The confidence interval then equals [ˆθ∗ , ˆθ∗ ]."
+    ],
+    "text": "(k1) (k2)\n\nBCa is fundamentally more accurate than the percentile method from a theoretical and mathematical perspective. The percentile method assumes that the bootstrap distribution is symmetric and that the standard error is constant. The BCa method on the other hand corrects for both skewness and systematic bias in the bootstrap distribution. The BCa method is hence preferred when sample size is small (because small sample sizes are more prone to sampling bias and skewness), when the data is skewed (i.e., the sample data contains extreme values), and when the metric of interest is naturally biased (e.g., ratios) which do not have symmetric sampling distributions. We thus advocate for and use the BCa method.\n\nIV. CASE STUDIES\n\nWe now consider two case studies while reporting the harmonic mean speedup across a set of benchmarks [2]. We consider 90% confidence intervals but this is up to the experimenter to decide.",
+    "blockRange": [
+      36,
+      39
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 1\\) SPEC CPU 2026: SPEC recently released the CPU 2026 benchmark suite [7]. SPEC CPU 2026 ‘speed’ focuses on end- to-end performance when executing a single task and includes 13 integer and 13 floating-point benchmarks. We use the performance results as published on the SPEC CPU website on May 29, 2026 for 43 machines.",
+    "blockRange": [
+      40,
+      40
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0019",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "1) SPEC CPU 2026: SPEC recently released the CPU 2026 benchmark suite [7]. SPEC CPU 2026 ‘speed’ focuses on end- to-end performance when executing a single task and includes 13 integer and 13 floating-point benchmarks. We use the performance results as published on the SPEC CPU website on May 29, 2026 for 43 machines."
+    ],
+    "text": "40%\n\n35%\n\n30%\n\n25%\n\n20%\n\n15%\n\n10%\n\npercentage\n\n5%\n\n0%\n\n\\>0% >1% >2% >5% >10% >20% >0% >1% >2% >5% >10% >20%\n\ninteger\tfloating-point\n\nFig. 1: Percentage pairwise machine comparisons that are statistically insignificant while the harmean speedup difference is larger than the percentage shown along the horizontal axis for integer and floating-point SPEC CPU 2026 speed.\n\nTable I reports per-benchmark speedup alongside the harmean speedup and the 90% confidence interval (CI) bounds for four (out of the 903) pairwise machine comparisons. The per-benchmark results are sorted and the slowdown-speedup crossover point is marked by a light gray line. The bottom rows report the confidence intervals for the Student method, percentile and BCa bootstrapping. The two rightmost columns exemplify machine comparisons that provide a statistically significant performance difference: for comparison #11 vs #0, we report a 1.12× harmean speedup with BCa CI [1.00 – 1.36], and for comparison #30 vs #21, we report a 0.81× slowdown with a BCa CI [0.62 – 0.96]. Note that a statistically significant average speedup does not necessarily imply a consistent performance speedup across all benchmarks. The two leftmost columns, on the other hand, illustrate statistically insignificant performance differences. The harmean speedup for machine comparison #33 vs #4 and #41 vs #20 equals 1.16× and 1.18×, respectively, which is a substantial average performance difference, yet it is is statistically insignificant be- cause the BCa confidence intervals include 1.0. Furthermore, the number of benchmarks achieving a speedup correlates poorly with statistical significance, e.g., for comparison #11 vs #10, 6 benchmarks witness a slowdown, yet the harmean speedup is statistically significant; in contrast, for comparison #41 vs #20, only a single benchmark experiences a slowdown, yet the harmean speedup is statistically insignificant.\n\nThere are two important differences to note when comparing the confidence intervals for the different methods, see the bottom rows in Table I. First, the bootstrapping methods typically provide tighter confidence intervals compared to the Student method. Second, the different methods do not necessarily agree on statistical significance which indicates the importance of using a statistical rigorous method. While they agree for comparison #33 vs #4, they disagree for the other three, e.g., BCa reports a statistically insignificant speedup for #41 vs #20 in contrast to the Student and percentile methods; vice versa, BCa reports a statistically significant speedup for comparison #30 vs #21 in contrast to the Student method.\n\nFigure 1 provides a systematic analysis across all 903 pairwise machine comparisons: it reports the percentage of comparisons that turn out to be statistically insignificant while the harmean speedup is larger than 0%, 1%, 2%, 5%, 10% and 20%. One would expect (hope perhaps) that a substan- tial average performance speedup or slowdown indicates a\n\n14.0\n\n12.0\n\n10.0\n\n8.0\n\n6.0\n\nSpeedup 4.0\n\n2.0\n\nOoO IMP SVR-8 SVR-16 SVR-32 SVR-64 SVR-128\n\n0.0\n\nG500 HJ2 HJ8\n\nBC_KRBC_LJN BC_TWBC_URBFS_KR\tCC_KRCC_LJN CC_TWCC_URCamel\tKangr NAS-ISPR_KRPR_LJN PR_TWPR_UR\n\nBC_ORK\tBFS_LJNBFS_ORKBFS_TWBFS_UR CC_ORK\tNAS-CG\tPR_ORK RandaccSSSP_KRSSSP_LJNSSSP_ORKSSSP_TWSSSP_UR harmean\n\nFig. 2: Per-benchmark speedup for SVR (with different vector lengths), OoO and IMP, normalized to InO.\n\n1.18 – 1.20 – 1.23\n\n1.30 – 1.38 – 1.46\n\n1.45 – 1.56 – 1.68\n\n1.45 – 1.59 – 1.75",
+    "blockRange": [
+      41,
+      73
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0020",
+    "type": "table",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "1) SPEC CPU 2026: SPEC recently released the CPU 2026 benchmark suite [7]. SPEC CPU 2026 ‘speed’ focuses on end- to-end performance when executing a single task and includes 13 integer and 13 floating-point benchmarks. We use the performance results as published on the SPEC CPU website on May 29, 2026 for 43 machines."
+    ],
+    "text": "| OoO | 2.02 – 2.21 – 2.41 |  |\n| --- | --- | --- |\n| IMP | 1.58 – 1.94 – 2.46 | 0.77 – 0.94 – 1.18 |\n| SVR-8 | 2.22 – 2.44 – 2.66 | 0.99 – 1.06 – 1.14 0.55 – 0.66 – 0.82 |\n| SVR-16 | 2.55 – 2.89 – 3.19 | 1.18 – 1.28 – 1.38 0.69 – 0.82 – 0.99 |\n| SVR-32 | 2.81 – 3.25 – 3.70 | 1.35 – 1.48 – 1.62 0.86 – 1.01 – 1.20 |\n| SVR-64 | 3.05 – 3.60 – 4.17 | 1.51 – 1.68 – 1.84 1.04 – 1.19 – 1.40 |\n| SVR-128 | 3.09 – 3.65 – 4.37 | 1.52 – 1.72 – 1.92 1.12 – 1.27 – 1.48 |\n| InO | OoO | IMP |",
+    "blockRange": [
+      74,
+      74
+    ],
+    "page": 4,
+    "table": {
+      "rows": 8,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0021",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "1) SPEC CPU 2026: SPEC recently released the CPU 2026 benchmark suite [7]. SPEC CPU 2026 ‘speed’ focuses on end- to-end performance when executing a single task and includes 13 integer and 13 floating-point benchmarks. We use the performance results as published on the SPEC CPU website on May 29, 2026 for 43 machines."
+    ],
+    "text": "1.11 – 1.16 – 1.20\n\n1.24 – 1.31 – 1.39 1.10 – 1.13 – 1.17\n\n1.24 – 1.34 – 1.45 1.11 – 1.17 – 1.23 1.01 – 1.04 – 1.06 SVR-16\tSVR-32\tSVR-64\n\nSVR-8\n\nTABLE II: Harmonic mean speedup and 90% confidence intervals for the configurations in the rows over the configurations in the columns: lower bound – harmean speedup – higher bound.\n\nsignificant performance difference. This turns out not to be the case for many comparisons. For example, for the integer case, close to 25% of the pairwise machine comparisons are statistically insignificant despite the fact that the harmean speedup difference is >5%. More than 10% are statistically insignificant despite an average >10% performance difference. We observe a similar trend for the floating-point benchmarks.",
+    "blockRange": [
+      75,
+      80
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics"
+    ],
+    "text": "- 2\\) Scalar Vector Runahead: SVR is an in-core data prefetching technique that speculatively vectorizes code in search for independent memory accesses in the future instruc- tion stream [9]. Figure 2 reports per-benchmark results for SVR (with different vector lengths) in comparison to an out- of-order (OoO) core with the same pipeline width and Indirect Memory Prefetching (IMP) [11] implemented on top of an in- order (InO) baseline. Table II summarizes the 90% confidence intervals computed for the configurations in the rows versus the ones in the columns, e.g., the harmonic mean speedup of SVR-128 over OoO equals 1.72× with CI [1.52, 1.92].",
+    "blockRange": [
+      81,
+      81
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Establishing Confidence in Average Metrics",
+      "2) Scalar Vector Runahead: SVR is an in-core data prefetching technique that speculatively vectorizes code in search for independent memory accesses in the future instruc- tion stream [9]. Figure 2 reports per-benchmark results for SVR (with different vector lengths) in comparison to an out- of-order (OoO) core with the same pipeline width and Indirect Memory Prefetching (IMP) [11] implemented on top of an in- order (InO) baseline. Table II summarizes the 90% confidence intervals computed for the configurations in the rows versus the ones in the columns, e.g., the harmonic mean speedup of SVR-128 over OoO equals 1.72× with CI [1.52, 1.92]."
+    ],
+    "text": "Several interesting observations can be made here. First, confidence intervals that include 1.0 denote that the average speedup is statistically insignificant, while confidence inter- vals that do not include 1.0 denote a statistically significant speedup. For example, IMP incurs a relatively large 0.94× average slowdown vs. OoO, however, this is statistically insignificant: CI [0.77 – 1.18]. Second, it is important to report all pairwise CIs, as in Table II, because pairwise CIs cannot be derived from the CIs for each technique relative to a common baseline. In particular, the CIs for the various techniques relative to InO are reported in the first column. They are fairly wide, e.g., CI for SVR-64 vs. InO: [3.05 – 4.17] in comparison to CI for SVR-128 vs. InO: [3.09 – 4.37]. The CIs overlap which suggests a statistically insignificant difference, however, the pairwise comparison of SVR-128 vs. SVR-64 (bottom right element) indicates that the relative speedup is small (1.04×), albeit statistically significant: CI [1.01 – 1.06].\n\nThis result suggests that researchers (1) should report confidence intervals to indicate whether average performance speedups or slowdowns are statistically significant, and (2) should report pairwise confidence intervals when reporting average performance results because these cannot be derived from confidence intervals against a common baseline.\n\nV. RELATED WORK\n\nThis is not the first work to use statistics in benchmarking, but it is the first, to the best of our knowledge, to compute confidence bounds for average performance evaluation metrics across a set of benchmarks. Prior work considered confidence intervals for per-benchmark performance measurements on real hardware [4], through sampled simulation [10], and when simulating multi-threaded workloads [1].\n\nVI. CONCLUSION\n\nConfidence intervals are critical for researchers and devel- opers to understand whether an average evaluation metric dif- ference is statistically significant or not. This paper argued that the BCa bootstrapping method is appropriate as it applies to any average evaluation metrics computed over a small skewed, non-Gaussian data set. This paper will hopefully encourage researchers and developers to add rigor and report confidence intervals when reporting average evaluation metrics.\n\nREFERENCES\n\n[1] A. Alameldeen and D. Wood. Variability in architectural simulations of multi-threaded workloads. In HPCA, pages 7–18, Feb. 2003.\n\n[2] L. Eeckhout. Use equal-work or equal-time speedup, not geomean speedup. In ISPASS, pages 276–285, 2025.\n\n[3] B. Efron and R. B. Tibshirani. An Introduction to the Bootstrap. Chapman & Hall / CRC, 1998.\n\n[4] A. Georges, D. Buytaert, and L. Eeckhout. Statistically rigorous java performance evaluation. In OOPSLA, pages 57–76, Oct. 2007.\n\n[5] L. K. John. Aggregating performance metrics over a benchmark suite. In L. K. John and L. Eeckhout, editors, Performance Evaluation and Benchmarking, pages 47–58. CRC Press, 2006.\n\n[6] D. J. Lilja. Measuring Computer Performance: A Practitioner’s Guide. Cambridge University Press, 2000.\n\n[7] M. Madhav, A. Lee, A. Mejia, B. Moore, C. Soppadandi, C. Cambly, C. M¨ullner, D. Bowers, D. Reiner, D. Bakhvalov, D. Zhao, D. Voth, F. Xue, F. Silber-Chaussumier, J. Bucek, J. Southern, J. Liu, J. Himer, J. Henning, K. Smith, K. Yang, K. Kashyap, M. Guy, M. Colgrove, M. Berg, P. Battini, P. Joshi, R. Prasad, S. Bhattacharya, S. Caculo, S. Reimbold, S. Iyengar, V. Smith, and Z. Todorovski. SPEC CPU: The [next generation, 2026. URL https://arxiv.org/abs/2605.01575.](https://arxiv.org/abs/2605.01575)\n\n[8] J. R. Mashey. War of the benchmark means: Time for a truce. ACM SIGARCH Computer Architecture News, 32(4):1–14, Sept. 2004.\n\n[9] J. Roelandts, A. Naithani, S. Ainsworth, T. M. Jones, and L. Eeckhout. Scalar vector runahead. In MICRO, pages 1367–1381, 2024.\n\n[10] R. E. Wunderlich, T. F. Wenisch, B. Falsafi, and J. C. Hoe. SMARTS: Accelerating microarchitecture simulation via rigorous statistical sam- pling. In ISCA, pages 84–95, June 2003.\n\n[11] X. Yu, C. J. Hughes, N. Satish, and S. Devadas. IMP: Indirect memory prefetcher. In MICRO, pages 178–190, 2015.",
+    "blockRange": [
+      82,
+      99
+    ],
+    "page": 4
+  }
+]

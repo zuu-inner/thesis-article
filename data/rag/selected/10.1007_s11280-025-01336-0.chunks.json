@@ -1,0 +1,2637 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "World Wide Web (2025) 28:28\n\nhttps://doi.org/10.1007/s11280-025-01336-0",
+    "blockRange": [
+      0,
+      1
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## JAL: an algebra for JSON query optimization",
+    "blockRange": [
+      2,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "text",
+    "breadcrumb": [
+      "JAL: an algebra for JSON query optimization"
+    ],
+    "text": "Anne Jasmijn Langerak1 · Flavius Frasincar1 · Jasmijn Klinkhamer1\n\nReceived: 20 September 2024 / Revised: 20 February 2025 / Accepted: 26 February 2025 / Published online: 31 March 2025\n\n© The Author(s) 2025",
+    "blockRange": [
+      3,
+      5
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Abstract",
+    "blockRange": [
+      6,
+      6
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "As databases become larger and less structured, the JavaScript Object Notation (JSON) data format has risen in usage compared to other data formats like XML. At the same time, while extracting data from these large datasets efficiently is of obvious importance, there has been far less research regarding the optimization of JSON queries than there has relating to the querying of XML data. Thus a JSON Data Model and JSON Algebra (JAL) are proposed, as well as a heuristic optimization algorithm, for the purpose of improving the efficiency of queries of JSON data. We implement the proposed algorithm and compare the efficiency gain that it provides in terms of both the theoretical and physical cost of executing queries. We find that the algorithm significantly reduces query costs compared to an unoptimized baseline. Additionally, we find that the efficiency gain is considerably larger when querying databases with many documents than those with relatively fewer documents.\n\nKeywords JSON · Query optimization · JSONiq · Databases",
+    "blockRange": [
+      7,
+      8
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "### 1 Introduction",
+    "blockRange": [
+      9,
+      9
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "1 Introduction"
+    ],
+    "text": "As Big Data increasingly finds its way into the practices of companies across a widening spectrum of industries, the interest in efficient data processing has increased substantially [1]. Of particular importance is the extraction of desired information from large datasets, where the use of queries can be especially costly when not done efficiently.\n\nAt present, there are two data transfer types in common usage, XML [2] and JavaScript Object Notation (JSON) [3]. They share many similarities, as JSON was proposed after XML. However, in recent years JSON has become more widespread compared to XML, a situation heightened by the increase in usage of Representational State Transfer (REST) APIs. Such APIs depend on easy and fast data interchanges, and as JSON is a lightweight, easy to read, and easy to parse data format, it is particularly suited to these APIs. Although\n\nB Flavius Frasincar\n\nfrasincar@ese.eur.nl\n\nAnne Jasmijn Langerak\n\nannejasmijn@vanlangerak.com\n\nJasmijn Klinkhamer\n\n584059jk@eur.nl\n\n1 Department of Econometrics, Erasmus University Rotterdam, Burgemeester Oudlaan 50, Rotterdam\n\n3062 PA, the Netherlands\n\n0123456789().: V,-vol\t123\n\nJSON is becoming increasingly more popular than XML, current literature still lacks the same depth of research as is available for XML. XML is known for having powerful validation and schema features, with an established set of query languages and resources. The querying of JSON is comparatively less consolidated, and there is still room for efficiency gain regarding the execution of JSON queries.\n\nThe focus of this paper is the optimization of JSON queries through the algebraic manipulation of queries, i.e., the logical optimization of queries. To that end, a JSON data model, algebraic operators, equivalence rules, and a heuristic optimization algorithm are defined. Rewriting a query into algebraic operators allows for the utilization of equivalence rules following a heuristic algorithm, reducing the execution cost of the query.\n\nIn order to reduce the number of computations required for query execution, appropriate equivalence expressions must be defined that allow for the removal of redundant computations in the query tree. Using these rules, a query algorithm may then be proposed to decrease the number of required computations for query execution, making the query more efficient.\n\nSimilar objectives and strategies have been employed in relational database contexts [4], and XML databases [5]. Our contribution to the current state of the literature is extending the propositions made in both of these contexts, in particular those related to query optimization heuristics, into a JSON context. A broad variety of JSON databases is utilized that allow us to make a fair comparison regarding both theoretical (quantitative dimension) as well as physical (running time) computational costs of a query, with and without the proposed optimization algorithm. We express our queries in JSONiq [6], which is a well-known and extensive JSON query language.\n\nBased on our results, we conclude that our proposed algorithm, making use of our proposed data model, algebra, and equivalence rules, improves the execution of JSON queries both in terms of theoretical cost as well physical cost. Especially when dealing with databases that contain a large number of documents, a substantial difference can be observed in costs between executing a query with and without our optimization algorithm.\n\nThe remainder of this paper is structured as follows. Section 2 covers a literature review of related research, discussing current research progress regarding JSON data models, JSON query languages (QL), and JSON algebras. In Section 3 we describe the five databases that we use to test our optimization algorithm. In Section 4 we describe our methodology: we propose a JSON data model, define JSON algebraic operators, define equivalence expressions, and derive an optimization algorithm. In Section 5 we present our main findings. Last, in Section 6, we draw our conclusions and make suggestions for future research.",
+    "blockRange": [
+      10,
+      26
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0008",
+    "type": "heading",
+    "breadcrumb": [
+      "Abstract"
+    ],
+    "text": "### 2 Related work",
+    "blockRange": [
+      27,
+      27
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "text",
+    "breadcrumb": [
+      "Abstract",
+      "2 Related work"
+    ],
+    "text": "This section begins with a discussion of JSON data models. Then, the current state of the literature regarding JSON query languages and JSON algebra is evaluated. Last, we discuss existing optimization approaches and their connections to our work.",
+    "blockRange": [
+      28,
+      28
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.1 JSON data model",
+    "blockRange": [
+      29,
+      29
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "text",
+    "breadcrumb": [
+      "2.1 JSON data model"
+    ],
+    "text": "Despite the prevalence of JSON in practical applications, there is no official standard for the modelling of JSON documents in the current state of the literature. In most JSON-related research, JSON documents are modelled by trees, i.e., JSON trees, where an important characteristic of the tree is that it is edge-labelled [7–9]. In [8], the structure of a simple JSON tree is described. This structure is especially useful when combined with the JSONPath query language, in which queries select the nodes of a tree where specific path conditions are met. In [9], the authors describe a JSON document through an object description that contains path-value pairs instead of the key-value pairs that form the main structure of JSON. A path is defined as the sequence of keys that leads to a specific value separated by dots, hence a path-value pair is similar to a key-value pair. Converting a JSON document into an object description results in a document like the one presented in Figure 1. In the object description, nesting is no longer present due to the path-value pairs. For example, the first name of a student represented in object description in Figure 1 is given by the path name.first. As keys assure that a JSON document is deterministic, it follows that a path is also well-defined. The presence of ordered data types, i.e., arrays, has not yet been physically tested in this approach. However, in [7], a suggestion is provided as to how to deal with arrays when modelling a JSON document as a JSON tree. The authors propose nodes for each element in an array where the edges are labelled with their respective index position in the array. Figure 2 shows a JSON tree that corresponds to the same JSON document as is depicted in Figure 1, displaying this idea of edges denoted by the position of an element in an array.",
+    "blockRange": [
+      30,
+      30
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0012",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.2 JSON query languages",
+    "blockRange": [
+      31,
+      31
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 JSON query languages"
+    ],
+    "text": "There are currently several query languages for JSON data:\n\n1. JSONPath [10]\n2. JAQL [11]\n3. JSONiq [6]\n4. JSONQuery [12]\n5. JMESPath [13]\n6. ObjectPath [14]",
+    "blockRange": [
+      32,
+      38
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 JSON query languages",
+      "6. ObjectPath [14]"
+    ],
+    "text": "Figure 1 An example of a JSON document expressed in object description notation (paths followed by a colon and value)",
+    "blockRange": [
+      39,
+      39
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0015",
+    "type": "table",
+    "breadcrumb": [
+      "2.2 JSON query languages",
+      "6. ObjectPath [14]"
+    ],
+    "text": "| Figure 2 | An example of a JSON tree representation |\n| --- | --- |\n| 7. JSONata [15] |  |\n| 8. SQL++ [16] |  |\n| 9. J-CO-QL+ [17] |  |",
+    "blockRange": [
+      40,
+      40
+    ],
+    "page": 4,
+    "table": {
+      "rows": 4,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "2.2 JSON query languages",
+      "6. ObjectPath [14]"
+    ],
+    "text": "The query language of JSONPath [10] is based on XPath [18], a well-known XML QL. A notable power of this language is that it allows for the presence of arbitrary recursion in documents, which is not uncommon in JSON documents. However, it does not have official semantics and does not provide the ability to merge or join JSON documents [19]. Furthermore, it is only functional for selecting and extracting values from JSON, not providing any functions to create or update JSON documents. Should we want to extract the last name of the JSON document represented in Figures 1 and 2, the query would be expressed in JSONPath as: \\$.name.last, where \\$ denotes the root object. Hence, JSONPath uses dot notation for its path navigation.\n\nThe next relatively well-known query language for JSON documents is JAQL, a QL originally devised by Google. It is mainly used for, but not limited to, the updating, querying and construction of large-scaled semi-structured data, i.e., JSON documents [11, 20]. Its main features are extensibility and parallelism, as it can not only run locally, but also in parallel utilizing Hadoop’s Map-Reduce. Due to this scalability property, JAQL is mainly used in applications related to Big Data. JAQL does allow for the presence of operators like joins and groupings [21], however, the join operation is limited to conditions with equality signs (e.g., joins with a condition containing the larger than logical operator are not allowed).\n\nJSONiq is a JSON QL based on the fundamentals of SQL [4] and XQuery [22]. SQL is the most popular QL in relational databases and XQuery is a well-known, extensive, and productive QL for XML that is also platform-independent. The foundation behind JSONiq is the use of advancements from relational database systems and the utilization of semi-structured data. It allows for the construction, querying, and updating of nested, heterogeneous, and semi-structured data [6]. The construction of new JSON objects works by utilizing a syntax closely related to JSON itself. JSONiq has several useful properties [1]. Among others, it is a language that can process sets of JSON objects, consisting of possibly nested and heterogeneous data, at once, where expressions are fully composable. These expressions are the building blocks behind JSONiq. The expressions are ordered set-oriented, hence both input and output are sequences. The most powerful types of expressions in JSONiq are the For, Let, Where, Order by, Return (FLWOR) expressions. They are similar to SQL’s select-from-where but are not bound to a particular order, except for the requirement that each either starts with a for or let clause and ends with a return clause [23]. There are seven available clauses in total, namely the count, for, group by, let, order by, return, and where clauses. It allows for, among others, selections, joins (of heterogeneous data), and projections. These expressions form the basis for query optimization. Further, like JAQL, JSONiq may also be run in parallel contexts, though we focus on its local capabilities and leave extensions to parallel computing as future research. There are also lesser-known proposals. JSONQuery is an example of such, providing a superset of the functionality provided in JSONPath, extending it through operators such as mapping, sorting (not limited to array sorting as is the case in JSONPath), and the ability to perform inner-joins [12]. Two other JSON QLs that are derived from JSONPath are JMESPath, which is a JSON QL for processing (manipulating) and updating JSON data [13, 24] and ObjectPath, which again is a QL for processing JSON data [14]. Then, there is JSONata, a lightweight processing and updating language for JSON documents. It is extensible and can handle complex queries with minimal syntax [15]. In addition there is SQL++, which is a JSON QL that is to a large extent backwards compatible with SQL making it easy to use by people familiar with SQL [16]. Last, there is J-CO-QL [17], which is a JSON QL for geographical data represented in the J-CO platform [25]. In Table 1 we provide an overview of the functionalities supported by each of the aforementioned query languages. The functionalities we consider are the abilities to process JSON documents, create JSON documents, update a (value in a) JSON document, perform join-type operations, and sort a collection of JSON documents. OK signifies that the QL supports a given functionality, and an empty field indicates that the QL has no support for said functionality. An L indicates that there is limited support for the functionality. The most limited JSON QL is JSONPath, as join-type operations, creating JSON documents, and updating JSON documents are not allowed. To our knowledge, the JSON QL that is most expressive dedicated to semi-structured data (in the current state of literature) is JSONiq.",
+    "blockRange": [
+      41,
+      43
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 2.3 Optimization and JSON algebraic operators",
+    "blockRange": [
+      44,
+      44
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Optimization and JSON algebraic operators"
+    ],
+    "text": "Query optimization decreases a system’s memory and storage usage as well as simultaneously reducing execution time while executing a query, all desirable effects in practical applications. Query optimization can be divided into two categories: logical optimization and physical optimization.\n\nLogical optimization relates to the translation of a query into corresponding algebraic operators, defining conceptually how they operate and finding equivalent representations for said operators such that a query written solely in algebraic operators can be rewritten into a",
+    "blockRange": [
+      45,
+      46
+    ],
+    "page": 5
+  },
+  {
+    "id": "c0019",
+    "type": "table",
+    "breadcrumb": [
+      "2.3 Optimization and JSON algebraic operators"
+    ],
+    "text": "**Table 1 Functionality overview**\n\n<table>\n<tr><th>for the nine discussed query</th><th>Processing</th><th>Create Update</th><th>Join</th><th>Sort</th></tr>\n<tr><td>languages</td><td>JSONPath</td><td>OK</td><td></td><td>L</td></tr>\n<tr><td>JAQL</td><td>OK</td><td>OK</td><td>OK</td><td>L OK</td></tr>\n<tr><td>JSONiq</td><td>OK</td><td>OK</td><td>OK</td><td>OK OK</td></tr>\n<tr><td>JSONQuery</td><td>OK</td><td></td><td>L</td><td>OK</td></tr>\n<tr><td>JMESPath</td><td>OK</td><td>OK</td><td></td><td>OK</td></tr>\n<tr><td>ObjectPath</td><td>OK</td><td></td><td></td><td>OK</td></tr>\n<tr><td>JSONata</td><td>OK</td><td>OK</td><td></td><td>OK</td></tr>\n<tr><td>SQL++</td><td>OK</td><td>OK</td><td>OK</td><td>OK OK</td></tr>\n<tr><td>J-CO-QL+</td><td>OK</td><td></td><td>OK</td><td>OK</td></tr>\n<tr><td colspan=\"5\">123</td></tr>\n</table>",
+    "blockRange": [
+      47,
+      47
+    ],
+    "page": 5,
+    "table": {
+      "rows": 11,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Optimization and JSON algebraic operators"
+    ],
+    "text": "computationally cheaper form. Translating a query into its algebraic counterpart allows for its representation by a query tree [26]. In this tree, each leaf node represents the input data and each internal node refers to an algebraic operator. The root node of the tree denotes the query result. Utilizing logical optimization equivalence rules, a query tree can be rewritten without changing the root node, hence obtaining an identical output more efficiently. This concept is described in a relational context in [4].\n\nAn optimization algorithm utilizing heuristics and statistics can then be defined, where the most powerful heuristic is that of moving projections and selections as far down a query tree as possible. Performing these operations as early as possible reduces the magnitude of the intermediate results, in turn decreasing the number of required computations further up the tree. Heuristics, however, do not guarantee optimality. For example, if we are dealing with a multiple selection problem it is not always known which selection is the most restrictive in real-time. We can only make an approximation, as done in [27], through a selectivity heuristic.\n\nThe above concepts have been applied in an XML context in [5]. There, an algebra is proposed for XML query optimization specific to the XML data model. It is concluded that this strategy provides efficient transformations such that a significant reduction in the number of computations is possible. As XML describes semi-structured data, as does JSON, we explore the same strategy applied to a JSON context.\n\nPhysical optimization then relates to the physical implementation of each algebra operator. Physical optimization describes for each operator which algorithm should be used for the implementation of the operator [4, 28]. There are several ways to implement each operator, and there is not generally a clear indication as to which results in the best performance. Therefore, in physical optimization one needs to compare these different implementations by their I/O costs dynamically.\n\nIn the current state of the literature, there are only a few (preliminary) specifications for algebraic operators applicable to JSON. PostgreSQL [29] offers several functions and operators for the processing and creation of JSON documents. In [30] several operators are also defined for the processing of JSON data. However, neither of these specifications offer any optimization rules nor an optimization algorithm. Queries of document based, non-relational databases have also been expressed in the form of relational algebra itself, such as in [31], where a benchmarking approach is proposed for use in gauging query per- formance in both relational and non-relational databases. This sort of query expression in relational algebra is, however, only possible for some JSON queries, with their non-relational nature generally preventing a direct relational representation. Additionally, other approaches to aid in the optimization of JSON queries in certain applications have been proposed, such as the JSON Tiles in [32]. There, the authors find that a more granular view of JSON document structure in relational contexts can allow for a more efficient evaluation of query expression costs, in turn enabling the construction of more efficient queries. This approach again, how- ever, does not specify optimization rules, instead aiding in query optimization on existing relational engines with JSON support.\n\nThe main contributions of this work are as follows. To the best of our knowledge we are among the firsts to propose an algebra for JSON query optimization. After devising the algebra operators, we propose an algorithm for query optimization. While both algebra and optimization algorithm are inspired by the relational counterparts, they also contain elements specific to the semi-structured nature of JSON. Last, we have shown the usefulness of the algebra and optimization algorithm by applying these to query optimization for JSONiq, a popular and versatile query language for JSON, over several existing JSON databases.\n\nWorld Wide Web (2025) 28:28\n\nPage 7 of 42 28",
+    "blockRange": [
+      48,
+      55
+    ],
+    "page": 6
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [
+      "2.3 Optimization and JSON algebraic operators"
+    ],
+    "text": "### 3 Data",
+    "blockRange": [
+      56,
+      56
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "2.3 Optimization and JSON algebraic operators",
+      "3 Data"
+    ],
+    "text": "In this section the datasets, on which the proposed optimization algorithm is tested, are presented. Each subsection describes a database, for which we define the constituent datasets, the size of the datasets (in number of JSON documents), the keys within the datasets, as well as the schema of each document in the JSound schema language [33].",
+    "blockRange": [
+      57,
+      57
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0023",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.1 Dataset sizes",
+    "blockRange": [
+      58,
+      58
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0024",
+    "type": "text",
+    "breadcrumb": [
+      "3.1 Dataset sizes"
+    ],
+    "text": "The different datasets and the size of each dataset in bytes are provided in Table 2.",
+    "blockRange": [
+      59,
+      59
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0025",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.2 Pokémon",
+    "blockRange": [
+      60,
+      60
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Pokémon"
+    ],
+    "text": "Our first database relates to Pokémon, a Japanese media franchise starring mystical creatures. It contains the information of 151 Pokémon, hence there are 151 documents present in this database [34]. Each document contains the following keys:\n\n• id: the id of the Pokémon;\n\n• name: the name of the Pokémon;\n\n• height: the height of the Pokémon in meters;\n\n• weight: the weight of the Pokémon in kilograms;\n\n• weaknesses: an array containing the weakness of the Pokémon (e.g., Fire).",
+    "blockRange": [
+      61,
+      66
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "3.2 Pokémon",
+      "• weaknesses: an array containing the weakness of the Pokémon (e.g., Fire)."
+    ],
+    "text": "JSound schema for documents in Pokemons.json\n\n{\n\n\" id \": \"integer\",\n\n\" name \": \" string \" ,\n\n\" h e i g h t \":\" s t r i n g \" ,\n\n\" w e i g h t \": \"string\",\n\n\" w e a k n e s s e s \": [ \"string\" ] }\n\nWe refer to this collection in the queries using the name pokemon.\n\nTable 2 Dataset sizes",
+    "blockRange": [
+      67,
+      75
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0028",
+    "type": "table",
+    "breadcrumb": [
+      "3.2 Pokémon",
+      "• weaknesses: an array containing the weakness of the Pokémon (e.g., Fire)."
+    ],
+    "text": "<table>\n<tr><th>Case</th><th>Dataset</th><th>Bytes size</th></tr>\n<tr><td>Pokémon</td><td>Pokemons.json</td><td>81,997</td></tr>\n<tr><td>Airports</td><td>AirportDelays.json</td><td>4,964,702</td></tr>\n<tr><td>Bike sharing</td><td>station-information.json</td><td>26,277</td></tr>\n<tr><td></td><td>station-status.json</td><td>16,479</td></tr>\n<tr><td>Rick and Morty</td><td>characters.json</td><td>358,734</td></tr>\n<tr><td></td><td>episodes.json</td><td>58,746</td></tr>\n<tr><td></td><td>locations.json</td><td>53,540</td></tr>\n<tr><td>Nobel prize</td><td>Prizes.json</td><td>218,948</td></tr>\n<tr><td></td><td>Laureates.json</td><td>470,676</td></tr>\n<tr><td></td><td>Countries.json</td><td>4,615</td></tr>\n<tr><td colspan=\"3\">123</td></tr>\n</table>",
+    "blockRange": [
+      76,
+      76
+    ],
+    "page": 7,
+    "table": {
+      "rows": 12,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0029",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.3 Monthly airline delays by airport",
+    "blockRange": [
+      77,
+      77
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0030",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Monthly airline delays by airport"
+    ],
+    "text": "The second database contains the monthly airline delays at airports in the United States [34]. The database includes data from the period beginning in 2003 up until and including 2016. This collection covers 4,408 documents, where each document contains the following keys:\n\n• Airport: an object containing the Name and Code of the airport (e.g., an airport with Name “Los Angeles, CA: Los Angeles International” and with Code “LAX”);\n\n• Time: an object containing the keys: Label, Month, Month Name, and Year (e.g., October 2003 has as label “2003/10”, Month 10, Month Name “October”, and Year 2003);\n\n• Statistics: an object containing another 3 objects:\n\n1. \\# of Delays: this object contains the keys Carrier, Late Aircraft, National Aviation System, Security, and Weather. Each key represents a cause for a delay. The object’s values then denote how many delays were caused by the reason given in each key (e.g., 5 delays were caused due to a late aircraft).\n2. Flights: this object contains the keys Cancelled, Delayed, Diverted, On Time, and Total. Each key describes how many flights meet that category (e.g., 10 flights were diverted).\n3. Minutes Delayed: this object contains the keys Carrier, Late Aircraft, National Avi- ation System, Security, Weather, and Total. Each of their values represent how many minutes of delay were caused by that reason (e.g., 400 minutes of delay were caused by the weather).",
+    "blockRange": [
+      78,
+      84
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "3.3 Monthly airline delays by airport",
+      "3. Minutes Delayed: this object contains the keys Carrier, Late Aircraft, National Avi- ation System, Security, Weather, and Total. Each of their values represent how many minutes of delay were caused by that reason (e.g., 400 minutes of delay were caused by the weather)."
+    ],
+    "text": "JSound schema for documents in Airport Delays.json\n\n{\n\n\" A i r p o r t \": {\n\n\" Name \": \" string \" ,\n\n\" Code \": \" string \"\n\n} ,\n\n\" Time \": {\n\n\" Label \": \" string \" ,\n\n\" M o n t h \": \"integer\",\n\n\" Month Name \": \" string \" ,\n\n\" Year \": \"integer\"\n\n} ,\n\n\" S t a t i s t i c s \": {\n\n\"# of D e l a y s \": {\n\n\" C a r r i e r \": \"integer\",\n\n\" Late A i r c r a f t \": \"integer\",\n\n\"National Aviation S y s t e m \": \"integer\",\n\n\" S e c u r i t y \": \"integer\",\n\n\" W e a t h e r \": \"integer\"\n\n} ,\n\n\" F l i g h t s \": {\n\n\" C a n c e l l e d \": \"integer\",\n\n\" D e l a y e d \": \"integer\",\n\n\" D i v e r t e d \": \"integer\",\n\n\" On Time \": \"integer\",\n\n\" T o t a l \": \"integer\"\n\n} ,\n\n\"Minutes D e l a y e d \": {\n\n\" C a r r i e r \": \"integer\",\n\n\" Late A i r c r a f t \": \"integer\",\n\nWorld Wide Web (2025) 28:28\n\nPage 9 of 42 28\n\n\"National Aviation S y s t e m \": \"integer\", \" S e c u r i t y \": \"integer\",\n\n\" W e a t h e r \": \"integer\",\n\n\" T o t a l \": \"integer\"\n\n}\n\n}\n\n}\n\nWe refer to this collection in the queries using the name airportMonth.",
+    "blockRange": [
+      85,
+      123
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0032",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.4 Bike share at stations",
+    "blockRange": [
+      124,
+      124
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Bike share at stations"
+    ],
+    "text": "Our third database contains information about bike sharing and their locations (at stations) [35]. The database consists of two datasets:\n\n1. Stations, consisting of 95 JSON documents, each one related to a station. Each document contains the following keys:\n\n• station_id: the id of the station (e.g., “hub_299”);\n\n• name: the name of the station;\n\n• region_id: the id of the region the station is located in (e.g., “region_80”);\n\n• address: the address of the station.",
+    "blockRange": [
+      125,
+      130
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0034",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Bike share at stations",
+      "• address: the address of the station."
+    ],
+    "text": "JSound schema for documents in station-information.json\n\n{\n\n\" s t a t i o n _ i d \": \"string\", \" name \": \" string \" ,\n\n\" r e g i o n _ i d \": \"string\",\n\n\" a d d r e s s \": \"string\",\n\n}",
+    "blockRange": [
+      131,
+      136
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Bike share at stations"
+    ],
+    "text": "2. Statuses, consisting of 95 documents, hence each document contains the information of a single station. Each document contains the following keys:\n\n• station_id: the id of the station;\n\n• num_bikes_available: the number of bikes that are currently available for renting at the station;\n\n• num_bikes_disabled: the number of disabled bikes at the station;\n\n• num_docks_available: the number of bike storage racks currently available at the station.",
+    "blockRange": [
+      137,
+      141
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0036",
+    "type": "text",
+    "breadcrumb": [
+      "3.4 Bike share at stations",
+      "• num_docks_available: the number of bike storage racks currently available at the station."
+    ],
+    "text": "JSound schema for documents in station-status.json\n\n{\n\n\" s t a t i o n _ i d \": \"string\",\n\n\" n u m _ b i k e s _ a v a i l a b l e \": \"integer\", \" n u m _ b i k e s _ d i s a b l e d \": \"integer\", \" n u m _ d o c k s _ a v a i l a b l e \": \"integer\", }\n\nIn the queries we refer to these 2 collections using the names station and status for the Stations and Statuses datasets, respectively.\n\n28 Page 10 of 42\n\nWorld Wide Web (2025) 28:28",
+    "blockRange": [
+      142,
+      148
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0037",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.5 Rick and morty",
+    "blockRange": [
+      149,
+      149
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0038",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty"
+    ],
+    "text": "Our fourth database is related to the cartoon TV-show “Rick and Morty” [34]. This database contains the following three datasets:\n\n1. Characters, consisting of 671 JSON documents, each one related to a character of the cartoon. For each character we may know the following information:\n\n• id: the id of the character;\n\n• name: the name of the character;\n\n• url: a string containing a url refering to a website containing more information about the character;\n\n• status: denoting the status (e.g., dead or alive) of the character;\n\n• species: denoting what type the character is;\n\n• gender: the gender of the character;\n\n• origin: an object containing the name of the character’s birthplace and a url referring to a website containing more information about the origin location;\n\n• location: an object containing the name of the character’s current location and a url referring to a website containing more information about the location.",
+    "blockRange": [
+      150,
+      159
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty",
+      "• location: an object containing the name of the character’s current location and a url referring to a website containing more information about the location."
+    ],
+    "text": "JSound schema for documents in characters.json\n\n{\n\n\" id \": \"integer\",\n\n\" name \": \" string \" ,\n\n\" url \": \"anyURI\",\n\n\" s t a t u s \": \"string\",\n\n\" s p e c i e s \": \"string\",\n\n\" g e n d e r \": \"string\",\n\n\" o r i g i n \": {\n\n\" name \": \" string \" , \" url \": \"anyURI\"\n\n} ,\n\n\" l o c a t i o n \": {\n\n\" name \": \" string \" , \" url \": \"anyURI\"\n\n}\n\n}",
+    "blockRange": [
+      160,
+      174
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0040",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty"
+    ],
+    "text": "2. Episodes, consisting of 41 JSON documents, each one related to an episode. For each episode we may know the following information:\n\n• id: the id of the episode;\n\n• name: the name of the episode;\n\n• episode: the episode code (e.g., “S01E01”);\n\n• characters: an array containing the url’s for each character that appears in the episode;\n\n• url: a string containing a url referring to a website that contains more information about the episode.",
+    "blockRange": [
+      175,
+      180
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty",
+      "• url: a string containing a url referring to a website that contains more information about the episode."
+    ],
+    "text": "JSound schema for documents in episodes.json {\n\n\" id \": \"integer\",\n\n\" name \": \" string \" ,\n\n\" e p i s o d e \": \"string\",\n\nWorld Wide Web (2025) 28:28\n\n\" c h a r a c t e r s \": [ \"anyURI\" ] , \" url \": \"anyURI\"\n\n}\n\nPage 11 of 42 28",
+    "blockRange": [
+      181,
+      188
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0042",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty"
+    ],
+    "text": "3. Locations, consisting of 108 JSON documents, each one related to a location. For each location we may know the following information:\n\n• id: the id of the location;\n\n• name: the name of the location;\n\n• type: the type of location (e.g., “Planet”);\n\n• url: a string containing a url referring to a website containing more information about the location.",
+    "blockRange": [
+      189,
+      193
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "3.5 Rick and morty",
+      "• url: a string containing a url referring to a website containing more information about the location."
+    ],
+    "text": "JSound schema for documents in locations.json\n\n{\n\n\" id \": \"integer\",\n\n\" name \": \" string \" , \" type \": \" string \" , \" url \": \"anyURI\"\n\n}\n\nIn the queries we refer to these 3 collections using the names character, episode, and location for the Characters, Episodes, and Locations datasets, respectively.",
+    "blockRange": [
+      194,
+      199
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 3.6 Nobel prize",
+    "blockRange": [
+      200,
+      200
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize"
+    ],
+    "text": "Our fifth database describes all awarded Nobel prizes and their laureates within the period from 1901 until 2020 [34]. This database consists of three datasets:\n\n1. Prizes, consisting of 652 JSON documents, each one related to a prize. Each document contains the following keys:\n\n• year: the year the prize was awarded;\n\n• category: the research field the prize is awarded in;\n\n• laureates: an array of objects covering the winners of the prize, where each object contains the id and motivation of the winner.",
+    "blockRange": [
+      201,
+      205
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0046",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize",
+      "• laureates: an array of objects covering the winners of the prize, where each object contains the id and motivation of the winner."
+    ],
+    "text": "JSound schema for documents in Prizes.json\n\n{\n\n\" year \": \" string \" ,\n\n\" c a t e g o r y \": \"string\",\n\n\" l a u r e a t e s \": [\n\n{\n\n\" id \": \"string\",\n\n\" m o t i v a t i o n \": \"string\" }\n\n]\n\n}",
+    "blockRange": [
+      206,
+      215
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize"
+    ],
+    "text": "2. Laureates, consisting of 955 JSON documents, each one related to a laureate. Each document contains the following keys:\n\n• id: the id of the laureate;",
+    "blockRange": [
+      216,
+      217
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0048",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize",
+      "• id: the id of the laureate;"
+    ],
+    "text": "28 Page 12 of 42\n\nWorld Wide Web (2025) 28:28",
+    "blockRange": [
+      218,
+      219
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize"
+    ],
+    "text": "• firstname: the laureate’s first name;\n\n• surname: the laureate’s surname;\n\n• bornCountryCode: the country code of the country the laureate was born in;\n\n• diedCountryCode: the country code of the country the laureate died in;\n\n• gender: the gender of the laureate.",
+    "blockRange": [
+      220,
+      224
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize",
+      "• gender: the gender of the laureate."
+    ],
+    "text": "JSound schema for documents in Laureates.json\n\n{\n\n\" id \": \"string\",\n\n\" f i r s t n a m e \": \"string\",\n\n\" s u r n a m e \": \"string\",\n\n\" b o r n C o u n t r y C o d e \": \"string\", \" d i e d C o u n t r y C o d e \": \"string\", \" g e n d e r \": \"string\"\n\n}",
+    "blockRange": [
+      225,
+      231
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize"
+    ],
+    "text": "3. Countries, consisting of 135 JSON documents, each one related to a country. Each document contains the following keys:\n\n• code: the country code;\n\n• name: the name of the country.",
+    "blockRange": [
+      232,
+      234
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize",
+      "• name: the name of the country."
+    ],
+    "text": "JSound schema for documents in Countries.json\n\n{\n\n\" code \": \" string \" , \" name \": \" string \"\n\n}\n\nIn the queries we refer to these 3 collections using the names prize, laureate, and country for the Prizes, Laureates, and Countries datasets, respectively.",
+    "blockRange": [
+      235,
+      239
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0053",
+    "type": "heading",
+    "breadcrumb": [
+      "3.6 Nobel prize"
+    ],
+    "text": "### 4 Methodology",
+    "blockRange": [
+      240,
+      240
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0054",
+    "type": "text",
+    "breadcrumb": [
+      "3.6 Nobel prize",
+      "4 Methodology"
+    ],
+    "text": "This section describes our methodology, beginning with a brief description of JSON and a formal description of our JSON data model, as well as the underpinnings and basic definitions of our JSON Algebra, JAL. We then expand on the key equivalences that enable optimization and last describe our actual optimization approach.",
+    "blockRange": [
+      241,
+      241
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0055",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.1 JSON data model",
+    "blockRange": [
+      242,
+      242
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0056",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model"
+    ],
+    "text": "We begin with an overview of JSON and its general structure. JSON is a light-weight, schema- less, human-readable, and machine-readable data-interchange format built as a subset of the JavaScript Programming Language (using conventions seen in JavaScript). JSON can be characterised by two data structures: objects and arrays. Objects are unordered sets of key-value pairs, where each key should be of type string and the corresponding value can be any of the following data types: string, number, array, Boolean, null, or again an object. Each object is denoted by curly brackets with data-fields as key-value pair(s) inside the brackets: {key: value}. Note that each JSON document is enclosed by these brackets as well, as a JSON document is itself an object. The second data structure encountered in JSON documents are arrays. These ordered sequences of values can again contain a mix of all the aforementioned data types, e.g., [value1, value2, value3], where, for instance, value1 is an integer, value2 is a string, and value3 is an object. A simple example of a JSON document can be seen in Figure 3. The document contains the id, denoted by a number, the name of the student, split into an object containing the first and last name, and the courses the student follows denoted as (string) abbreviations contained in an array. These standard data structures simplify the process of machine reading of documents, especially useful from the perspective of data-interchange.\n\nWe now describe the formal specification of our JSON data model. From Section 2.1, it can be concluded that the literature does not know a standard for a JSON data model, although most formalizations share similarities between them. The JSON data model presented in this paper is inspired by the JSON data models and notation described in [5, 7–9, 36]. Each JSON document d is in itself a JSON object and each JSON object can be represented by a tree-shaped structure. A tree is a connected, directed, and acyclic graph. A JSON tree T is an edge-labelled tree, meaning that the edges are labelled with the keys from a JSON doc- ument and the nodes represent the corresponding values. Following JSON’s compositional structure, each node, n, has exactly one parent node except for the root node that denotes the entire document d. The formal definition of the JSON data model is as follows:\n\nT = (root, E, N ), where root = d\n\nE = Estr ∪ Eint\n\nN = N internal ∪ Nlea f\n\nA JSON tree T consists of three components: a root node, a set of edges E, and a set of nodes N . The set E represents two types of edges, namely the string edges (Estr ) and the integer edges (Eint ). The former denotes the edges that are labelled with a key k. As keys in JSON documents are always of type string, each edge e from this set is of type string, that is ∀e ∈ Estr , t ype(e) = string. The set E int then denotes the edges that are labelled with an integer value. The inclusion of such edges is required for the representation of an array value in a tree. As order is not present in a tree, arrays can not be directly represented in a tree. Therefore, elements of an array are represented by nodes, where each node can be accessed\n\nFigure 3 An example of a JSON document\n\n28 Page 14 of 42\n\nWorld Wide Web (2025) 28:28",
+    "blockRange": [
+      243,
+      251
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0057",
+    "type": "table",
+    "breadcrumb": [
+      "4.1 JSON data model"
+    ],
+    "text": "| Table 3 Properties for an edge in a JSON tree |  |\n| --- | --- |\n| Property | Definition |\n| Label | The name of the edge, either a key or a number |\n| Parent | The source node of the edge |\n| Child | The target node of the edge |\n| Type | The type of edge |\n| Identifier | A unique number that refers only to a particular edge |",
+    "blockRange": [
+      252,
+      252
+    ],
+    "page": 14,
+    "table": {
+      "rows": 7,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0058",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model"
+    ],
+    "text": "by an edge labelled with its corresponding position i in the array, e.g., the edge leading to the first element index = 1 of an array will be labelled with the number 1 (e.g., the manner in which the courses are displayed in Figure 2). Naturally, it follows that each edge e from this set is of type integer, that is ∀e ∈ E int, t ype(e) = N. Hence, the values of the natural numbers themselves are not important, only the order they represent is. Each edge e has five properties, as can be seen in Table 3. Each property can be accessed by an accessor function, denoted by their property name (e.g., the function label(e) returns the label belonging to edge e).\n\nThe set N represents two types of nodes, namely the leaf nodes (N lea f ) and the internal nodes (N internal ). A leaf node represents an atomic value v. Atomic values are defined as:\n\n• string: v = “s”, if “s” is a sequence of Unicode characters;\n\n• numbers: v = m, if m ∈ D, the set of decimal numbers;\n\n• boolean: v = b, if b ∈ {true, f alse};\n\n• empty: v = ∅, if ∅ represents “null”.",
+    "blockRange": [
+      253,
+      258
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0059",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model",
+      "• empty: v = ∅, if ∅ represents “null”."
+    ],
+    "text": "The internal nodes represent complex values. Complex values are the two other data types that JSON documents allow: arrays and objects. Formally, complex values are defined as:",
+    "blockRange": [
+      259,
+      259
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0060",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model"
+    ],
+    "text": "• arrays: v = [v1, v2,...,v\\|v\\|], hence an array consists of \\|v\\| elements where each element of v can either be an atomic value or again a complex value;\n\n• object: v = {k1 : v1, k2 : v2,..., k\\|v\\| : v\\|v\\| }, hence an object consists of \\|v\\| key-value pairs where each key k is of type string and each value v is either an atomic value or again a complex value.",
+    "blockRange": [
+      260,
+      261
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0061",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model",
+      "• object: v = {k1 : v1, k2 : v2,..., k|v| : v|v| }, hence an object consists of |v| key-value pairs where each key k is of type string and each value v is either an atomic value or again a complex value."
+    ],
+    "text": "Thus, complex values allow for the presence of an arbitrary level of nesting, hence the name complex values. Each node has four properties, depending on its type, as can be seen in Table 4. The outgoingEdges property is required when the node type is complex. Atomic nodes can not have outgoingEdges. The value of a node depends on its type: if the node is complex, the value of the node is equal to its identifier and if the node is atomic, the value of the node is equal to its actual atomic value (i.e., a string, boolean, number, or empty). An",
+    "blockRange": [
+      262,
+      262
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0062",
+    "type": "table",
+    "breadcrumb": [
+      "4.1 JSON data model",
+      "• object: v = {k1 : v1, k2 : v2,..., k|v| : v|v| }, hence an object consists of |v| key-value pairs where each key k is of type string and each value v is either an atomic value or again a complex value."
+    ],
+    "text": "**Table 4 Properties for a node in a JSON tree**\n\n| Property | Definition |\n| --- | --- |\n| Value | The value represented by the node |\n| Outgoingedges | The edges that go out of the node |\n| Type | The type of node |\n| Identifier | A unique number that refers only to a particular node |",
+    "blockRange": [
+      263,
+      263
+    ],
+    "page": 14,
+    "table": {
+      "rows": 5,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0063",
+    "type": "text",
+    "breadcrumb": [
+      "4.1 JSON data model",
+      "• object: v = {k1 : v1, k2 : v2,..., k|v| : v|v| }, hence an object consists of |v| key-value pairs where each key k is of type string and each value v is either an atomic value or again a complex value."
+    ],
+    "text": "accessor function can access each property. Again the accessor functions are denoted by their property name.\n\nIf there are several JSON trees, T1, T2,..., Tn, then we speak of a collection of trees. To simplify notation, we sometimes identify a tree by its root node (the nodes and edges accessible from this root node form the set of nodes and set of edges associated with the tree), allowing us to speak of collections of nodes. Formally, a collection C is defined as follows: C = [n1,..., n\\|C\\|], where \\|C\\| denotes the number of nodes in the collection C. The nodes ni , i = 1, ..., \\|C\\|, could be a leaf node or an internal node. Note that a collection is in essence an array type of structure, hence order of the nodes is technically present. However, as we are dealing with JSON data, this order can be ignored in contexts where order is unnecessary.",
+    "blockRange": [
+      264,
+      265
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0064",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.2 JAL: a JSON algebra",
+    "blockRange": [
+      266,
+      266
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0065",
+    "type": "text",
+    "breadcrumb": [
+      "4.2 JAL: a JSON algebra"
+    ],
+    "text": "As we are dealing with schema-less, heterogeneous data, there are several requirements which must be in place to be able to process such data: basic operators should be robust to variations in data types and recursion should be present to deal with arbitrary nesting in the JSON objects. Here we are inspired by [5], whose XML algebra (XAL) addressed these same concerns in the context of XML query optimization.\n\nWe distinguish 3 types of operators: extraction, meta, and construction operators. Extrac- tion operators cover a set of operators that can retrieve specific information from a node. Meta-operators deal with controlling the evaluation of the operators. Construction operators are responsible for the creation of new nodes, edges, or even documents. Important to note is that operators can either be unary or binary. As binary operators allow for the comparison of two nodes, node equality needs to be defined. Two leaf nodes are considered equal if and only if their node value is equal, with leaf nodes not possessing a unique identifier. Two internal nodes, on the other hand, are considered equal if they have the same identifier. The binary operators are defined similarly as to those seen in relational algebra. For optimization purposes, all binary operators are required to have multiset variants such that commutativity (a × b = b × a) can be used, where order is not important. These binary operators are not set operators, but multiset operators, as their operands are unordered collections where duplicates are allowed. We may thus choose to ignore the ordering present in the JSON data model of Section 4.1 for the sake of improved query optimization.\n\nWe define a general form for both unary as well as binary operators. They are given as follows:",
+    "blockRange": [
+      267,
+      269
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0066",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Unary operator general form: o[ f \\](x : ex pression)",
+    "blockRange": [
+      270,
+      270
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0067",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Binary operator general form: (x : ex pression) o[ f ] (y : ex pression),",
+    "blockRange": [
+      271,
+      271
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0068",
+    "type": "text",
+    "breadcrumb": [
+      "Binary operator general form: (x : ex pression) o[ f ] (y : ex pression),"
+    ],
+    "text": "The (x : ex pression), and similar (y : ex pression), components retrieve each node (x or y) following from a collection characterized by an ex pression, hence they form the input for the operator. An ex pression can be an entire collection or a query involving an arbitrary composition of operators. This is possible due to the closedness property of the operators, i.e., the input of an operator is a collection (or set of collections) and the output is as well. The o[ f ] component computes (based on the semantics of o) for each node the partial result of applying f and concatenates the obtained results to each other, hence it follows that these general forms are another way of denoting a collection. The function f operates on nodes. Note that f is optional in case o operators act directly on x, y. As mentioned in [5], this notation is similar to list comprehensions seen in functional programming and monads seen in mathematics. A list comprehension is given in the general form [37]:\n\n[< ex pression > \\| < quali f ier >; . . . ; < quali f ier >]\n\nwhere the output is an array. The ex pression defines the characterizing properties for the output, or put differently, it transforms the data into the desired output, e.g., if that is a Cartesian product of two collections, an expression will take on the form (x, y). The x and y follow from the quali f iers, more specifically from the generator type of quali f ier . The other type of quali f ier is a f ilter that puts additional conditions on the data from the generator (e.g., only keep the even values from the generator). A monad is a triplet of functions over a category (which is comparable with a collection) defined generally as [38]:",
+    "blockRange": [
+      272,
+      274
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0069",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (M, η, μ)",
+    "blockRange": [
+      275,
+      275
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0070",
+    "type": "text",
+    "breadcrumb": [
+      "(M, η, μ)"
+    ],
+    "text": "where M is similar to XAL’s f function (which comes down to being a map operator), η defines how the partial result is returned, and μ can be seen as the aggregator of the partial results. These similarities allow us to use equivalent expressions proposed for both concepts. Our operators are defined as follows, where each example is based on the running example in this paper, hence a collection C with one JSON tree like the one given in Figure 2:\n\nA: Extraction operators\n\n1. Projection",
+    "blockRange": [
+      276,
+      278
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0071",
+    "type": "text",
+    "breadcrumb": [
+      "(M, η, μ)",
+      "1. Projection"
+    ],
+    "text": "The projection operator is used to reduce a collection to another collection of specific data. The operator takes as input a collection of nodes , returning as output a collection of nodes with edges that are annotated with the given label(s) and refer to the original targets.\n\nThe general form of the projection operator is given by:",
+    "blockRange": [
+      279,
+      280
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0072",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## π[label\\](x : ex pression)",
+    "blockRange": [
+      281,
+      281
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0073",
+    "type": "text",
+    "breadcrumb": [
+      "π[label](x : ex pression)"
+    ],
+    "text": "where [label] is an array composed of one or more labels.\n\n<u>Example:</u>\n\nIf we want to extract all nodes linked solely to edges with label id from the collection C, we can employ: π[id\\](x : C). This operator will return a new collection consisting of nodes which have edges labelled id and their original targets.\n\n2. Selection",
+    "blockRange": [
+      282,
+      285
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0074",
+    "type": "text",
+    "breadcrumb": [
+      "π[label](x : ex pression)",
+      "2. Selection"
+    ],
+    "text": "The selection operator reduces a collection to a subcollection of itself. However, instead of selecting data based on edge labels like the projection operator, a selection operator uses a selection condition c and returns only the data that fulfills said condition. The general form of the selection operator is defined as:",
+    "blockRange": [
+      286,
+      286
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0075",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## σc(x : ex pression)",
+    "blockRange": [
+      287,
+      287
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0076",
+    "type": "text",
+    "breadcrumb": [
+      "σc(x : ex pression)"
+    ],
+    "text": "A condition c can be formulated as a statement starting with a label, followed by a comparison operator p and a value, where p ∈ {=, =, >, ≥, <, ≤}. To formulate a more complex condition, one or more logic operators l can be used, l ∈ {∧, ∨, !}. We limit ourselves to these operators and leave the inclusion of a more complete set of operators (e.g., arithmetic operators) to future research.\n\n<u>Example:</u>\n\nIf we want to extract all nodes that have an attribute id with the value 123456, we may utilize: σid=123456(x : C).\n\n3. Unorder",
+    "blockRange": [
+      288,
+      291
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0077",
+    "type": "text",
+    "breadcrumb": [
+      "σc(x : ex pression)",
+      "3. Unorder"
+    ],
+    "text": "If a collection is sorted and it is desired to transform the collection into an unordered one, the unorder operator can be utilized. After applying the unorder operator, a collection is randomly ordered. The general form of the unorder operator is defined as:",
+    "blockRange": [
+      292,
+      292
+    ],
+    "page": 16
+  },
+  {
+    "id": "c0078",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## χ(x : ex pression)",
+    "blockRange": [
+      293,
+      293
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0079",
+    "type": "text",
+    "breadcrumb": [
+      "χ(x : ex pression)"
+    ],
+    "text": "Example:\n\nIf we are dealing with an input collection C = [n1, n2, n3], a potential output collection resulting from use of the unorder operator may appear as: χ(x : C) = [n2, n1, n3]. While the output collection still has an ordering present, any meaning behind said ordering is lost and the collection may now be treated as unordered.\n\n4. Distinct",
+    "blockRange": [
+      294,
+      296
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0080",
+    "type": "text",
+    "breadcrumb": [
+      "χ(x : ex pression)",
+      "4. Distinct"
+    ],
+    "text": "As described in Section 4.1, a collection has an array structure allowing for the presence of duplicate nodes within a single collection. The distinct operator removes such dupli- cates while maintaining the input order, preserving the first instance of any duplicate nodes and discarding all subsequent instances. Distinctions are made between nodes in the input collection on the basis of a unique identifying value found by following the top-level edge indicated by a single pre-specified label. The general form of the distinct operator is defined as:",
+    "blockRange": [
+      297,
+      297
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0081",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## δlabel (x : ex pression)",
+    "blockRange": [
+      298,
+      298
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0082",
+    "type": "text",
+    "breadcrumb": [
+      "δlabel (x : ex pression)"
+    ],
+    "text": "Example:\n\nIf we are dealing with an input collection, C = [n1, n2, n1], the output collection fol- lowing from the distinct operator will be: δid (x : C) = [n1, n2]. The unique identifying attribute in this case is id, which in our running example refers to a student number.\n\n5. Sort",
+    "blockRange": [
+      299,
+      301
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0083",
+    "type": "text",
+    "breadcrumb": [
+      "δlabel (x : ex pression)",
+      "5. Sort"
+    ],
+    "text": "The sort operator orders a collection based on some value_expression. The general form of the sort operator is:\n\nvalue_ex pression(x)(x : ex pression)\n\nwhere the value_ex pression(x) can be defined as any function operating over some node x and returning a value. If the sole input of this function is simply a set of leaf nodes, the collection will be sorted according to their values without needing to specify a value_ex pression(x). If the same value is encountered more than once, the nodes are ordered according to their relative order in the input collection (the system order is used for unordered collections).\n\nExample:\n\nThe output for the sort operator π[last\\](x)(x : C) orders all nodes alphabetically based on the child node value targeted by the edge with label last, hence it orders all nodes based on the last name of a student (we assume the input collection has nodes with the label last).",
+    "blockRange": [
+      302,
+      306
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0084",
+    "type": "text",
+    "breadcrumb": [
+      "δlabel (x : ex pression)"
+    ],
+    "text": "6. Join",
+    "blockRange": [
+      307,
+      307
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0085",
+    "type": "text",
+    "breadcrumb": [
+      "δlabel (x : ex pression)",
+      "6. Join"
+    ],
+    "text": "A join operator combines data that meet a specific condition c from two collections into a single collection. The join operator is defined as follows:",
+    "blockRange": [
+      308,
+      308
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0086",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (x : ex pression) ▹◃c (y : ex pression)",
+    "blockRange": [
+      309,
+      309
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0087",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ▹◃c (y : ex pression)"
+    ],
+    "text": "For each node of the first collection and each node of the second collection, selected by way of an external loop through the first collection and internal loop through the second collection, a new joined node is created and added to the output collection. This is done by first creating a new root node, to which all the edges of the node from the first collection are added, before adding the edges of the node from the second collection. Once all joined nodes have been created from all pairs of nodes from the input collections, the condition c is then applied on the resulting collection in the same manner as in the selection operator. Should the input collections be unordered, the multiset variant of this operator is applied with a resulting output collection that is similarly unordered. If, however, the input collections are ordered, the output will be similarly ordered, following the order of the first input collection.\n\nExample:\n\nSuppose we have the collection of students C1 (the running example) and a new collection of average grades C2. The latter collection contains a node for each student containing their average grades and their id. A join of these collections, conditioned on the id attribute, will look like: (x : C1) ▹◃π[id\\](x:C1)=π[id\\](y:C2) (y : C2).\n\n7. Cartesian Product",
+    "blockRange": [
+      310,
+      313
+    ],
+    "page": 17
+  },
+  {
+    "id": "c0088",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ▹◃c (y : ex pression)",
+      "7. Cartesian Product"
+    ],
+    "text": "A Cartesian product is the cross-product of all possible node pairs based on two input collections. It is a special case of the join operator, where the join condition is always true. The Cartesian product operator is defined as follows:",
+    "blockRange": [
+      314,
+      314
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0089",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (x : ex pression) × (y : ex pression)",
+    "blockRange": [
+      315,
+      315
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0090",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) × (y : ex pression)"
+    ],
+    "text": "8. Union",
+    "blockRange": [
+      316,
+      316
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0091",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) × (y : ex pression)",
+      "8. Union"
+    ],
+    "text": "A union operator merges data from two collections into a single collection. The data does not have to meet a specific condition like we have seen for the join operator. The inputs for the union operator are two collections, with as output a single collection containing all nodes (and edges) from both collections. The general form of a union operator is defined as follows:",
+    "blockRange": [
+      317,
+      317
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0092",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (x : ex pression) ∪ (y : ex pression)",
+    "blockRange": [
+      318,
+      318
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0093",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ∪ (y : ex pression)"
+    ],
+    "text": "As with the join (and by extension Cartesian product) operator, should the union operator be applied to unordered input collections, a multiset variant is used which results in an unordered output. Should the inputs be ordered, the output collection is ordered as the first input collection followed by the second input collection, maintaining the order within each.\n\nExample:\n\nSuppose we have two collections C1 and C2, C1 = [n1, n2, n3] and C2 = [n3, n4, n5]. The union operator (x : C1) ∪ (y : C2) will then result in [n1, n2, n3, n3, n4, n5].\n\n9. Intersection",
+    "blockRange": [
+      319,
+      322
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0094",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ∪ (y : ex pression)",
+      "9. Intersection"
+    ],
+    "text": "An intersection operator finds the common nodes between two collections. The input for this operator are two collections, returning a single collection as output. The general form of an intersection operator is defined as:",
+    "blockRange": [
+      323,
+      323
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0095",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (x : ex pression) ∩ (y : ex pression)",
+    "blockRange": [
+      324,
+      324
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0096",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ∩ (y : ex pression)"
+    ],
+    "text": "As with the other binary operators, a multiset variant of the intersection operator is used when the input collections are unordered, resulting in an unordered output. In the case of ordered input collections, the output collection maintains the ordering of the first input collection.\n\nExample:\n\nSuppose we have two collections C1 and C2, C1 = [n1, n2, n3] and C2 = [n3, n4, n5]. The intersection operator (x : C1) ∩ (y : C2) will then result in [n3].\n\n10. Difference",
+    "blockRange": [
+      325,
+      328
+    ],
+    "page": 18
+  },
+  {
+    "id": "c0097",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) ∩ (y : ex pression)",
+      "10. Difference"
+    ],
+    "text": "A difference operator returns all nodes that are present in the first collection but are not present in the second collection. It takes as input two collections and outputs a subcollection of the first collection. The general form of a difference operator is:",
+    "blockRange": [
+      329,
+      329
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0098",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## (x : ex pression) − (y : ex pression).",
+    "blockRange": [
+      330,
+      330
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0099",
+    "type": "text",
+    "breadcrumb": [
+      "(x : ex pression) − (y : ex pression)."
+    ],
+    "text": "The difference operator behaves the same way as the intersection operator with regard to ordering. Should the input collections be unordered, the output is unordered; if the input collections are ordered, the output collection follows the order of the first input collection.\n\nExample:\n\nSuppose we have two collections C1 and C2, C1 = [n1, n2, n3] and C2 = [n3, n4, n5]. The difference operator (x : C1) − (y : C2) will then result in [n1, n2].",
+    "blockRange": [
+      331,
+      333
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0100",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## B: Meta-operators",
+    "blockRange": [
+      334,
+      334
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0101",
+    "type": "text",
+    "breadcrumb": [
+      "B: Meta-operators"
+    ],
+    "text": "1. Map",
+    "blockRange": [
+      335,
+      335
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0102",
+    "type": "text",
+    "breadcrumb": [
+      "B: Meta-operators",
+      "1. Map"
+    ],
+    "text": "A map operator applies a specific function f to each tree in a collection. It takes as input a collection and the function f , where f can be any unary operator, and returns as output a modified input collection by applying f to each element of the input collection. The general form of the map operator is given by:\n\nmap f (x : ex pression)\n\nExample:\n\nmapidenti f ier (x : C) where C represents the collection of all nodes in the input, deter- mines the identifiers of all the nodes in the input, i.e., the values referred by the identi f ier property.",
+    "blockRange": [
+      336,
+      339
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0103",
+    "type": "text",
+    "breadcrumb": [
+      "B: Meta-operators"
+    ],
+    "text": "2. Kleene Star",
+    "blockRange": [
+      340,
+      340
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0104",
+    "type": "text",
+    "breadcrumb": [
+      "B: Meta-operators",
+      "2. Kleene Star"
+    ],
+    "text": "A Kleene Star operator repeats a specific function an arbitrary number of times on a collection. It takes as input a collection and some function f . The general form of the Kleene Star operator is given by:\n\n∗ f (x : ex pression) = x + f (x) + f ( f (x)) + f ( f ( f (x))) + ...\n\nThe recursion can be of arbitrary depth, as termination is reached when an iteration’s output is equal to its input. If it is desired to assure that the operator terminates after a certain amount of iterations, a pre-defined number q, q ∈ N, can be passed on to the operator (i.e., ∗ f ,q(x : ex pression)).\n\nExample:\n\nSuppose that the collection described in our running example is extended with some arbi- trary number of trees with a similar structure as the first tree, hence each tree describes a student profile. Additionally, assume that each tree can contain an edge labelled par- ent that points to a node(s) that describes that student’s parent(s) that also attend or have attended the same school, each of which may themselves have a parent. The names of the parents can then be retrieved using the Kleene Star operator as follows:\n\nπ[name\\](∗π[parent\\](x)(x : C).",
+    "blockRange": [
+      341,
+      346
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0105",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## C: Construction operators",
+    "blockRange": [
+      347,
+      347
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0106",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators"
+    ],
+    "text": "1. Node",
+    "blockRange": [
+      348,
+      348
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0107",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators",
+      "1. Node"
+    ],
+    "text": "The node operator creates a new node, taking as input the value and type of the node. Note that it is possible to create a node of complex type. If the node to be created is complex, we use as value the id returned by the new id generator nig(), which returns a new node id in the current context. The general form of the node operator is defined as:\n\nnode[value,t ype\\]()\n\n<u>Example:</u>\n\nSuppose we want to construct a new atomic node. Then node[‘EU R′,atomic\\]() creates an atomic node with the value ‘EU R′.",
+    "blockRange": [
+      349,
+      352
+    ],
+    "page": 19
+  },
+  {
+    "id": "c0108",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators"
+    ],
+    "text": "2. Edge",
+    "blockRange": [
+      353,
+      353
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0109",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators",
+      "2. Edge"
+    ],
+    "text": "The edge operator creates a new edge. The operator takes as input a a label, parent node, type, and child node. The general form of the edge operator is:\n\nedge[label, parent,t ype\\](child)\n\n<u>Example:</u>\n\nSuppose we have constructed the node from the previous example, and we would like to add an edge between this node and some parent node n. As the node contains the name of a school, the label on the edge should be equal to the string ‘school’. Hence we construct an edge with label ‘school’, with parent node n, child node nc, and that is of type string. Thus this is defined as edge[‘school′,n,string\\](nc).",
+    "blockRange": [
+      354,
+      357
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0110",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators"
+    ],
+    "text": "3. Copy",
+    "blockRange": [
+      358,
+      358
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0111",
+    "type": "text",
+    "breadcrumb": [
+      "C: Construction operators",
+      "3. Copy"
+    ],
+    "text": "Just as in XAL, we permit copying an edge, node, or even an entire tree. The copy oper- ator depends on the node and edge creation operators presented above. To further clarify this dependency, we present the following examples:\n\n<u>Copying a node:</u>\n\nSuppose we want to copy the node presented in the example for node creation and suppose this node is called n. This would then look like node[value(n),t ype(n)\\](), where value() and t ype() are accessor functions. Hence it is simply the node operator as seen in the aforementioned example.\n\n<u>Copying an edge:</u>\n\nSuppose we want to copy the edge presented in the example for edge creation and suppose this edge is called e, with child node n. This will be possible through the opera- tor: edge[label(e), parent(e),t ype(e)\\](nc), where label(), parent(), and t ype() are accessor functions.",
+    "blockRange": [
+      359,
+      363
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0112",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.3 JSON algebra equivalent expressions",
+    "blockRange": [
+      364,
+      364
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0113",
+    "type": "text",
+    "breadcrumb": [
+      "4.3 JSON algebra equivalent expressions"
+    ],
+    "text": "In this section, several equivalent expressions for the defined algebraic operators are pre- sented. The equivalence expressions aim to enable a more efficient execution of a given expression. The rules are based upon the propositions made in [4]. There, equivalence rules are defined in a relational context. However, in [5] it is shown that these rules can be extended into the non-relational domain.",
+    "blockRange": [
+      365,
+      365
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0114",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 1: Cascade of σ",
+    "blockRange": [
+      366,
+      366
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0115",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 1: Cascade of σ"
+    ],
+    "text": "σc1∧c2∧···∧cn (C) = σc1 (σc2 (. . . σc n (C) . . . ))",
+    "blockRange": [
+      367,
+      367
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0116",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 2: Commutativity of σ",
+    "blockRange": [
+      368,
+      368
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0117",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 2: Commutativity of σ"
+    ],
+    "text": "σc1 (σc2 (C)) = σc2 (σc1 (C))",
+    "blockRange": [
+      369,
+      369
+    ],
+    "page": 20
+  },
+  {
+    "id": "c0118",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 3: Cascade of π",
+    "blockRange": [
+      370,
+      370
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0119",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 3: Cascade of π"
+    ],
+    "text": "If labeli−1 is a subset of labeli for i = 2, ..., m, then\n\nπ[label1\\](π[label2\\](. . . π[label m \\](C))) = π[label1\\](C)",
+    "blockRange": [
+      371,
+      372
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0120",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 4: Commuting of σ with π",
+    "blockRange": [
+      373,
+      373
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0121",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 4: Commuting of σ with π"
+    ],
+    "text": "If the condition c solely requires nodes that are targeted by the labels in label, then\n\nπ[label\\](σc(C)) = σc(π[label\\](C))",
+    "blockRange": [
+      374,
+      375
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0122",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 5: Commuting of σ with ×",
+    "blockRange": [
+      376,
+      376
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0123",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 5: Commuting of σ with ×"
+    ],
+    "text": "If all the labels in the selection condition c are strictly of C1, then\n\nσc(C1 × C2) = σc(C1) × C2",
+    "blockRange": [
+      377,
+      378
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0124",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 6: Commuting of ∪, ∩, ▹◃, and ×",
+    "blockRange": [
+      379,
+      379
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0125",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 6: Commuting of ∪, ∩, ▹◃, and ×"
+    ],
+    "text": "If the ordering of collections is ignored, and therefore, multiset usage of binary operators is allowed, then\n\nC1 ∪ C2 = C2 ∪ C1\n\nC1 ∩ C2 = C2 ∩ C1\n\nC1 ▹◃c C2 = C2 ▹◃c C1\n\nC1 × C2 = C2 × C1",
+    "blockRange": [
+      380,
+      384
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0126",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 7: Commuting of σ with ∪, ∩, or −",
+    "blockRange": [
+      385,
+      385
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0127",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 7: Commuting of σ with ∪, ∩, or −"
+    ],
+    "text": "If all labels in the selection condition c are strictly of C1, then\n\nσc(C1 ∪ C2) = σc(C1) ∪ C2\n\nσc(C1 ∩ C2) = σc(C1) ∩ C2\n\nσc(C1 − C2) = σc(C1) − C2",
+    "blockRange": [
+      386,
+      389
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0128",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 8: Commuting of π with ∪",
+    "blockRange": [
+      390,
+      390
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0129",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 8: Commuting of π with ∪"
+    ],
+    "text": "π[label\\](C1 ∪ C2) = π[label\\](C1) ∪ π[label\\](C2)\n\nRule 9: Selection on a Cartesian product can be written as a conditional join\n\nσc(C1 × C2) = C1 ▹◃c C2",
+    "blockRange": [
+      391,
+      393
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0130",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 10: Associativity of ▹◃, ∪, ∩, and ×",
+    "blockRange": [
+      394,
+      394
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0131",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 10: Associativity of ▹◃, ∪, ∩, and ×"
+    ],
+    "text": "(C1 ▹◃c C2) ▹◃c C3 = C1 ▹◃c (C2 ▹◃c C3)\n\n(C1 ∪ C2) ∪ C3 = C1 ∪ (C2 ∪ C3)\n\n(C1 ∩ C2) ∩ C3 = C1 ∩ (C2 ∩ C3)\n\n(C1 × C2) × C3 = C1 × (C2 × C3)",
+    "blockRange": [
+      395,
+      398
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0132",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 11: Empty collection",
+    "blockRange": [
+      399,
+      399
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0133",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 11: Empty collection"
+    ],
+    "text": "Any operator over an empty collection returns an empty collection.",
+    "blockRange": [
+      400,
+      400
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0134",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 12: Decomposition of π",
+    "blockRange": [
+      401,
+      401
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0135",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 12: Decomposition of π"
+    ],
+    "text": "π[label1,label2,...label n\\](C) = π[label1]C ∪ π[label2]C ∪···∪ π[labeln ]C",
+    "blockRange": [
+      402,
+      402
+    ],
+    "page": 21
+  },
+  {
+    "id": "c0136",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 13: Commuting of π with ×",
+    "blockRange": [
+      403,
+      403
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0137",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 13: Commuting of π with ×"
+    ],
+    "text": "If label1 strictly contains labels belonging to C1 and label2 strictly contains labels belong- ing to C2, then\n\nπ[label1,label2\\](C1 × C2) = π[label1\\](C1) × π[label2\\](C2)",
+    "blockRange": [
+      404,
+      405
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0138",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 14: Commuting of σ with ▹◃",
+    "blockRange": [
+      406,
+      406
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0139",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 14: Commuting of σ with ▹◃"
+    ],
+    "text": "If all labels in the selection condition are strictly of T1, then\n\nσc1(C1 ▹◃c2 C2) = σc1 (C1) ▹◃c2 C2",
+    "blockRange": [
+      407,
+      408
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0140",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## Rule 15: Decomposition of π over ▹◃",
+    "blockRange": [
+      409,
+      409
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0141",
+    "type": "text",
+    "breadcrumb": [
+      "Rule 15: Decomposition of π over ▹◃"
+    ],
+    "text": "If label1 strictly contains labels belonging to T1 and label2 strictly contains labels belong- ing to T2 , then\n\nπ[label1,label2\\](C1 ▹◃c C2) = π[label1\\](C1) ▹◃c π[label2\\](C2)",
+    "blockRange": [
+      410,
+      411
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0142",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.4 JSON query optimization algorithm",
+    "blockRange": [
+      412,
+      412
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0143",
+    "type": "text",
+    "breadcrumb": [
+      "4.4 JSON query optimization algorithm"
+    ],
+    "text": "Based on the above equivalence expressions, a heuristic optimization algorithm can be defined to rewrite parts of a query and make the query more efficient from the point of view of execution. A query can internally be represented by a query tree, where leaf nodes represent the input data and internal nodes represent the algebraic operators, hence a query tree is executed bottom-up. This structure allows a heuristic algorithm to interchange nodes and thus optimize the way a query is executed while guaranteeing that the query output will be identical to the output without optimization. In [4] principles for algebraic manipulation and an optimization algorithm for relational expressions are proposed. The principles should be interpreted heuristically as optimality can not be guaranteed. These principles are also recurring in the optimization algorithm proposed in [5]. Both these algorithms, as well as [39, 40], form the inspiration behind the following optimization algorithm:\n\nAlgorithm 1 JAL query optimization.\n\nINPUT: A JAL Query\n\nOUTPUT: An Optimized JAL Query\n\n1: Remove empty operations using Rule 11.\n\n2: Decompose joins using Rule 9.\n\n3: Separate any selections with conjunctive conditions and move them as far down into the query tree as possible using Rules 1, 2, 4, 5, 7, and 14.\n\n4: Perform the most restrictive selections (smallest output) as early as possible using Rules 6 and 10.\n\n5: Decompose projections and move projections as far down the query tree as possible using Rules 3, 8, 12, 13, and 15.\n\n6: Combine cascades of selections and projections into a single selection, single projection, or a selection followed by a projection.\n\nThe primary heuristic of this algorithm is reducing the size of the intermediate output as early as possible. Therefore, the order of evaluation should be flexible, which requires the operators to be commutative. Projections and selections should be moved down the query tree as much as possible, thus reducing the number of iterations further up the tree. Down the tree, the selection and projection operations that are most restrictive are to be performed first, thus reducing the amount of memory and storage required to perform a query while still returning the correct query output. The most restrictive projection is the projection that keeps the fewest edges, hence resulting in the smallest JSON document. As there is no way of knowing what the most restrictive selections will be in real-time, we propose the following heuristic rules for the determination of the restrictivity of a condition, from most restrictive to least restrictive:\n\nAlgorithm 2 JAL conditions restrictivity.\n\n1: If a condition has the comparison operator = and is only bound to comparisons over one collection, we consider this condition as most restrictive.\n\n2: If a condition is only bound to comparisons over one collection, and the comparison is not =, but one of the other operators {̸=, >, ≥, <, ≤}.\n\n3: If a condition makes comparisons over more than one collection, and the comparison is =.\n\n4: If a condition makes comparisons over more than one collection, and the comparison operator is not =, but one of the other operators {̸=, >, ≥, <, ≤}, we consider this condition to be the least restrictive condition.\n\nFurthermore, if there are several conditions that fall into the same category, shorter con- ditions take precedence over longer conditions. This means that if, for example, we have a condition containing a single comparison and a condition composed of several or statements, all containing the equal comparison operator, the former is considered more restrictive than the latter. Also of note is that we make use of general comparison semantics in all instances, evaluating a comparison condition between two sequences to be true if at least one element of the first sequence satisfies the condition when compared with at least one element of the second sequence.",
+    "blockRange": [
+      413,
+      429
+    ],
+    "page": 22
+  },
+  {
+    "id": "c0144",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.5 Use cases",
+    "blockRange": [
+      430,
+      430
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0145",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 Use cases"
+    ],
+    "text": "To validate the proposed heuristic optimization algorithm, we execute several different queries with and without the proposed heuristic. Comparing these queries in terms of theoretical and physical cost then displays the benefits of optimization compared to an unoptimized baseline. The theoretical cost denotes the quantitative dimension created by the query (i.e., how many elements are created through the presence of a join-type operation), as seen in [5]. The physical cost is expressed as the execution time needed to execute the query. Each query is formulated in some high-level language. In this paper, we solely use the JSONiq query language for the formulations of queries. The reasoning behind this decision is three-fold. Firstly, JSONiq supports FLWOR expressions that bear significant similarity with operators used in the algebraic context. Secondly, JSONiq’s primary focus is querying, which allows for high optimizability compared to the other query languages mentioned in Section 2.2. Last, it is the JSON variant of XQuery, which is the QL used in [5], which inspired our work. Starting with a JSONiq query, the query is then translated to its JSON algebraic counterpart, such that the heuristic optimization algorithm can be applied to this intermediate form of the query. This is done by a compiler consisting of a lexing and a parsing component. For the lexer function we adjusted a public domain lexer, while we built the parser ourselves. For the lexical analysis of the JSONiq queries, we specified a grammar consisting of 6 rules. These rules are expressed in RegEx notation and capture the semantics of a JSONiq query that are relevant for the translation to JAL. These rules are formulated in Table 5, with a further elaboration in Appendix A.\n\nThe parser returns a query tree that can be executed and optimized. The processing of an optimized query can be seen in Figure 4. Each query is run with and without optimization\n\n28 Page 24 of 42\n\nWorld Wide Web (2025) 28:28",
+    "blockRange": [
+      431,
+      434
+    ],
+    "page": 23
+  },
+  {
+    "id": "c0146",
+    "type": "table",
+    "breadcrumb": [
+      "4.5 Use cases"
+    ],
+    "text": "**Table 5 The grammar used in our lexer for the lexical analysis of JSONiq queries**\n\n| Lexer rules |  |\n| --- | --- |\n| Rule name | Rule (written in RegEx) |\n| VARIABLE ASSIGNMENT | let \\\\\\$.+(:=) |\n| PROJECTION | for \\\\\\$.+? in .+?(?=for\\|where\\|return\\|for\\|let\\|order by) |\n| CONDITION | where \\\\\\$.\\*?(?=for\\|return\\|for\\|let\\|order by\\|where) |\n| RETURN | return .+?(?=return) |\n| SORT | order by .\\*?(?=return\\|for\\|let\\|order by) |",
+    "blockRange": [
+      435,
+      435
+    ],
+    "page": 24,
+    "table": {
+      "rows": 7,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0147",
+    "type": "text",
+    "breadcrumb": [
+      "4.5 Use cases"
+    ],
+    "text": "in order to compare its theoretical (based on the number of joins) and physical (based on execution time) costs. We make comparisons based on several databases that vary in total database size and the number of intermediately linked keys . We expect that complex queries on large-scaled data will have a significantly higher computation time than complex queries on smaller, less extensive datasets. Queries in such databases should especially benefit from the proposed optimizations.",
+    "blockRange": [
+      436,
+      436
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0148",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.6 JSONiq",
+    "blockRange": [
+      437,
+      437
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0149",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "As we solely express our queries in JSONiq, we provide the reader in this section with the need-to-know JSONiq syntax for the understanding of our queries. The complete JSONiq specification can be found in [6]. Here, we intentionally conflate the tuple streams produced by FLWOR operations with tree sequences, thus in this context make use of the JSONiq and XQuery terminology of “variable\" as opposed to our use of “key\" in more general JSON contexts.\n\nFigure 4 Processing of a query with optimization\n\n• How to input datasets?",
+    "blockRange": [
+      438,
+      440
+    ],
+    "page": 24
+  },
+  {
+    "id": "c0150",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• How to input datasets?"
+    ],
+    "text": "There are two ways to input JSON data:",
+    "blockRange": [
+      441,
+      441
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0151",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "1. Internal input: it is possible to create a collection of JSON documents in JSONiq itself. This is done by either copy-and-pasting an external collection or by simply writing, in an array, each JSON document. Generally, this will follow the syntax let \\$collectionName := [{JSONdocument}, {JSONdocument}, {JSONdocument}, ...]. A let binding assigns to a variable one or more values, in this case, a collection. To indicate the variable name in such a binding the name should start with \\$ (note that \\$ is not part of the actual variable name). To then assign a value, the variable name should be followed by := and the concerned value, respectively. In case of the value being a collection, each JSON document is enclosed in curly brackets , where the syntax for object notation as described in Section 2 holds. All the JSON documents are comma-separated and enclosed by square brackets [ ], which forms the actual collection.",
+    "blockRange": [
+      442,
+      442
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0152",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "1. Internal input: it is possible to create a collection of JSON documents in JSONiq itself. This is done by either copy-and-pasting an external collection or by simply writing, in an array, each JSON document. Generally, this will follow the syntax let \\$collectionName := [{JSONdocument}, {JSONdocument}, {JSONdocument}, ...]. A let binding assigns to a variable one or more values, in this case, a collection. To indicate the variable name in such a binding the name should start with \\$ (note that \\$ is not part of the actual variable name). To then assign a value, the variable name should be followed by := and the concerned value, respectively. In case of the value being a collection, each JSON document is enclosed in curly brackets , where the syntax for object notation as described in Section 2 holds. All the JSON documents are comma-separated and enclosed by square brackets [ ], which forms the actual collection."
+    ],
+    "text": "<u>Example:</u>\n\nA simple collection named student that contains one JSON document (as seen in Figure 3) can be created in JSONiq as follows:\n\nlet \\$student := [{\"ID\": 123456, \"name\":{\"first\": \"Jane\", \"last\": \"Smith\"}, \"courses\": [\"EN\", \"SP\", \"MA\", \"GEO\", \"PHY\", \"SC\", \"CS\", \"PE\"]}].",
+    "blockRange": [
+      443,
+      445
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0153",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "2. External input: if data comes from an external source (e.g., locally saved file), it can be accessed in JSONiq by using the collection() function. The file-name or path-name of the collection is placed in-between the braces.",
+    "blockRange": [
+      446,
+      446
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0154",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "2. External input: if data comes from an external source (e.g., locally saved file), it can be accessed in JSONiq by using the collection() function. The file-name or path-name of the collection is placed in-between the braces."
+    ],
+    "text": "<u>Example:</u>\n\nLoading in the pokemon collection from our first database in JSONiq is done through: let \\$pokemon := collection(\"pokemon\").\n\nAll of our queries start with let \\$result :=. We assign the output of the query to the variable result such that we can return the output of the query in a collection by return [\\$result]. It is possible in JSONiq to return the result of a query in other structures than a collection (e.g., a single document). However, due to the closedness of our JAL operators, we require all queries to return the query result in a collection. Within our let-and-return clause, we allow for an arbitrary level of recursion of the following functions: for, where, and order by. Visualization for this syntax is provided in Figure 5. It can be seen that\n\nFigure 5 Construction of a JSONiq query suitable for our implementation\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_001.png)\n\nthe query begins with a let statement, followed by an arbitrary level of recursion of the three aforementioned functions, and ends with two return statements. The first return describes how each JSON document looks in the query result, i.e., if it is desired to project only certain keys from the JSON document this can be requested in this first return. The second and final return statements collect all the JSON documents from the first return statement and aggregate them into a collection. This difference will be further clarified in the example at the end of this section.",
+    "blockRange": [
+      447,
+      452
+    ],
+    "page": 25
+  },
+  {
+    "id": "c0155",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "• for function",
+    "blockRange": [
+      453,
+      453
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0156",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• for function"
+    ],
+    "text": "The for function loops over the documents of a collection. In its simplest form, this looks like for \\$pokemon in \\$pokemon[], where \\$pokemon[] iterates over the collection with name pokemon and \\$pokemon is a JSON document (an iteration over the collection). A single for function can iterate over multiple collections, sub- sequently, by means of comma separation. For instance, such a for function over the bike-sharing data (Database 3) is modeled by: for \\$station in \\$station[], \\$status in \\$status[]. Similarly, this can also be expressed as subsequent for functions as expressed by: for \\$station in \\$station[] for \\$status in \\$status[]. Iterating over multiple collections is equivalent to a join-type operation in relational algebra.",
+    "blockRange": [
+      454,
+      454
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0157",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "• where function",
+    "blockRange": [
+      455,
+      455
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0158",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• where function"
+    ],
+    "text": "The where function specifies the conditions used for filtering the documents of a col- lection. It is equivalent to the selection operation familiar in relational algebra. A where function can consist of one or more conditions using comparison ({=, ! =, >, >=, <, <=}) and logical operators (and, or, not). A condition starts with the key (or path as seen in Section 2.1) to a value in a JSON document, followed by a comparison operator, and ends with either an atomic value or another key to a value in a JSON document. If the key leads to a value of type array, and it is desired to check if a certain element is present in that array, JSONiq uses the jn:members(key) function (equivalent to using key[]) to iterate over all elements such that comparison is possible.\n\nExample 1:\n\nThis query asks to retrieve all the pokemon that weigh more than 10.0 kg and are smaller than 1.0 m from the collection pokemon. The where function in this JSONiq query is expressed as: where \\$pokemon.weight > “10.0 kg” and \\$pokemon.height < “1.0 m”.\n\nExample 2:\n\nThis query asks to retrieve all the pokemon which have as one of their weaknesses Fire from the collection pokemon. Note that the ‘weaknesses’ key leads to an array containing all of the weaknesses of the pokemon. The where function in this JSONiq query is expressed as: where \\$pokemon.weaknesses[] = “Fire”.",
+    "blockRange": [
+      456,
+      460
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0159",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq"
+    ],
+    "text": "• order by function",
+    "blockRange": [
+      461,
+      461
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0160",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• order by function"
+    ],
+    "text": "The order by function is followed by a key (from a JSON document) and the word ascending or descending. If it is desired to order a collection on several keys, the order by function can be extended by key + ascending or descending statements separated by commas.\n\nExample:\n\nIf it is desired to order the pokemon collection by name alphabetically, the order by function in JSONiq query is expressed as: order by \\$pokemon.name ascending.\n\nSuppose we have the collections provided in the bike-sharing data from Section 3, and this query asks to retrieve all the station ids and region ids in ascending order of the stations that currently have more than 5 bikes available and that have 3 or less dockers available. The entire query expressed in JSONiq is given by:\n\nlet \\$stations := collection(\"station\") let \\$statuses := collection(\"status\")\n\nfor \\$station in \\$stations,\n\n\\$status in \\$statuses\n\nwhere \\$station.station_id = \\$status.station_id\n\nand \\$status.num_bikes_available > 5\n\nand \\$status.num_docks_available <= 3\n\norder by \\$station.region_id ascending,\n\n\\$station.station_id ascending\n\nreturn jn:project(\\$station, (\"region_id\", \"station_id\"))\n\nThe first two lines are used to load and assign names to the input collections. In the next line, the actual query is stated, starting with a nested for function that indicates that we are dealing with some join-type operation. The for function is followed by a where function (containing multiple conditions) indicating that we are dealing with a join operation (follows from the first condition). In relational algebra, this boils down to a join of the two collections based on the three conditions. From the JSON documents that meet all the conditions, we solely want to project the region id and station id in ascending order, and return these documents in a collection. The output of this query is given by:\n\n[{“station_id”: “hub_1267”, “region_id”: “region_80”},\n\n{“station_id”: “hub_299”, “region_id”: “region_80”},\n\n{“station_id”: “hub_309”, “region_id”: “region_80”},\n\n{“station_id”: “hub_321”, “region_id”: “region_80”},\n\n{“station_id”: “hub_3228”, “region_id”: “region_80”},\n\n{“station_id”: “hub_359”, “region_id”: “region_80”},",
+    "blockRange": [
+      462,
+      481
+    ],
+    "page": 26
+  },
+  {
+    "id": "c0161",
+    "type": "table",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• order by function"
+    ],
+    "text": "<table>\n<tr><th colspan=\"2\">{“station_id”: “hub_365”, “region_id”: “region_80”},</th></tr>\n<tr><td>{“station_id”: “hub_3793”, “region_id”:</td><td>“region_80”},</td></tr>\n<tr><td>{“station_id”: “hub_5418”, “region_id”:</td><td>“region_80”},</td></tr>\n<tr><td>{“station_id”: “hub_2456”, “region_id”:</td><td>“region_81”},</td></tr>\n<tr><td>{“station_id”: “hub_2457”, “region_id”:</td><td>“region_81”},</td></tr>\n<tr><td>{“station_id”: “hub_2459”, “region_id”:</td><td>“region_81”},</td></tr>\n<tr><td>{“station_id”: “hub_2460”, “region_id”:</td><td>“region_81”},</td></tr>\n</table>",
+    "blockRange": [
+      482,
+      482
+    ],
+    "page": 27,
+    "table": {
+      "rows": 7,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0162",
+    "type": "text",
+    "breadcrumb": [
+      "4.6 JSONiq",
+      "• order by function"
+    ],
+    "text": "{“station_id”: “hub_2529”, “region_id”: “region_81”}].\n\nHence, a collection of JSON documents projecting only the desired keys “station_id” and “region_id”.",
+    "blockRange": [
+      483,
+      484
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0163",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 4.7 Implementation",
+    "blockRange": [
+      485,
+      485
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0164",
+    "type": "text",
+    "breadcrumb": [
+      "4.7 Implementation"
+    ],
+    "text": "For the implementation of our proposed algorithm, we used Jupyterlab, hence Python as our programming language. For the parsing of JSONiq queries, we use Rumble, a query execution engine for JSON running on top of Apache Spark, on a public server [41]. All code is processed on a computer with a 2.9 GHz Quad-Core Intel Core i5 processor and 16 GB 1600 MHz DDR3 memory. Our code and used queries are available at https://github.com/ [AnneJasmijnLangerak/JAL.](https://github.com/AnneJasmijnLangerak/JAL)",
+    "blockRange": [
+      486,
+      486
+    ],
+    "page": 27
+  },
+  {
+    "id": "c0165",
+    "type": "heading",
+    "breadcrumb": [
+      "4.7 Implementation"
+    ],
+    "text": "### 5 Results",
+    "blockRange": [
+      487,
+      487
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0166",
+    "type": "text",
+    "breadcrumb": [
+      "4.7 Implementation",
+      "5 Results"
+    ],
+    "text": "This section describes the results that follow from our implementation. This section is divided into two parts. In the first part, we describe our use cases and give the theoretical and physical costs, as defined in Section 4.5, with and without optimization for each use case. In the second part, we provide an overview of the costs of all queries and make comparisons.",
+    "blockRange": [
+      488,
+      488
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0167",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1 Use cases",
+    "blockRange": [
+      489,
+      489
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0168",
+    "type": "text",
+    "breadcrumb": [
+      "5.1 Use cases"
+    ],
+    "text": "This section formulates our use cases. For each use case, we describe what the query looks like expressed in JSONiq, the translation to JAL displayed in query tree format, the query tree after applying our heuristic optimization algorithm, as well as the theoretical and physical costs of executing the query with and without optimization. This section is divided into five subsections, where each subsection describes two use cases belonging to one of the five databases that are presented in Section 3 and with physical costs determined using the code and system described in Section 4.7. We start with our smallest database in the first subsection, and end with our largest database in the last subsection.\n\n5.1.1 Pokémon (database 1)\n\n<u>Use case 1</u>: Retrieve all pokemon names in alphabetical order that weigh 9.5 kg and have weaknesses Ground and/or Psychic.\n\nFor our first use case, the query expression in JSONiq takes on the following form:\n\nlet \\$pokemons := collection(\"pokemon\")\n\nfor \\$pokemon in \\$pokemons\n\nwhere \\$pokemon.weight = \"9.5 kg\"\n\nand (\\$pokemon.weaknesses[] = \"Ground\"\n\nor \\$pokemon.weaknesses[] = \"Psychic\")\n\norder by \\$pokemon.name ascending\n\nreturn { \"name\": \\$pokemon.name }\n\nTranslating this query into JAL results in the query tree displayed in Figure 6a. The theoretical cost of executing this query is 0, as there are no joins or Cartesian products present in the query. The physical cost of executing this query is 0.03 seconds. Optimizing this query results in the query tree in Figure 6b. It can be seen that the selection is decomposed into two selections. Following our heuristic optimization algorithm described in Section 4, the condition \\$pokemon.weight = “9.5 kg” is executed first as this is the most restrictive condition. The other condition contains an or statement, hence the first condition takes precedence over the second condition. Again there is no theoretical cost. The physical cost of executing this optimized query is 0.01 seconds.\n\n<u>Use case 2</u>: Retrieve all pokemon ids in ascending order of pokemon that weigh 2.5 kg or more, have height 0.5 m or less and have weaknesses Electric and/or Flying.\n\nFor our second use case, the query expression in JSONiq looks as follows:\n\nlet \\$pokemons := collection(\"pokemon\")\n\nfor \\$pokemon in \\$pokemons\n\nwhere \\$pokemon.weight >= \"2.5 kg\"\n\nand \\$pokemon.height <= \"0.5 m\"\n\nand (\\$pokemon.weaknesses[] = \"Electric\"\n\nWorld Wide Web (2025) 28:28\n\nPage 29 of 42 28\n\nFigure 6 Query tree for use case 1 before and after optimization\n\nor \\$pokemon.weaknesses[] = \"Flying\")\n\norder by \\$pokemon.id ascending\n\nreturn { \"id\": \\$pokemon.id }\n\nTranslating this query into JAL results in the query tree displayed in Figure 7a. The theoretical cost of executing this query is 0, as there are no joins or Cartesian products present in the query. The physical cost of executing this query is 0.04 seconds. Optimizing this query results in the query tree in Figure 6b. It can be seen that the selection is decomposed into three selections. Following our heuristic optimization algorithm described in Section 4, the condition \\$pokemon.\n\nweaknesses[]) = \"Electric\" or \\$pokemon.weaknesses[] =\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_002.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_003.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_004.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_005.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_006.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_007.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_008.png)\n\n\"Flying\" is executed first. Although it contains an or operator, it is still the most restrictive condition as all the comparison operators are equal operations. The other two conditions can be considered to be in the same category, as they both do not contain the equal operation and both do not contain the or operator. Hence, there is no way of knowing which restriction should be performed first. Again there is no theoretical cost. The physical cost of executing this optimized query is 0.03 seconds.",
+    "blockRange": [
+      490,
+      524
+    ],
+    "page": 28
+  },
+  {
+    "id": "c0169",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1.2 Monthly airline delays by airport (database 2)",
+    "blockRange": [
+      525,
+      525
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0170",
+    "type": "text",
+    "breadcrumb": [
+      "5.1.2 Monthly airline delays by airport (database 2)"
+    ],
+    "text": "<u>Use case 3</u>: The retrieval of the airport codes in alphabetical order of all airports that expe- rienced more than 200,000 minutes delay in October of 2003.\n\nThe query expression in JSONiq of our third case takes on the following form:\n\nlet \\$airportMonths := collection(\"airportMonth\")\n\nfor \\$airportMonth in \\$airportMonths\n\nwhere \\$airportMonth.Statistics.\"Minutes Delayed\".Total >=\n\n200000\n\nand \\$airportMonth.Time.\"Month Name\" = \"October\" and \\$airportMonth.Time.Year = 2003\n\norder by \\$airportMonth.Airport.Code ascending\n\nreturn { \"Code\": \\$airportMonth.Airport.Code }\n\nTranslating this query into JAL results in the query tree displayed in Figure 8a. The theoretical cost of executing this query is 0, as there are no joins or Cartesian products present in the query. The physical cost of executing this query is 0.4 seconds. Optimizing this query results in the query tree in Figure 8b. It can be seen that the selection is decomposed into three selections. There are two conditions that both contain an equal operation and do not contain an or operator. Again, we can not know in real-time which condition should be performed first. Following our heuristic optimization algorithm, we do know that the selection with condition \\$airportMonth.Statistics.\"Minutes Delayed\".Total >= 200000 should be performed after the other two conditions, as this condition does not contain the equal operation. Again there is no theoretical cost. The physical cost of executing this optimized query is 0.3 seconds.\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_009.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_010.png)\n\n<u>Use case 4</u>: The retrieval of the months and years in ascending order where airport LAX had more than 20 diverted flights while hosting less than 16,000 flights in that month.\n\nThe number of diverted flights are counted per month. The query expression in JSONiq takes on the following form:\n\nlet \\$airportMonths := collection(\"airportMonth\")\n\nfor \\$airportMonth in \\$airportMonths\n\nwhere \\$airportMonth.Airport.Code = \"LAX\"\n\nand \\$airportMonth.Statistics.Flights.Total < 16000\n\nand \\$airportMonth.Statistics.Flights.Diverted > 20\n\norder by \\$airportMonth.Time.Year ascending,",
+    "blockRange": [
+      526,
+      545
+    ],
+    "page": 30
+  },
+  {
+    "id": "c0171",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \\$airportMonth.Time.\"Month Name\" ascending",
+    "blockRange": [
+      546,
+      546
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0172",
+    "type": "text",
+    "breadcrumb": [
+      "\\$airportMonth.Time.\"Month Name\" ascending"
+    ],
+    "text": "return {",
+    "blockRange": [
+      547,
+      547
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0173",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \"Month Name\": \\$airportMonth.Time.\"Month Name\", \"Year\": \\$airportMonth.Time.Year",
+    "blockRange": [
+      548,
+      548
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0174",
+    "type": "text",
+    "breadcrumb": [
+      "\"Month Name\": \\$airportMonth.Time.\"Month Name\", \"Year\": \\$airportMonth.Time.Year"
+    ],
+    "text": "}\n\nTranslating this query into JAL results in the query tree displayed in Figure 9a. The theoretical cost of executing this query is 0, as there are no joins or Cartesian products present in the query. The physical cost of executing this query is 0.4 seconds. Optimizing this query results in the query tree in Figure 9b. It can be seen that the selection is decomposed into three selections. Following our heuristic optimization algorithm described in Section 4, the condition \\$airportMonth.Airport.Code=\"LAX\" is executed first. The other two conditions can be considered to be in the same category, as they both do not contain the equal operation and both do not contain the or operator. Hence, there is no way of knowing which restriction should be performed first. Again there is no theoretical cost. The physical cost of executing this optimized query is 0.3 seconds.",
+    "blockRange": [
+      549,
+      550
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0175",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1.3 Bike sharing at stations (database 3)",
+    "blockRange": [
+      551,
+      551
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0176",
+    "type": "text",
+    "breadcrumb": [
+      "5.1.3 Bike sharing at stations (database 3)"
+    ],
+    "text": "<u>Use case 5</u>: The retrieval of the station ids of all stations in the region with id 80 that have 8 or more bikes available at the station.\n\nThe query expression in JSONiq takes on the following form:\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_011.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_012.png)\n\nlet \\$stations := collection(\"station\") let \\$statuses := collection(\"status\")\n\nfor \\$station in \\$stations, \\$status in \\$statuses\n\nwhere \\$station.station_id = \\$status.station_id\n\nand \\$status.num_bikes_available >= 8\n\nand \\$station.region_id = \"region_80\"\n\nreturn { \"station_id\": \\$station.\"station_id\" }\n\nTranslating this query into JAL results in the query tree displayed in Figure 10a. The theoretical cost of executing this query can be computed by \\|station\\| × \\|status\\|, hence 95 × 95 = 9, 025. The theoretical cost of this query tree is thus 9,025 elements. The physical cost of executing this query is 1.8 seconds. Optimizing this query results in the query tree in Figure 10b. It can be seen that the selection is decomposed into three selections. Two of those selections contain a condition that restricts the selection to a single collection. Hence, they are to be performed before the selection with the condition \\$station.station_id = \\$status.station_id. As the two conditions both make a selection over a different collection, precedence of one over the other is not relevant. The collection station after its corresponding selection yields an intermediate output with a quantitative dimension of 59. The collection status after its corresponding selection yields an intermediate output with a quantitative dimension of 14. The Cartesian product of these results leaves us with a theoretical cost of 59 × 14 = 826 elements. The physical cost of executing this optimized query is 0.1 seconds.\n\n<u>Use case 6</u>: The retrieval of the station ids and region ids of all stations where the number of available bikes is larger than number of available dockers except for stations in the region\n\n80.\n\nThe query expression in JSONiq takes on the following form:\n\nlet \\$stations := collection(\"station\")\n\nlet \\$statuses := collection(\"status\")\n\nfor \\$station in \\$stations, \\$status in \\$statuses\n\nwhere \\$station.station_id = \\$status.station_id\n\nand \\$status.num_bikes_available > \\$status.num_docks\n\n\\_available\n\nand \\$station.region_id != \"region_80\"\n\nreturn jn:project(\\$station, (\"station_id\", \"region_id\"))\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_013.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_014.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_015.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_016.png)\n\nTranslating this query into JAL results in the query tree displayed in Figure 11a. The theoretical cost of executing this query can be computed by \\|station\\| × \\|status\\|, hence 95 × 95 = 9, 025. The theoretical cost of this query tree is thus 9,025 elements. The phys- ical cost of executing this query is 2.4 seconds. Optimizing this query results in the query tree in Figure 11b. It can be seen that the selection operator is decomposed into three selec- tions. The selection with the condition \\$station.region_id != “region_80” is pushed down further in the tree than the two other conditions. This is because this condi- tion is restricted to a single collection, while the other two selections contain a condition involving both collections. The next selection that is executed is the one with the con- dition \\$station.station_id = \\$status.station_id as it contains the equal operation. Last, the selection with condition \\$status.num_bikes_available > \\$status.num_docks_available is executed, as it does not contain an equal oper- ation and involves two collections. The collection station after its corresponding selection yields an intermediate output with a quantitative dimension of 36. The Cartesian product of this result with the collection status leaves us with a theoretical cost of 36 × 95 = 3, 420 elements. The physical cost of executing this optimized query is 0.6 seconds.",
+    "blockRange": [
+      552,
+      578
+    ],
+    "page": 31
+  },
+  {
+    "id": "c0177",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1.4 Rick and morty TV-show (database 4)",
+    "blockRange": [
+      579,
+      579
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0178",
+    "type": "text",
+    "breadcrumb": [
+      "5.1.4 Rick and morty TV-show (database 4)"
+    ],
+    "text": "<u>Use case 7</u>: The retrieval of the episode codes where at least one of the characters from the episode is neither female nor male.\n\nAn example of episode code is S01E01, meaning season 1 episode 1. The query expression in JSONiq takes on the following form:\n\nlet \\$episodes := collection(\"episode\")\n\nlet \\$characters := collection(\"character\")\n\nfor \\$episode in \\$episodes\n\nfor \\$character in \\$characters\n\nwhere \\$episode.characters.url = \\$character.url\n\nwhere \\$character.gender != \"Male\"\n\nand \\$character.gender != \"Female\"\n\nreturn { \"episode\": \\$episode.episode }\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_017.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_018.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_019.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_020.png)\n\nNote that if an episode has more than one character that is neither male nor female, the episode will occur more than once in the output collection. One can remove these duplicates by using the distinct operator presented in Section 4. Translating this query into JAL results in the query tree displayed in Figure 12a. The theoretical cost of executing this query can be computed by \\|episode\\| × \\|character\\|, hence 41 × 671 = 27, 511. The theoretical cost of this query tree is thus 27,511 elements. The physical cost of executing this query is 6.1 seconds. Optimizing this query results in the query tree in Figure 12b. It can be seen that the selection operator is decomposed into three selections. Two of those selections involve a single collection (namely character) and both of their conditions do not contain or operators or equal operations. Hence, we do not know in real-time which selection should be performed first. What does follow from our optimization algorithm is that the selection with condition \\$episode.characters.url = \\$character.url should be executed after the other two, as it involves two collections. The collection character after the two single selections yields an intermediate output with a quantitative dimension of 61. The Cartesian product of this intermediate result with the collection episode costs 61 × 41 = 2, 501. Hence, the theoretical cost of the optimized query is 2,501 elements. The physical cost of executing this optimized query is 0.5 seconds.\n\n<u>Use case 8</u>: The retrieval of the episode code, character name, and location of the episodes where at least one of the characters from that episode is human and the character’s current status is dead.\n\nThe query expressed in JSONiq takes on the following form:\n\nlet \\$episodes := collection(\"episode\")\n\nlet \\$characters := collection(\"character\")\n\nlet \\$locations := collection(\"location\")\n\nfor \\$episode in \\$episodes, \\$character in \\$characters\n\nwhere \\$episode.characters = \\$character.url\n\nfor \\$location in \\$locations\n\nwhere \\$character.location.name = \\$location.name\n\nwhere \\$character.species = \"Human\"\n\nand \\$character.status = \"Dead\"\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_021.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_022.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_023.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_024.png)\n\nreturn {",
+    "blockRange": [
+      580,
+      610
+    ],
+    "page": 33
+  },
+  {
+    "id": "c0179",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \"name\": \\$character.name,",
+    "blockRange": [
+      611,
+      611
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0180",
+    "type": "text",
+    "breadcrumb": [
+      "\"name\": \\$character.name,"
+    ],
+    "text": "\"episode\": \\$episode.episode,",
+    "blockRange": [
+      612,
+      612
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0181",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \"location\": \\$location.name",
+    "blockRange": [
+      613,
+      613
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0182",
+    "type": "text",
+    "breadcrumb": [
+      "\"location\": \\$location.name"
+    ],
+    "text": "}\n\nAgain, if such a character occurs in more than one episode, or an episode contains more than one of such characters, both will occur more than once in the output. One can remove these duplicates by using the distinct operator presented in Section 4. Translating this query into JAL results in the query tree displayed in Figure 13a. The theoretical cost of executing this query can be computed by \\|episode\\| × \\|character\\| × \\|location\\|, hence 41 × 671 × 108 = 2, 971, 188. The theoretical cost of this query is thus 2, 971, 188 elements. The physical cost of executing this query is 3, 516.1 seconds (about 59 minutes). Optimizing this query results in the query tree displayed in Figure 13b. It can be seen that the selection operator is decomposed into four selections. Two of which solely involve the character collection and both conditions strictly contain the equal operation. There is no way of knowing in real-time which of these two selections should be performed first. The remaining two selections can both be placed within the same category: both involve two collections, both involve the equal operations, and both do not contain any or operators. Again, we do not know which selection will result in the smallest (intermediate) output and thus we do not know which of the two selections should be executed first. The two selections over the collection character result in an intermediate output of size 80. The Cartesian product of this result with the collection episode yields 80 × 41 = 3, 280 elements. The selection over this output gives us an intermediate result with size 92. The Cartesian product of this result with the collection location results in 92 × 108 = 9, 936 elements. Hence, the theoretical cost of this optimized query is 3, 280 + 9, 936 = 13, 216 elements. The physical cost of executing this query is 2.1 seconds.\n\nFigure 13 Query tree for use case 8 before and after optimization\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_025.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_026.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_027.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_028.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_029.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_030.png)",
+    "blockRange": [
+      614,
+      622
+    ],
+    "page": 35
+  },
+  {
+    "id": "c0183",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.1.5 Nobel prizes and winners (database 5)",
+    "blockRange": [
+      623,
+      623
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0184",
+    "type": "text",
+    "breadcrumb": [
+      "5.1.5 Nobel prizes and winners (database 5)"
+    ],
+    "text": "<u>Use case 9</u>: The retrieval of the year the Nobel Prize was received, and the first name and surname of all Dutch, German, and Belgian Nobel Prize Laureates that won a Nobel Prize in the category economics, sorting the result in descending order by year and ascending order by surname.\n\nThe query expressed in JSONiq takes on the following form:\n\nlet \\$prizes := collection(\"prize\")\n\nlet \\$laureates := collection(\"laureate\")\n\nfor \\$prize in \\$prizes\n\nfor \\$laureate in \\$laureates\n\nwhere \\$prize.laureates.id = \\$laureate.id\n\nand \\$prize.category = \"economics\"\n\nwhere \\$laureate.bornCountryCode = (\"NL\", \"DE\", \"BE\")\n\norder by \\$prize.year descending,",
+    "blockRange": [
+      624,
+      633
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0185",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \\$laureate.surname ascending",
+    "blockRange": [
+      634,
+      634
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0186",
+    "type": "text",
+    "breadcrumb": [
+      "\\$laureate.surname ascending"
+    ],
+    "text": "return {",
+    "blockRange": [
+      635,
+      635
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0187",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \"year\": \\$prize.year,",
+    "blockRange": [
+      636,
+      636
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0188",
+    "type": "text",
+    "breadcrumb": [
+      "\"year\": \\$prize.year,"
+    ],
+    "text": "\"firstname\": \\$laureate.firstname,",
+    "blockRange": [
+      637,
+      637
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0189",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## \"surname\": \\$laureate.surname",
+    "blockRange": [
+      638,
+      638
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0190",
+    "type": "text",
+    "breadcrumb": [
+      "\"surname\": \\$laureate.surname"
+    ],
+    "text": "}\n\nTranslating this query into JAL results in the query tree shown in Figure 14a. The theoretical cost of executing this query can be computed as \\| pri ze\\| × \\|laureate\\|, hence 652 × 955 = 622, 660. The theoretical cost of this query is thus 622, 660 elements. The physical cost of executing this query is 522.3 seconds. Optimizing this query tree results in the query tree provided in Figure 14b. It can be seen that the selection operator is decomposed into three selections. There are two selections with a condition involving a single collection. Both selections involve a different collection, hence their relative order of execution is not relevant. The condition in the third selection involves two collections, hence this selection should be executed after the other two selections. The theoretical cost of this optimized query is computed as follows: the collection prize contains 52 nodes after the selection. Similarly, the collection laureate contains 109 nodes after the selection is performed. The Cartesian product of both results in 52×109 = 5, 668 elements. Hence, the theoretical cost of executing the optimized query is 5, 668. The physical cost is 1.0 seconds.\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_031.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_032.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_033.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_034.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_035.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_036.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_037.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_038.png)\n\n<u>Use case 10</u>: The retrieval of the first name and surname of all Dutch Nobel Prize Laure- ates.\n\nFor our final use case, the query expressed in JSONiq takes on the following form:\n\nlet \\$prizes := collection(\"prize\")\n\nlet \\$laureates := collection(\"laureate\")\n\nlet \\$countries := collection(\"country\")\n\nfor \\$prize in \\$prizes\n\nfor \\$laureate in \\$laureates\n\nwhere \\$prize.laureates.id = \\$laureate.id\n\nfor \\$country in \\$countries\n\nwhere \\$laureate.bornCountryCode = \\$country.code\n\nand \\$country.name = \"The Netherlands\"\n\nreturn jn:project(\\$laureate, (\"firstname\", \"surname\"))\n\nTranslating this query into JAL results in the query tree displayed in Figure 15a. The theoretical cost of executing this query can be computed by \\| pri ze\\|×\\|laureate\\|×\\|countr y\\|, hence 652 × 955 × 135 = 84, 059, 100. The theoretical cost of this query tree is thus 84, 059, 100 elements. We cannot compute the physical cost of this query due to the high running time executing this query requires. After four hours our kernel shut down, thus leaving us without a physical cost. Optimizing this query tree results in the query tree provided in Figure 15b.\n\nIt can be seen that the selection operator is decomposed into three selections. There is one selection with a condition involving a single collection. Therefore, this selection is pushed further down the query tree than the other two selections. The conditions in these two selections can be placed within the same category: both involve two collections, both contain the equal operation, and both do not contain or operators. There is no way of knowing in real-time which of the two should take precedence over the other. The theoretical cost of this\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_039.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_040.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_041.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_042.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_043.png)\n\n\n![image](images/10.1007_s11280-025-01336-0.chunks/image_044.png)\n\n28 Page 38 of 42\n\nWorld Wide Web (2025) 28:28\n\noptimized tree is computed as follows: the selection over the collection country yields an output containing a single node. The Cartesian product with the laureate collection results in 1 × 955 = 955 elements. Performing the next selection over this intermediate output results in a collection containing 18 nodes. The Cartesian product of this new intermediate output with the collection prize results in 18 × 652 = 11, 736. Next we have a selection and a projection of the result. Hence, the theoretical cost of the query after optimization is 955 + 11, 736 = 12, 691 elements. The physical cost of executing the optimized query is 1.8 seconds.",
+    "blockRange": [
+      639,
+      671
+    ],
+    "page": 36
+  },
+  {
+    "id": "c0191",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "## 5.2 Overview",
+    "blockRange": [
+      672,
+      672
+    ],
+    "page": 38
+  },
+  {
+    "id": "c0192",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "An overview of both the theoretical as well as the physical costs (as determined using the system details of Section 4.7) for all use cases is given in Table 6. More precisely, Table 6 shows the theoretical costs, which are determined by the cardinality of the joins, hence qualitative results. It also shows the physical costs (in seconds), which are determined by the times resulting from running the queries, hence quantitative results. Our smallest database (D1) covers the data for one collection that consists of 151 JSON documents and our largest database (D5) covers data for three collections of sizes 652, 955, and 135 JSON documents. For all use cases where a join-type operation was required (use cases 5 to 10), the physical cost as well as the theoretical cost decreased significantly after optimization was applied. For use cases performing a query without a join-type operation, only an improvement in physical cost is observed. As theoretical costs depend on the presence of join-type operations, it follows that there is no theoretical cost for such queries.\n\nThe larger the size(s) (i.e., number of JSON documents) of the collection(s), the more a significant difference can be observed between the costs of executing the query with and without optimization. For instance, when comparing use case 5 (dataset 3 (D3) covering two collections both with a size of 95 JSON documents) with use case 9 (dataset 5 (D5)), the difference of physical cost after optimization is substantially larger. The physical cost of use case 5 decreases from 1.8 seconds to 0.1 seconds, whereas the physical cost of use case 9 decreases from 522.3 seconds to 1.0 seconds.\n\nTable 6 The theoretical and physical costs of executing all the 10 use cases with and without optimization",
+    "blockRange": [
+      673,
+      675
+    ],
+    "page": 38
+  },
+  {
+    "id": "c0193",
+    "type": "table",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "<table>\n<tr><th></th><th></th><th colspan=\"2\">Without optimization algorithm Theoretical cost Physical cost (# pairs) (in s)</th><th colspan=\"2\">With optimization algorithm Theoretical cost Physical cost (# pairs) (in s)</th></tr>\n<tr><td>D1</td><td>Use case 1</td><td>0</td><td>0.03</td><td>0</td><td>0.01</td></tr>\n<tr><td></td><td>Use case 2</td><td>0</td><td>0.04</td><td>0</td><td>0.03</td></tr>\n<tr><td>D2</td><td>Use case 3</td><td>0</td><td>0.40</td><td>0</td><td>0.30</td></tr>\n<tr><td></td><td>Use case 4</td><td>0</td><td>0.40</td><td>0</td><td>0.30</td></tr>\n<tr><td>D3</td><td>Use case 5</td><td>9,025</td><td>1.80</td><td>826</td><td>0.10</td></tr>\n<tr><td></td><td>Use case 6</td><td>9,025</td><td>2.40</td><td>3,420</td><td>0.60</td></tr>\n<tr><td>D4</td><td>Use case 7</td><td>27,511</td><td>6.10</td><td>2,501</td><td>0.50</td></tr>\n<tr><td></td><td>Use case 8</td><td>2,971,188</td><td>3,516.10</td><td>13,216</td><td>2.10</td></tr>\n<tr><td>D5</td><td>Use case 9</td><td>622,660</td><td>522.30</td><td>5,668</td><td>1.00</td></tr>\n<tr><td></td><td>Use case 10</td><td>84,059,100</td><td>−</td><td>12,691</td><td>1.80</td></tr>\n</table>",
+    "blockRange": [
+      676,
+      676
+    ],
+    "page": 38,
+    "table": {
+      "rows": 11,
+      "cols": 6
+    }
+  },
+  {
+    "id": "c0194",
+    "type": "heading",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "### 6 Conclusion",
+    "blockRange": [
+      677,
+      677
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0195",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "6 Conclusion"
+    ],
+    "text": "While JSON has risen in usage compared to other data formats in large database applica- tions, JSON querying approaches have not enjoyed the same algebraic optimization that has been developed for queries of other data formats like XML. In this paper we have defined a tree-based JSON data model, a JSON algebra with algebraic operators, algebraic operator equivalence rules, as well as a heuristic optimization algorithm for the purpose of optimiz- ing JSON queries. Through this we have provided an approach for the logical optimization of JSON queries, extending approaches developed in relational algebra and XML contexts into a JSON context. We find that JSON queries can indeed be optimized by employing our heuristic optimization algorithm through translation into an algebraic form by converting the relevant collection(s) into our proposed JSON Data Model and making use of our alge- braic equivalence expressions. In particular, we tested in 10 use cases based on 5 databases with varying structures and levels of query cost. There are considerable reductions in both theoretical and physical costs in execution when queries are optimized compared to when they are not. The reduction in cost becomes more considerable when the original query is costlier. Even in cases where there are no theoretical costs associated with either optimized or unoptimized queries, our approach still shows a reduction in the physical cost of execution. We have several suggestions for directions of future research. One may have noticed that our use cases focus solely on projections, selections, join-type operations, and sorting. Our reasoning for this is that we expect queries containing such operations to best showcase our algorithm’s impact on the execution costs of JSON queries. However, in the implementation of our algorithm, we did create and test all other unary and binary operators we defined in Section 4.2. There may be value in the investigation of the efficiency gain (or lack thereof) that can be attained by our algorithm for queries using (a combination) of those operators. Furthermore, improvements can be made regarding our implementation, such as the addi- tion of a proper parser for JSON data, as we now assume that the (input) data has a valid structure without performing validation. Additionally, extending the JSONiq engine with the implementation of our algorithm, for the comparison of query execution with and without our optimization algorithm, may be a relevant aim for the continuation of this work. Also of interest for future work are the consequences of extending our approach into a distributed context and analysis of the feasibility of such an implementation compared to single-machine environments. Further research into the combination of these logical optimization approaches with some form of physical optimization may be warranted, with possible additional effi- ciency gains available when both are used in tandem. Last, we would like to extend our approach currently focusing on syntactic querying to semantic querying inspired by recent work proposed for semi-structured data [42, 43].",
+    "blockRange": [
+      678,
+      678
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0196",
+    "type": "heading",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "### Appendix A RegEx grammar",
+    "blockRange": [
+      679,
+      679
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0197",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "Appendix A RegEx grammar"
+    ],
+    "text": "To elaborate further on the RegEx lexer grammar defined in Table 5, JSONiq queries follow a certain structure. Because of this structure, we can identify the tasks the query consists of. This is done by the lexer rules:\n\n• The first rule VARIABLE ASSIGNMENT is required to extract the part in which JSONiq stores its query result. This always starts with the word let followed by a dollar sign \\$ (to announce a name) and some characters representing the name of the result, and ending with :=. Note that let, \\$, and := are thus JSONiq syntax.",
+    "blockRange": [
+      680,
+      681
+    ],
+    "page": 39
+  },
+  {
+    "id": "c0198",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "Appendix A RegEx grammar",
+      "• The first rule VARIABLE ASSIGNMENT is required to extract the part in which JSONiq stores its query result. This always starts with the word let followed by a dollar sign \\$ (to announce a name) and some characters representing the name of the result, and ending with :=. Note that let, \\$, and := are thus JSONiq syntax."
+    ],
+    "text": "This rule is written in RegEx. Therefore, a \\ must added before \\$ to be able to capture this symbol. As the name of the query result can be of irregular length, RegEx uses .+ to allow for one or more characters of input in that position. The variable assignment is complete once := has been found. RegEx can recognize this as the end of this rule, by placing ( ) around :=.",
+    "blockRange": [
+      682,
+      682
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0199",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "Appendix A RegEx grammar"
+    ],
+    "text": "• The second rule PROJECTION is used for retrieving the (sub)set of columns used for the output. JSONiq uses for to select one or more columns. As columns have names, for is followed by a \\$. RegEx then captures the name using .+, allowing for the name to contain one or more characters. Following JSONiq syntax, the column name belongs to some table. This can be recognized by the word in, followed by the name of the table. Again, RegEx matches this name by using .+. The regular expression ?(?=for—where—return—for—let—order by) is a positive lookahead assertion. It specifies a condition that can be optionally true for a match to occur (this can be recognized by ? before the parenthesis), but it doesn’t include the matched keyword in the overall match.\n\n• The third rule CONDITION is used for filtering. Filtering in JSONiq is done by using where, followed by the column name and the actual filtering condition. The column name starts with a \\$, following JSONiq syntax. To capture the actual filter condition, RegEx uses .\\*, which means zero or more characters. The regular expression (?=for—return—let—order by—where) is a positive lookahead assertion. It specifies a condition that can be optionally true for a match to occur (this can be recognized by ? before the parenthesis), but it doesn’t include the matched keyword in the overall match.\n\n• The fourth rule RETURN covers the formatting of the output of query. return in JSONiq indicates what the format of the result will look like. It is followed by one or more characters defining the format. RegEx captures this by using .+. This rule closes with the positive lookahead assertion ?(?=return). It specifies that the rule can optionally end with another return. If such a match is found, it is not included in the overall match.\n\n• The fifth rule SORT can be used to extract the ordering of the output of the query. JSONiq allows for the sorting of output of the query by using order by, followed optionally by the name of the column on which the output should be ordered. RegEx captures this by means of .\\*, which means zero or more characters. The regular expression (?=return—for—let—order by) is a positive lookahead assertion. It specifies a condition that can be optionally true for a match to occur (this can be recognized by ? before the parenthesis), but it doesn’t include the matched keyword in the overall match.",
+    "blockRange": [
+      683,
+      686
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0200",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "Appendix A RegEx grammar",
+      "• The fifth rule SORT can be used to extract the ordering of the output of the query. JSONiq allows for the sorting of output of the query by using order by, followed optionally by the name of the column on which the output should be ordered. RegEx captures this by means of .*, which means zero or more characters. The regular expression (?=return—for—let—order by) is a positive lookahead assertion. It specifies a condition that can be optionally true for a match to occur (this can be recognized by ? before the parenthesis), but it doesn’t include the matched keyword in the overall match."
+    ],
+    "text": "Author Contributions A.J.L. did the implementation. All authors wrote the manuscript. F.F. and J.K. reviewed the manuscript.\n\nFunding Not applicable.\n\nData Availability In the paper a link to the GitHub with our code and the data is available.",
+    "blockRange": [
+      687,
+      689
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0201",
+    "type": "heading",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "### Declarations",
+    "blockRange": [
+      690,
+      690
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0202",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "Declarations"
+    ],
+    "text": "Ethical Approval Not applicable.\n\nCompeting Interests The authors declare no competing interests.\n\nOpen Access This article is licensed under a Creative Commons Attribution 4.0 International License, which permits use, sharing, adaptation, distribution and reproduction in any medium or format, as long as you give appropriate credit to the original author(s) and the source, provide a link to the Creative Commons licence, and indicate if changes were made. The images or other third party material in this article are included in the article’s Creative Commons licence, unless indicated otherwise in a credit line to the material. If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder. [To view a copy of this licence, visit http://creativecommons.org/licenses/by/4.0/.](http://creativecommons.org/licenses/by/4.0/)",
+    "blockRange": [
+      691,
+      693
+    ],
+    "page": 40
+  },
+  {
+    "id": "c0203",
+    "type": "heading",
+    "breadcrumb": [
+      "5.2 Overview"
+    ],
+    "text": "### References",
+    "blockRange": [
+      694,
+      694
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0204",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "References"
+    ],
+    "text": "1. Florescu, D., Fourny, G.: JSONiq: The history of a query language. IEEE Internet Comput. 17(5), 86–90 (2013)\n2. Bray, T., Paoli, J., Sperberg-McQueen, C.M., Maler, E., Yergeau, F.: Extensible markup language (XML) version 1.0, W3C recommendation November 26th 2008. http://www.w3.org/TR/REC-xml (2008)\n3. Crockford, D.: Introducing JSON (2023). https://www.json.org/json-en.html. Accessed 21 Jan 2025\n4. Ullman, J.D.: Principles of Database and Knowledge-Base Systems vol. 1&2. Computer Science Press (1989)\n5. Frasincar, F., Houben, G., Pau, C.: XAL: An algebra for XML query optimization. In: Thirteenth Aus- tralasian Database Conference (ADC 2002). CRPIT, vol. 5. Australian Computer Society (2002)\n6. Robie, J., Fourny, G., Brantner, M., Florescu, D., Westmann, T., Zaharioudakis, M.: JSONiq (2023). [https://www.jsoniq.org. Accessed 21 Jan 2025](https://www.jsoniq.org/)\n7. Bourhis, P., Reutter, J.L., Suárez, F., Vrgoˇc, D.: JSON: Data model, query languages and schema speci- fication, pp. 123–135. The 36th ACM SIGMOD-SIGACT-SIGAI Symposium on Principles of Database Systems (PODS 2017), ACM (2017)\n8. Chortaras, A., Stamou, G.: D2RML: Integrating heterogeneous data and Web services into custom RDF graphs. In: Workshop of Linked Data on the Web 2018 (LDOW 2018). CEUR Workshop Proceedings, [vol. 2073 (2018). https://ceur-ws.org/Vol-2073/article-07.pdf](https://ceur-ws.org/Vol-2073/article-07.pdf)\n9. Hidders, J., Paredaens, J., Bussche, J.: J-Logic: Logical foundations for JSON querying. In: Proceedings of the 36th ACM SIGMOD-SIGACT-SIGAI Symposium on Principles of Database Systems (PODS 2017), pp. 137–149. ACM (2017)\n10. Goessner, S.: JSONPath - XPath for JSON (2007). https://goessner.net/articles/JsonPath/. Accessed 21 Jan 2025\n11. Beyer, K.S., Ercegovac, V., Gemulla, R., Balmin, A., Eltabakh, M., Kanne, C.-C., Ozcan, F., Shekita, E.J.: JAQL: A scripting language for large scale semistructured data analysis. The VLDB Endowment 4(12), 1272–1283 (2011)\n12. Zyp, K.: JSONQuery: Data querying beyond JSONPath (2008). [https://www.sitepen.com/blog/](https://www.sitepen.com/blog/jsonquery-data-querying-beyond-jsonpath)[jsonquery-data-querying-beyond-jsonpath. Accessed 21 Jan 2025](https://www.sitepen.com/blog/jsonquery-data-querying-beyond-jsonpath)\n13. Saryerwinnie, J.: JMESPath: JMESPath is a query language for JSON (2015). https://jmespath.org. Accessed 21 Jan 2025\n14. Kalbarczyk, A.: The agile NoSQL query language for semi-structured data (2018). https://pypi.org/project/objectpath/t/. Accessed 21 Jan 2025\n15. JSONata.org: JSONata (2021). http://docs.jsonata.org/overview.html. Accessed 21 Jan 2025\n16. Ong, K.W., Papakonstantinou, Y., Vernoux, R.: The SQL++ query language: Configurable, unifying and semi-structured (2014). arXiv:1405.3631\n17. Capelli, S., Fosci, P., Marini, F., Psaila, G.: J-CO-QL: A flexible query language for complex geographical analysis of heterogeneous geo-tagged JSON data sets. University of Bergamo, Dalmine, Italy (2017)\n18. Clark, J., DeRose, S.: XML path language (XPath), W3C recommendation 16 November 1999 (2016). [https://www.w3.org/TR/1999/REC-xpath-19991116/](https://www.w3.org/TR/1999/REC-xpath-19991116/)\n19. Bourhis, P., Reutter, J.L., Vrgoˇc, D.: JSON: Data model and query languages. Inf. Syst. 89, 101478 (2020)\n20. Google: JAQL (2023). https://code.google.com/archive/p/jaql/. Accessed 21 Jan 2025\n21. Lee, J., Anjos, E., Satti, S.R.: SJSON: A succinct representation for JSON documents. Inf. Syst. 97, 101686(2021)\n22. Robie, J., Dyck, M., Spiegel, J.: XQuery 3.1: An XML query language, W3C recommendation 21 March [2017 (2017). https://www.w3.org/TR/xquery-31/](https://www.w3.org/TR/xquery-31/)\n23. [Fourny, G.: JSONiq, the SQL of NoSQL (2013). https://www.jsoniq.org/docs/Introduction_to_JSONiq/](https://www.jsoniq.org/docs/Introduction_to_JSONiq/xml_tmp/out/pdf/Introduction_to_JSONiq.pdf) [xml_tmp/out/pdf/Introduction_to_JSONiq.pdf](https://www.jsoniq.org/docs/Introduction_to_JSONiq/xml_tmp/out/pdf/Introduction_to_JSONiq.pdf)\n24. Landelle, S.: Yet another JSON query language: Introducing JMESPath support (2019). https://gatling.[io/2019/07/31/introducing-jmespath-support/. Accessed 21 Jan 2025](https://gatling.io/2019/07/31/introducing-jmespath-support/)\n25. Psaila, G., Fosci, P.: J-CO: A platform-independent framework for managing geo-referenced JSON data sets. Electronics 10(5),621(2021)\n26. Grigorev, A.: Logical query plan optimization (2014). http://mlwiki.org/index.php/Logical_Query_Plan_Optimization. Accessed 21 Jan 2025\n27. Hogenboom, A., Niewenhuijse, E., Hogenboom, F., Frasincar, F.: RCQ-ACS: RDF chain query optimiza- tion using an ant colony system. In: 2012 IEEE/WIC/ACM International Conferences on Web Intelligence (WI 2012), pp. 74–81. IEEE Computer Society (2012)\n28. Grigorev, A.: Physical operators (databases) (2013). http://mlwiki.org/index.php/Physical_Operators_ (databases). Accessed 21 Jan 2025\n29. PostgreSQL: JSON functions and operators (2023). https://www.postgresql.org/docs/current/functions- json.html. Accessed 21 Jan 2025\n30. IBM: JSON queries (2023). [https://www.ibm.com/docs/en/db2/11.5?topic=planning-json-queries.](https://www.ibm.com/docs/en/db2/11.5?topic=planning-json-queries) Accessed 21 Jan 2025\n31. Truic˘a, C.-O., Darmont, J., Boicea, A., R˘adulescu, F.: Benchmarking top-k keyword and top-k document processing with T2K2 and T2K2D2. Futur. Gener. Comput. Syst. 85, 60–75 (2018)\n32. Durner, D., Leis, V., Neumann, T.: JSON tiles: Fast analytics on semi-structured data. In: 2021 International Conference on Management of Data (SIGMOD 2021), pp. 445–458. ACM (2021)\n33. Andrei, C., Florescu, D., Fourny, G., Robie, J., Velikhov, P.: JSound: A formal yet very simple JSON schema language (2025). http://www.jsound-spec.org/. Accessed 21 Jan 2025\n34. [Dorfman, J.: Awesome JSON datasets (2023). https://github.com/jdorfman/awesome-json-datasets.](https://github.com/jdorfman/awesome-json-datasets) Accessed 21 Jan 2025\n35. [Tempe, C.: GRID bikeshare data (2023). https://data.world/city-of-tempe/40b49ebc-ff11-43ed-b814-](https://data.world/city-of-tempe/40b49ebc-ff11-43ed-b814-b5137fc53b4c/workspace/project-summary?agentid=city-of-tempe&datasetid=40b49ebc-ff11-43ed-b814-b5137fc53b4c)[b5137fc53b4c/workspace/project-summary?agentid=city-of-tempe&datasetid=40b49ebc-ff11-43ed-](https://data.world/city-of-tempe/40b49ebc-ff11-43ed-b814-b5137fc53b4c/workspace/project-summary?agentid=city-of-tempe&datasetid=40b49ebc-ff11-43ed-b814-b5137fc53b4c) b814-b5137fc53b4c. Accessed 21 Jan 2025\n36. Hamadou, H.B., Jedidi, F.G., Péninou, A., Teste, O.: Towards schema-independent querying on docu- ment data stores. In: 20th International Workshop On Design, Optimization, Languages and Analytical Processing of Big Data (DOLAP 2018). CEUR Workshop Proceedings, pp. 1–10. CEUR-WS.org (2018)\n37. Peyton Jones, S.L.: The Implementation of Functional Programming Languages. Prentice-hall Interna- tional Series in Computer Science. Prentice-Hall (1987)\n38. Moggi, E.: Computational lambda-calculus and monads. In: Fourth Annual Symposium on Logic in Computer Science (LICS 1989), pp. 14–23. IEEE Press (1989)\n39. Elmasri, R., Navathe, S.: Fundamentals of Database Systems, 7th edn. Pearson (2017)\n40. Tutorial Points: Query optimization in centralized systems (2023). https://www.tutorialspoint.com/[distributed_dbms/distributed_dbms_query_optimization_centralized_systems.html.](https://www.tutorialspoint.com/distributed_dbms/distributed_dbms_query_optimization_centralized_systems.html) Accessed 21 Jan 2025\n41. Müller, I., Fourny, G., Irimescu, S., Cikis, C.B., Alonso, G.: Rumble: Data independence for large messy data sets. Proceedings of the VLDB Endowment 14(4), 498–506 (2020)\n42. Tekli, J., Tekli, G., Chbeir, R.: Combining offline and on-the-fly disambiguation to perform semantic- aware XML querying. Comput. Sci. Inf. Syst. 20(1), 423–457 (2023)\n43. Tekli, J., Chbeir, R., Traina, A.J., Traina, C., Jr.: Semindex+: A semantic indexing scheme for structured, unstructured, and partly structured data. Knowl.-Based Syst. 164, 378–403 (2019)",
+    "blockRange": [
+      695,
+      737
+    ],
+    "page": 41
+  },
+  {
+    "id": "c0205",
+    "type": "text",
+    "breadcrumb": [
+      "5.2 Overview",
+      "References",
+      "43. Tekli, J., Chbeir, R., Traina, A.J., Traina, C., Jr.: Semindex+: A semantic indexing scheme for structured, unstructured, and partly structured data. Knowl.-Based Syst. 164, 378–403 (2019)"
+    ],
+    "text": "Publisher’s Note Springer Nature remains neutral with regard to jurisdictional claims in published maps and institutional affiliations.",
+    "blockRange": [
+      738,
+      738
+    ],
+    "page": 42
+  }
+]

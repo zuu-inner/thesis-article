@@ -16,9 +16,11 @@ Run after exporting article-draft.docx to article-draft.pdf with Word COM.
 """
 from __future__ import annotations
 
+import argparse
 import io
 import os
 import struct
+import sys
 from pathlib import Path
 
 import pymupdf
@@ -34,9 +36,9 @@ WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
-def docx_images() -> list[dict]:
+def docx_images(docx_path: Path = DOCX) -> list[dict]:
     """Inline images of the DOCX with their display size and binary payload."""
-    doc = Document(DOCX)
+    doc = Document(docx_path)
     images = []
     for inline in doc.element.body.iter(f"{{{WP_NS}}}inline"):
         extent = inline.find(f"{{{WP_NS}}}extent")
@@ -97,10 +99,27 @@ def restore_figure_resolution(pdf: pymupdf.Document, images: list[dict]) -> int:
     return replaced
 
 
-def main() -> None:
-    cp = Document(DOCX).core_properties
-    images = docx_images()
-    pdf = pymupdf.open(PDF)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--docx", type=Path, default=DOCX,
+                        help="source DOCX for metadata and figure binaries")
+    parser.add_argument("--pdf", type=Path, default=PDF,
+                        help="PDF exported by Word")
+    parser.add_argument("--qa-dir", type=Path, default=OUT,
+                        help="directory for rendered QA pages")
+    args = parser.parse_args(argv)
+
+    docx_path = args.docx.resolve()
+    pdf_path = args.pdf.resolve()
+    qa_dir = args.qa_dir.resolve()
+    if not docx_path.is_file():
+        parser.error(f"DOCX not found: {docx_path}")
+    if not pdf_path.is_file():
+        parser.error(f"PDF not found: {pdf_path}")
+
+    cp = Document(docx_path).core_properties
+    images = docx_images(docx_path)
+    pdf = pymupdf.open(pdf_path)
     meta = dict(pdf.metadata or {})
     meta.update({
         "title": cp.title or "",
@@ -117,19 +136,20 @@ def main() -> None:
     # the image streams, and clean=True rewrites the content streams. The
     # staging file lives next to the target so the final move stays on one
     # filesystem.
-    staged = PDF.with_name(PDF.stem + ".staged.pdf")
+    staged = pdf_path.with_name(pdf_path.stem + ".staged.pdf")
     pdf.save(staged, garbage=4, deflate=True, clean=True)
     pdf.close()
-    os.replace(staged, PDF)
+    os.replace(staged, pdf_path)
     print(f"figure images restored to source resolution: {replaced}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    pdf = pymupdf.open(PDF)
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    pdf = pymupdf.open(pdf_path)
     for i, page in enumerate(pdf):
-        page.get_pixmap(dpi=110).save(str(OUT / f"page-{i + 1:02d}.png"))
+        page.get_pixmap(dpi=110).save(str(qa_dir / f"page-{i + 1:02d}.png"))
     print(f"PDF metadata set: {cp.title[:60]} | {cp.author} | {cp.subject}")
-    print(f"rendered {len(pdf)} QA pages -> {OUT.relative_to(ROOT)}")
+    print(f"rendered {len(pdf)} QA pages -> {qa_dir}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

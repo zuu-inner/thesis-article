@@ -1,0 +1,740 @@
+[
+  {
+    "id": "c0001",
+    "type": "text",
+    "breadcrumb": [],
+    "text": "Received: 31 May 2023 Revised: 30 October 2023 Accepted: 16 November 2023\n\nDOI: 10.1002/spe.3296\n\n<u>RESEARCHARTICLE</u>",
+    "blockRange": [
+      0,
+      2
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0002",
+    "type": "heading",
+    "breadcrumb": [],
+    "text": "# Parsing millions of URLs per second",
+    "blockRange": [
+      3,
+      3
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0003",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### Yagiz Nizipli Daniel Lemire",
+    "blockRange": [
+      4,
+      4
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0004",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "Yagiz Nizipli Daniel Lemire"
+    ],
+    "text": "Data Science Research Center, Université\n\ndu Québec (TELUQ), Montreal, Quebec, Abstract\n\nCanada\tURLs are fundamental elements of web applications. By applying vector algo- rithms, we built a fast standard-compliant C++ implementation. Our parser\n\nCorrespondence\n\nDaniel Lemire, Data Science Research\tuses three times fewer instructions than competing parsers following the Center, Université du Québec (TELUQ), WHATWG standard (e.g., Servo’s rust-url) and up to eight times fewer instruc-\n\nMontreal, Quebec, H2S 3L5, Canada\n\ntions than the popular curl parser. The Node.js environment adopted our C++\n\nEmail: daniel.lemire@teluq.ca\n\nlibrary. In our tests on realistic data, a recent Node.js version (20.0) with our\n\nFunding information\n\nparser is four to five times faster than the last version with the legacy URL parser.\n\nNatural Sciences and Engineering\n\nResearch Council of Canada, Grant/Award\n\nKEYWORDS\n\nNumber: RGPIN-2017-03910\n\nperformance, text processing, URL, vectorization",
+    "blockRange": [
+      5,
+      20
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0005",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 1 INTRODUCTION",
+    "blockRange": [
+      21,
+      21
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0006",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "1 INTRODUCTION"
+    ],
+    "text": "A uniform resource locator (URL) is a unique identifier that defines a resource on the web. A typical URL might provide a protocol, a domain and a path. We offer several URL examples in Table 1.\n\nBerners-Lee et al. defined the URL syntax was defined in the request for comments (RFC) 3986.1 However, the stan- dard evolved organically through various implementations over the years. To address the growing difference between existing standards and practice—most notably in web browsers—the Web Hypertext Application Technology Working Group proposed the WHATWG URL Standard in 2012.2 Most of the popular web browsers (e.g., from Apple, Mozilla or Google) abide by the WHATWG URL standard. Unfortunately, many standard libraries still fail to follow the WHATWG URL standard: we verified that support is missing in the Java standard library (java.net.URL) as of Java 20, in the Go standard library (net/url) as of Go 1.21, in PHP (parse_url) as of PHP 8.1 and in Python’s urllib library as of Python 3.11. Furthermore, popular URL parsers often differ in how they interpret URL strings.3,4\n\nURL parsing consists in taking an input string and identifying the various components while normalizing them as needed. For example, the input string http://你好你好.在线/./a/../b/./c should be normalized to the string https://xn–6qqa088eba.xn–3ds/b/c, where https: represent the protocol, xn–6qqa088eba.xn–3ds is the host, and /b/c is the path. We may also need to parse a URL string relative to another string. For example, given the base string http://example.org/foo/bar, the relative string http://example.com/ leads to the final URL http://example.org/example.com/. We should also be able to modify the various components of a URL (protocol, host, username, etc.). To illustrate the complexity, our C++ software library implementing the WHATWG URL standard—and little else—has approximately 20,000 lines of code.\n\nAbbreviations: JSON, JavaScript object notation; SIMD, Single instruction on multiple data; URL, Uniform resource locator; UTF-8, Universal\n\ncharacter set transformation format-8 bits.\n\nThis is an open access article under the terms of the Creative Commons Attribution License, which permits use, distribution and reproduction in any medium, provided the original work is properly cited.\n\n© 2023 The Authors. Software: Practice and Experience published by John Wiley & Sons Ltd.\n\n744 [wileyonlinelibrary.com/journal/spe](http://wileyonlinelibrary.com/journal/SPE)\tSoftw: Pract Exper. 2024;54:744–758.\n\n\n![image](images/10.1002_spe.3296/image_001.png)",
+    "blockRange": [
+      22,
+      30
+    ],
+    "page": 1
+  },
+  {
+    "id": "c0007",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "1 INTRODUCTION"
+    ],
+    "text": "**TABLE1 URL examples.**\n\n| Long URLs | [http://nodejs.org:89/docs/latest/api/foo/bar/qua/13949281/0f28b//5d49/b3020/url.html#test?payload1](http://nodejs.org:89/docs/latest/api/foo/bar/qua/13949281/0f28b//5d49/b3020/url.html#test?payload1=true%26payload2=false%26test=1%26benchmark=3%26foo=38.38.011.293%26bar=1234834910480%26test=19299%263992%26key=f5c65e1e98fe07e648249ad41e1cfdb0) [=true&payload2=false&test=1&benchmark=3&foo=38.38.011.293&bar=1234834910480&test=19299](http://nodejs.org:89/docs/latest/api/foo/bar/qua/13949281/0f28b//5d49/b3020/url.html#test?payload1=true%26payload2=false%26test=1%26benchmark=3%26foo=38.38.011.293%26bar=1234834910480%26test=19299%263992%26key=f5c65e1e98fe07e648249ad41e1cfdb0) |\n| --- | --- |\n|  | [&3992&key=f5c65e1e98fe07e648249ad41e1cfdb0](http://nodejs.org:89/docs/latest/api/foo/bar/qua/13949281/0f28b//5d49/b3020/url.html#test?payload1=true%26payload2=false%26test=1%26benchmark=3%26foo=38.38.011.293%26bar=1234834910480%26test=19299%263992%26key=f5c65e1e98fe07e648249ad41e1cfdb0) |\n| Short URLs | [https://nodejs.org/en/blog/](https://nodejs.org/en/blog/) |\n| IDN | http://你好你好.在线 |\n| File | file:///foo/bar/test/node.js |\n| Websocket | ws://localhost:9229/f46db715-70df-43ad-a359-7f9949f39868 |\n| Authentication | https://user:pass@example.com/path?search=1 |\n| JavaScript | javascript:alert(∼node is awesome∼) |\n| Percent Encoding | https://%E4%BD%A0/foo |\n| Pathname with dots | [https://example.org/./a/../b/./c](https://example.org/b/c) |",
+    "blockRange": [
+      31,
+      31
+    ],
+    "page": 2,
+    "table": {
+      "rows": 10,
+      "cols": 2
+    }
+  },
+  {
+    "id": "c0008",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "1 INTRODUCTION"
+    ],
+    "text": "The WHATWG URL standard follows the robustness principle (Postel’s law): be conservative in what you send, be liberal in what you accept. Parsing URLs using the WHATWG URL standard can be more challenging than using the earlier standard (RFC 3986). For example, consider the string https://⧵tlemire.me/en/ where ⧵t is the tabulation character. The WHATWG URL standard requires us to ignore the tabulation characters. A conventional URL parser following RFC 3986 (e.g., curl\\* ) would reject such a string.\n\nThere are many components that impact the performance of a web application but URL parsing is practically always required. URL parsing is relatively expensive. Parsing a single URL may take 4 μs on average in a system like Node.js. In our tests, the popular curl library can parse about half a million URLs per second, yet a fast C++ number parser—converting ASCII number strings to binary floating-point numbers—can process more than 50 million numbers per second.5 Thus we can parse almost 100 floating-point numbers in the time it takes curl to parse a single URL.\n\nWe think that popular systems such as Node.js should be able to parse several million URLs per second on modern systems without sacrificing correctness or safety. We present our work on the efficient implementation of the current WHATWG specification. Our implementation is freely available.† We provide benchmarks and comparisons with other fast and popular URL parsers in C, C++, and Rust, whether they follow RFC 39861 (curl and Boost.URL) or WHATWG URL (Servo rust-url). We review various strategies that are efficient when parsing strings.\n\nOur work has been integrated into the popular Node.js JavaScript runtime environment over several versions, conclud- ing with a final integration in Node.js version 20. We are therefore able to run JavaScript benchmarks before the inclusion of our fast parser (e.g., Node.js version 18) and after its complete integration (e.g., Node.js version 20). Though many fac- tors contribute to improved performance, we estimate that the large performance gains in URL parsing are mostly the result of our work.",
+    "blockRange": [
+      32,
+      35
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0009",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 2 RELATED WORK",
+    "blockRange": [
+      36,
+      36
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0010",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "2 RELATED WORK"
+    ],
+    "text": "Much of the academic research regarding URLs relates to security issues. For example, Ajmani et al.3 as well as Reynolds et al.4 test a wide range of popular URL parsers: they find many differences and discuss the security impli- cations of these differences. In our work, we sought to provide complete and rigorous support to the WHATWG URL specification.\n\nTo our knowledge, there is no related work on the production of high-performance URL parsers. However, there is related work regarding the high-performance parsing of web formats. Park et al.6 show that we can improve the perfor- mance of web applications by parsing JavaScript concurrently. XML parsing has received much attention: for example, Van Engelen proposes fast XML parsing with deterministic finite state automata, 7 Kostoulas et al. achieve higher XML parsing speed by avoiding unnecessary data copying and transformation,8 Cameron et al. show that we can parse XML\n\n\\* Curl stands for command line tool and library for transferring data with URLs and it is sometimes capitalized as cURL though the official\n\ndocumentation and website use a lowercase name: curl.\n\n†[https://www.github.com/ada-url/ada.](https://www.github.com/ada-url/ada)\n\n746\tNIZIPLI and LEMIRE\n\nfaster using SIMD instructions.9 There is also much work regarding JSON parsing: for example, Langdale and Lemire show that we can parse gigabytes of JSON per second using branchless routines and vectorization.10 Binary data is com- monly published online using segments of base64 code: we can greatly accelerate the coding and decoding of these segments.11,12",
+    "blockRange": [
+      37,
+      43
+    ],
+    "page": 2
+  },
+  {
+    "id": "c0011",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 3 PARSING URL STRINGS",
+    "blockRange": [
+      44,
+      44
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0012",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "3 PARSING URL STRINGS"
+    ],
+    "text": "A URL string consists of many substrings. We refer to these substrings as components. Once normalized, URL strings are ASCII but a parser may receive a Unicode string.\n\nA URL string typically begins with a protocol (or scheme) string: for example, the string http [in http://google.com.](http://google.com/) The WHATWG URL specification recognizes special protocols that are subject to different constraints: ftp, file, http, https, ws, and wss. The protocol string is terminated by the colon character (‘:’).\n\nThe protocol might be followed by a host. In such cases, the protocol-terminating colon character is followed by two slash characters ‘//’. A host might be preceded by credentials. Credentials in a URL define the username with an optional password split with the ‘:’ character. For example, postgresql://username:password@localhost:5432. To have credentials, a URL string must not have the protocol file and it must have a non-empty host. A host begins with a hostname string, optionally followed by the colon character (‘:’) and a port num- ber string. Thus, given the URL string data://example.com:8080/pathname?search, the host is example.com:8080 whereas the hostname is example.com. URL strings with a special protocol must con- tain a host, whereas it is optional for other types of URL strings. Host names may be domain names, IPv4, or IPv6 addresses.\n\n• For non-ASCII domain names, we must follow RFC 239013 which involves converting Unicode to punycode14 and checking that various rules are satisfied.\n\n• The IPv4 address is a 32-bit unsigned integer that identifies a network address. The WHATWG URL specification considers both 192.168.1.1 and 192.0x00A80001 as valid and equivalent IPv4 addresses. The normalized URL string is made of four decimal integers (192.168.1.1).\n\n• The IPv6 address is a 128-bit unsigned integer that identifies a network address. It is represented as a list of eight 16-bit unsigned integers, also known as IPv6 pieces. We surround IPv6 addresses by square brackets: for example, http: [//[c141:ffff:0:ffff:ffff:ffff:ffff:ffff].](http://[c141:ffff:0:ffff:ffff:ffff:ffff:ffff]/)\n\n• Port numbers are represented by 16-bit integers with a maximum value of 65536. Special protocol have default ports: for example, the http protocol has default port 80. Default ports are omitted in the normalized string. The file protocol cannot have a port. It is also disallowed to have port without a hostname.",
+    "blockRange": [
+      45,
+      51
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0013",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "3 PARSING URL STRINGS",
+      "• Port numbers are represented by 16-bit integers with a maximum value of 65536. Special protocol have default ports: for example, the http protocol has default port 80. Default ports are omitted in the normalized string. The file protocol cannot have a port. It is also disallowed to have port without a hostname."
+    ],
+    "text": "It is possible for a URL to have no host (and thus no credentials), in which case the protocol string is not fol- lowed by two slashes ‘//’: for example, non-spec:/.//p. The standard distinguishes between an empty host (e.g., protocol:///mypath) and a missing host (e.g., protocol:/mypath).\n\nA URL string may contain a pathname after the protocol and (optional) host. If there is no host then the path- name is opaque: for example, the URL mailto:john@doe.com has the opaque pathname john@doe.com. Oth- erwise a URL pathname starts with ‘/’. If the host is empty, there might be a sequence of three slash characters: for example, file:///file.txt. The pathname is always optional. If the pathname contains non-ASCII char- acters, they are percent encoded: treating the characters as UTF-8 bytes, we replace non-ASCII characters with a sequence of ‘%’ characters followed by two-character hexadecimal codes. For example, the character Ø is replaced by the sequence %C3%A9.\n\nWe may then have a search component (also called a query). A URL search component is represented by either null or an ASCII string and starts with the character ‘?’. It is usual for the search component to con- tent a sequence of key-value pairs separated by the ampersand character ‘&’ and linked by the equal sign ‘=’:?a=b&c=d. The search component is percent-encoded as needed. Similarly, we may have a hash component (also called a fragment). The URL hash is the URL part that starts with the ‘#’ character. It may also be percent-encoded.",
+    "blockRange": [
+      52,
+      54
+    ],
+    "page": 3
+  },
+  {
+    "id": "c0014",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 4 FAST PARSING",
+    "blockRange": [
+      55,
+      55
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0015",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "4 FAST PARSING"
+    ],
+    "text": "The WHATWG URL standard is specified as an algorithm following a state-machine. See Figure 1. URL parsing begins in the Scheme Start state. The algorithm consumes one character at a time, and changes state according to state-specific rules. In certain scenarios, the URL state machine reverses the iteration and goes back, resulting in re-iterating the same character more than once.\n\nWe wrote our parser in C++ by initially following the finite-state design. However, the byte-by-byte processing implied by the standard is a poor choice for performance. Thus we adapted the design so that once we enter a state, we fully consume the relevant component of the URL string, as much as possible.\n\nThe standard also suggests that each component is parsed into a separate string instance. Though we optionally sup- port this design, our default is to parse into a single string which constitutes the normalized string at the end of the parsing. We call the result an url_aggregator because the components are aggregated during parsing into a single buffer. Having a single buffer has several performance benefits:\n\n• At the beginning of the parsing, we allocate a buffer that has the size of the input string, rounded up to the next power of two. Usually there is no need for further memory allocation or copying. By allocating less memory, we reduce the probability of incurring expensive cache misses.\n\n• When querying for string components, or for the normalized string, there is no need to generate and allocate a new string instance. We may simply return an immutable view on the underlying buffer. It is made convenient by the introduction of the string_view class in C++17 but it is also convenient in other programming languages: Rust has string slices (str), Java has CharSequence, C# has ReadOnlySpan\\<char> and so forth.",
+    "blockRange": [
+      56,
+      60
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0016",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "4 FAST PARSING",
+      "• When querying for string components, or for the normalized string, there is no need to generate and allocate a new string instance. We may simply return an immutable view on the underlying buffer. It is made convenient by the introduction of the string_view class in C++17 but it is also convenient in other programming languages: Rust has string slices (str), Java has CharSequence, C# has ReadOnlySpan<char> and so forth."
+    ],
+    "text": "FIGURE1 URL parser state machine.\n\nWe expect that most components consumed from input URL strings do not need to be modified and they may be copied as is. We optimized our code for this scenario by integrating tests leading to fast paths. For example, we must remove tabulation and newline characters from input strings, since they are ignored during the processing. However, most input strings do not contain tabulation and newline characters. Thus we use a fast scanning function to verify that there are no such characters. Common processors (Intel, AMD, ARM, POWER) support single-instruction-multiple-data (SIMD) instructions. SIMD instructions operate on several words at once unlike regular instructions. Though different processors support different SIMD instruction sets, there is some common ground. The 64-bit processors from Intel and AMD (x64) are required to support SSE2 instructions while 64-bit ARM processors (Apple, Qualcomm, etc.) support NEON instructions. We can use these instructions through intrinsic functions in C and C++: these special functions often provide functionality similar to a given instruction (e.g., a NEON addition), without using assembly. Figure 2 illustrates one function scan for characters under x64 processors, using SSE2 intrinsic function. The function loads three 16-byte SIMD variables filled with the characters ⧵r, ⧵n, and ⧵t respectively. We start the loop with a SIMD running variable that contains initially only 16 zero bytes. During each iteration, we load up 16 bytes of data from the input, and we execute three comparisons between the newly loaded 16 bytes and each one with each of the three registers corresponding to ⧵r, ⧵n, and ⧵t respectively. We combine the result with a bitwise-OR operation. If one of the three characters (⧵r, ⧵n, and ⧵t) appeared in the input, then at least one element from the running register will be non-zero. We have a final iterator for the case where the input does not contain a multiple of 16 bytes: in this case, we copy the last section of input to a 16-byte array on the stack and load 16 bytes from this array. At the end, and only at the end, we check whether one of the element of the running variable is non-zero with the pmovmskb instruction and a branch. Thus our code always consumes the entire input: we proceed in this manner because we expect inputs to almost never contain the characters ⧵r, ⧵n, and ⧵t. We prefer to save instructions and reduce the number of branches in the common case when the three characters are absent, at the expense of more expensive processing when the one of the three characters are present. In this sense, our approach is optimistic: we assume that, most times, our input is as expected and we assume that special cases (e.g., the presence of ⧵r, ⧵n, and ⧵t within the URL string) are rare. We have also the equivalent function in NEON, as well as a fallback function for other processors. Both SSE2 and NEON instructions are a standard component of the x64 and aarch64 (64-bit ARM) instruction sets. The compiler routinely compiles C++ code to these instructions (SSE2 and NEON) and they are part of the standard libraries. We detect the target family of processors at compile time. Effectively, the routine compares each input character with the newline and tabulation characters. When at one such character is found, we use a slow path where a temporary buffer is allocated. We write a version of the input string to the temporary buffer while omitting the newline and tabulation characters. We find in practice that it is rarely needed.\n\nMost of the strings begin with a protocol string (e.g., file or https). We must recognize a limited set of special protocols specified by the WHATWG URL standard. We identify that first occurrence of the colon character ‘:’ and seek\n\nFIGURE2 Scan for tabulation and newline characters using SSE2 intrinsic functions. The ARM NEON version is similar.\n\nto recognize quickly the protocol. We expect most protocol strings to be special in practice: it is uncommon for protocols not to be one of http, https, ws, wss, ftp or file. We designed a perfect hash function15 (see Figure 3). The function first checks whether the string is empty, a special case. If it is not empty, we use as a hash function, twice the length of the string plus the integer value of the first byte of the string. We select only the the least significant three bits of the results, thus generating a value between 0 and 7 inclusively. For valid special protocols, the hash function returns a value between 0 and 6 inclusively. It is a perfect hash function: special protocols are mapped to distinct integer values. We can verify that the string http is mapped to 0, the string https to 2, and so forth. We look up the result in a table (http, https, ws, ftp, wss, file): The function compares the input with the content of the table, so no false positive is possible. Based solely on the length of the protocol string and the first character, we can distinguish any one of the special protocols. At several steps during the processing, the standard requires us to check the protocol. If we merely store a string value representing the protocol, then we may need to do a string-to-string comparison each time. Instead, for example, we can verify whether we have file protocol by comparing the protocol type with the integer value 6: an integer-to-integer comparison may result in a single instructions once compiled unlike a string comparison.\n\nMost URL strings have a host string that must be processed. In the majority of cases, the host string requires no further processing: it is a lower-case ASCII string. We use the function of Figure 4 to identify problematic characteristics. Effectively, it is a stream of table lookups with bitwise OR operations. Each character is viewed as a byte value (between 0 and 256) and the 256-byte table contains values 0, 1, 2 depending on whether the character is a forbidden character (value 1), an upper case letter (value 2) or a valid character (value 0). The result of the function is zero if the input is a lower-case ASCII string, it is 2 if it is an otherwise valid input but with upper case letters. If the result of the function is 1 or 3, then the input contains invalid characters. Though we could use SIMD instructions for this purpose, the hostnames are relatively short. When the host string contains non-ASCII lower-case characters, we fall back on a relatively extensive\n\nFIGURE3 Analysis of the protocol string.\n\nFIGURE4 Function to detect forbidden of upper-case characters in host string.\n\nFIGURE5 Path-signature function.\n\nnormalization process which may include punycode encoding.13,14 About half of our C++ source code (or 10,000 lines) is dedicated to this normalization: thankfully it is rarely needed in practice. We also include a fast routine to detect IPv6 when the host string begins with the bracket ‘[’. We also check for IPv4 by scanning for digits and the dot character ‘.’. As soon as an IPv6 or IPv4 address is found, we normalize it using a specialized routine.\n\nWe must then process the rest of the URL string, including the path, the search, and the hash substrings. These components may sometimes require percent-encoding. To avoid unnecessary percent-encoding, we search through each substring for the first character that might require percent encoding, when none is found, we can skip percent encod- ing entirely. Otherwise, we proceed with percent encoding from that character. We classify characters needing percent encoding using fast table lookups.\n\nA challenge with path processing is that while most path strings require little to no work, some of them require potentially expensive processing. The fastest case is when there is no character needing percent encoding, no percent character, no backslash, and no dot character. In this fastest case, we may copy the path string as is. The second fastest case is when we can do without percent-encoding and there are no backslash nor percent characters. In this second case, we may still need to do some processing (e.g., convert /././ to /), but it is still relatively simple. These two cases amount to the majority of path strings found in realistic scenarios. Finally, we fall back on the complete case where there might be backslashes and character encoding. The general case includes cases such as http://www.google.com/path/%2e./ which must be normalized to http://www.google.com/ (maybe surprisingly) because %2e. is equivalent to ‘..’ which instructions us to shorten the path. To quickly classify the path strings, we use the algorithm of Figure 5 which identifies the type of characters present:",
+    "blockRange": [
+      61,
+      72
+    ],
+    "page": 4
+  },
+  {
+    "id": "c0017",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "4 FAST PARSING"
+    ],
+    "text": "• The first bit is set whenever there is a forbidden character that needs percent-encoding.\n\n• The second bit is set whenever the backslash character is present.\n\n• The third bit is set whenever a dot character is present.\n\n• The fourth bit is set whenever the percent character is present.",
+    "blockRange": [
+      73,
+      76
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0018",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "4 FAST PARSING",
+      "• The fourth bit is set whenever the percent character is present."
+    ],
+    "text": "We call the result of the function a path signature. We could use SIMD instructions for the computation of the path signature—it would be beneficial for long paths—but our signature routine is already efficient.\n\nAs we parse the input strings, we store the components (e.g., protocol, hostname) on a single buffer that becomes our normalized string. To record the location of the components, we use a convention similar to other parsers (e.g., Servo rust-url): counting the normalized string length, we only need nine integers to characterize a parsed URL. See Figure 6. In our actual implementation compiled with GCC 12 under Linux, we use 80 bytes per URL (not counting the dynamic memory allocation), of which 32 bytes are used by the std::string instance that we use as our buffer. Though our memory usage could be further optimized, it is clear that storing multiple std::string instances would use much more memory.\n\nFIGURE6 Component indexes.",
+    "blockRange": [
+      77,
+      79
+    ],
+    "page": 7
+  },
+  {
+    "id": "c0019",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 4.1 JavaScript integration",
+    "blockRange": [
+      80,
+      80
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0020",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "4.1 JavaScript integration"
+    ],
+    "text": "In a system like Node.js, calling C++ from JavaScript can be relatively expensive. Indeed, creating a new JavaScript string instance from C++ data can be a costly operation. With our design where we have a single normalized string, we just need to additionally pass some integer offsets to indicate the position of the components in the string. We also provide JavaScript with the protocol type as an integer, which allows (for example) to check that we have a file URL with a single integer comparison. Components such as protocol, hostname, pathname, search, hash, etc. are computed as needed as substrings of the normalized string from within JavaScript. In effect, we reduce as much as possible the need to copy strings between C++ and JavaScript, relying instead on integer values.",
+    "blockRange": [
+      81,
+      81
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0021",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 5 BENCHMARKS",
+    "blockRange": [
+      82,
+      82
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0022",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS"
+    ],
+    "text": "For C++ benchmarking, we use the release 2.4.1 for the Ada library. Our implementation is safe and correct in the sense that it has undergone thorough testing, including extensive tests with random inputs (fuzzing).\n\nTo directly compare our C++ implementation, we use the following competitors:\n\n• A high-quality WHATWG URL C++ library published as open-source software by Misevicius.‡ We use a code snapshot from January 26 2023.\n\n• We use the Boost.URL C++ library version 1.81.0.\n\n• We use the rust-url library (version 0.1.0) from the Servo web browser engine,§ building it with Rust 1.65. The Firefox browser relies on the rust-url library.\n\n• We also use curl 7.81.0.",
+    "blockRange": [
+      83,
+      88
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0023",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS",
+      "• We also use curl 7.81.0."
+    ],
+    "text": "Both curl and Boost.URL follow the RFC 3986 standard1 so direct comparisons must be done with care. We believe that the WHATWG URL standard is more demanding: we expect that all RFC 3986 URLs are valid WHATWG URLs.\n\nWe considered adding URL parsers from major browsers (Chrome, Safari, etc.), but we were not able to use them as standalone components. Some of the browsers rely on customized memory allocators and other specialized code that is difficult to remove or isolate. We found other URL parsers, but we believe that the standalone parsers we have selected are representative of the state-of-the-art: all of them are well maintained, reasonably fast, and well documented.\n\nOur benchmark code consumes the URLs taken from large datasets: we ask each parser to normalize the strings. We use Google Benchmarks to derive accurate timings. We also add additional code to capture CPU performance counters (cycles and instructions retired).\n\nWe gathered a collection of realistic URLs for benchmarking purposes and we make them freely available.¶\n\n‡[https://github.com/rmisev/url_whatwg.](https://github.com/rmisev/url_whatwg)\n\n§[https://servo.org.](https://servo.org/)\n\n¶ [https://github.com/ada-url/url-various-datasets.](https://github.com/ada-url/url-various-datasets)\n\nFIGURE7 Histograms for the top 100 URL dataset (100,031 URLs).\n\n(A)\t(B)",
+    "blockRange": [
+      89,
+      97
+    ],
+    "page": 8
+  },
+  {
+    "id": "c0024",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS",
+      "• We also use curl 7.81.0."
+    ],
+    "text": "**TABLE2 Systems.**\n\n| Processor | Frequency | Microarchitecture | Memory | Compiler |\n| --- | --- | --- | --- | --- |\n| AMD EPYC 7262 | 3.4 GHz | Zen 2 (×64,2019) | DDR4 (3200 MT/s) | GCC 11 |",
+    "blockRange": [
+      98,
+      98
+    ],
+    "page": 9,
+    "table": {
+      "rows": 2,
+      "cols": 5
+    }
+  },
+  {
+    "id": "c0025",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS",
+      "• We also use curl 7.81.0."
+    ],
+    "text": "Apple M2\n\n3.0 GHz\n\nAvalanche (aarch64, 2022)\n\nLPDDR5 (6400 MT/s) Apple/LLVM 14",
+    "blockRange": [
+      99,
+      102
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0026",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS"
+    ],
+    "text": "• The wikipedia 100k dataset contains 100,000 URLs from a snapshot of all Wikipedia articles as URLs (collected March6th, 2023).\n\n• The top 100 dataset contains 100,031 URLs found in a crawl of the top 100 most popular websites on the Internet. It contains some invalid URLs: 26 URLs according to the WHATWG URL specification are invalid. The curl parser finds 130 invalid URLs whereas the Boost.URL parser identifies 201 invalid URLs. We make freely available the JavaScript software we used to construct this dataset.# Figure 7 presents two histograms regarding this dataset. The first histogram shows that the size of the host in bytes ranges roughly between 10 and 30 bytes, with some outliers. The total size of URL string ranges between a few bytes and hundreds of bytes. Most URLs use between 50 and 100 bytes.\n\n• The Linux files dataset contains all files from a Linux system as URLs (169,312 URLs).\n\n• The userbait dataset contains 11,430 URLs from a phishing benchmark.\\|\\|",
+    "blockRange": [
+      103,
+      106
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0027",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5 BENCHMARKS",
+      "• The userbait dataset contains 11,430 URLs from a phishing benchmark.||"
+    ],
+    "text": "In some experiments, we also include another dataset: the kasztp dataset is made of 48,009 URLs from a URL shortener benchmark.\\*\\*\n\nWhen they are not ASCII, all URLs are processed as UTF-8 strings. The conversion from UTF-16 inputs to UTF-8 would be take little computation.16 We assume that all inputs are valid Unicode, validation would be similarly require little computation.17\n\nWe run our benchmarks on the two systems presented in Table 2. The AMD server runs Ubuntu 22.04 whereas the Apple processor is on a standard MacBook Air (2022). We monitor the effective frequency and find that the MacBook Air remains at 3.0 GHz whereas the AMD servers maintain 3.4 GHz. We find little variation in the effective frequency between tests (within 1 %). Our benchmark should not be interpreted as an assessment of the performance of ARM versus x64, or of AMD versus Apple. We use different hardware systems, released at different times, to arrive at a more robust comparison of the software.\n\n\\# [https://github.com/ada-url/url-dataset.](https://github.com/ada-url/url-dataset)\n\n\\|\\|[https://github.com/userbait/phishing_sites_detector.](https://github.com/userbait/phishing_sites_detector)\n\n\\*\\* [https://github.com/kasztp/URL_Shortener.](https://github.com/kasztp/URL_Shortener)\n\n(A)\n\nFIGURE8 Millions of URLs processed per second in C++ benchmarks.\n\n(B)\n\nFigure 8 gives the number of millions of URLs processed per second for different datasets and different soft- ware libraries. Our parser (Ada) dominates, being often twice as fast as other parsers. It is consistently faster than 3 million URLs per second on the AMD system, and faster than 5 million URLs per second on the Apple system. On the Linux files dataset, the WHATWG URL C++ parser has excellent performance on the AMD sys- tem, exceeding 2.5 million URLs per second. The curl parser is the slowest in our tests: its performance is approximately 0.5 million URLs per second on the AMD system, and nearly 1 million URLs per second on the Apple system.\n\nTable 3 presents the collected performance counters while running the C++ benchmark, while Table 4 has the perfor- mance counters for the Apple system. Ada requires consistently fewer instructions than the other parsers. For example, on the top 100 dataset, it required 2200 instructions per URL (AMD) and 2400 instructions per URL (Apple) compared to 18,000 and 19,000 for curl: Ada required eight times fewer instructions.",
+    "blockRange": [
+      107,
+      117
+    ],
+    "page": 9
+  },
+  {
+    "id": "c0028",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 5.1 JavaScript runtime environments",
+    "blockRange": [
+      118,
+      118
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0029",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.1 JavaScript runtime environments"
+    ],
+    "text": "We also benchmark URL parsing within JavaScript runtime environments. We used Node.js which can run JavaScript on servers using the Google v8 JavaScript engine. It contains additional code written in C++ and JavaScript. Apart from the popular Node.js runtime environment, we selected two similar environments. Deno resembles Node.js in that it also relies on the v8 JavaScript engine; it is written in Rust instead of C++. Bun is another JavaScript environment but it replaces Google v8 with the WebKit’s JavaScript engine (upon which Apple Safari is based). Bun is also written in part with C++ and Zig. For URL parsing, Bun relies on WebKit’s C++ internal code whereas Deno uses rust-url.†† We use Deno (ver- sion 1.32.5), Bun (version 0.5.9), and Node.js (versions 18.15.0 and 20.1.0). We choose Node.js version 18.15 because more recent versions of Node.js include some of our URL-parsing software. All systems run the same scripts, parsing the URLs from the top 100 dataset. We use mitata (version 0.1.6) as the benchmarking framework in JavaScript.‡‡ We make our script available.§§\n\nFigure 9 gives the number of millions of URLs processed per second for different datasets and different JavaScript systems. Node.js 20, with our Ada URL parser has the best performance. However, Bun also provides excellent perfor- mance, especially on the linux files dataset where it comes close to Node.js 20. Roughly speaking, compared to the C++ benchmarks (Figure 8), the speeds are about half: Node.js 20 is consistently faster than 1.5 million URLs per second on\n\n††[https://github.com/servo/rust-url.](https://github.com/servo/rust-url)\n\n‡‡[https://github.com/evanwashere/mitata.](https://github.com/evanwashere/mitata)\n\n§§ [https://github.com/ada-url/js_url_benchmark.](https://github.com/ada-url/js_url_benchmark)\n\nTABLE3 Performance counters for Rome system.\n\n(a) Wikipedia 100k",
+    "blockRange": [
+      119,
+      125
+    ],
+    "page": 10
+  },
+  {
+    "id": "c0030",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.1 JavaScript runtime environments"
+    ],
+    "text": "| Name ada WHATWG URL Boost.URL rust-url curl<br>(b) Top 100 | instr./URL<br>2000<br>4800<br>6200<br>6600<br>14000 | Cycles/URL<br>910<br>1800<br>2600<br>2600<br>5500 | instr./cycle<br>2.2<br>2.7<br>2.4<br>2.5<br>2.5 |\n| --- | --- | --- | --- |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2200 | 1000 | 2.2 |\n| WHATWG URL | 6700 | 2500 | 2.7 |\n| Boost.URL | 7200 | 3000 | 2.4 |\n| rust-url | 9500 | 4000 | 2.4 |\n| curl | 18000 | 7100 | 2.5 |\n| (c) Linux files |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2000 | 890 | 2.2 |\n| WHATWG URL | 3700 | 1200 | 2.9 |\n| Boost.URL | 7600 | 3100 | 2.4 |\n| rust-url | 7400 | 3200 | 2.3 |\n| curl | 11000 | 4100 | 2.6 |\n| (d) Userbait |  |  |  |\n| (b) Top 100 Name ada WHATWG URL Boost.URL rust-url curl | instr./URL<br>2200<br>6700<br>7200<br>9500<br>18000 | Cycles/URL<br>1000<br>2500<br>3000<br>4000<br>7100 | instr./cycle<br>2.2<br>2.7<br>2.4<br>2.4<br>2.5 |\n| (c) Linux files |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2000 | 890 | 2.2 |\n| WHATWG URL | 3700 | 1200 | 2.9 |\n| Boost.URL | 7600 | 3100 | 2.4 |\n| rust-url | 7400 | 3200 | 2.3 |\n| curl | 11000 | 4100 | 2.6 |\n| (d) Userbait |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2100 | 1100 | 2.0 |\n| WHATWG URL | 5600 | 2500 | 2.3 |\n| Boost.URL | 6500 | 3000 | 2.2 |\n| rust-url | 9400 | 4300 | 2.2 |\n| curl | 15000 | 6300 | 2.4 |",
+    "blockRange": [
+      126,
+      126
+    ],
+    "page": 11,
+    "table": {
+      "rows": 30,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0031",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.1 JavaScript runtime environments"
+    ],
+    "text": "the AMD system, and faster than 2.5 million URLs per second on the Apple system. It suggests that about half of the pro- cessing is tied to the JavaScript system, some of it spent in C++, and the rest in JavaScript. The most important difference is between Node.js 20 and Node.js 18 (which lacked Ada): Node.js 20 is four times faster on the Apple system and five times faster on the AMD system. We believe that it is essentially attributable to the replacement of the legacy URL parser by Ada. Node.js went from having the worst performance on URL parsing to the best performance compared to Bun and Deno.\n\nTo gain further evidence that the better performance in Node.js is largely due to our work, we used profil- ing. Specifically, we ran the Node.js benchmarks using version 20 (with Ada) and version 18 (without Ada) under the Linux perf record command. The command gathers profiling data of a Linux application at 4000 Hz (by default). We then used the perf report command to identify the most time-consuming functions. For Node 18, we finnd that the most time-consuming function related to URL parsing is node::url::URL::Parse: it takes an estimated 4.7 s during the entire benchmark (all data files included). For Node 20, we find that the most time-consuming function related to URL parsing is ada::parser::parse_url\\<ada::url_aggregator>.\n\nTABLE4 Performance counters for Apple M2 system.\n\n(a) Wikipedia 100k",
+    "blockRange": [
+      127,
+      130
+    ],
+    "page": 11
+  },
+  {
+    "id": "c0032",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.1 JavaScript runtime environments"
+    ],
+    "text": "| Name ada WHATWG URL Boost.URL rust-url curl<br>(b) Top 100 | instr./URL<br>2000<br>5900<br>3600<br>7200<br>15000 | Cycles/URL<br>440<br>1100<br>740<br>1300<br>3200 | instr./cycle<br>4.6<br>5.3<br>4.9<br>5.5<br>4.5 |\n| --- | --- | --- | --- |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2400 | 550 | 4.5 |\n| WHATWG URL | 8200 | 1600 | 5.1 |\n| Boost.URL | 4500 | 1000 | 4.5 |\n| rust-url | 10000 | 2000 | 5.0 |\n| curl | 19000 | 4200 | 4.5 |\n| (c) Linux files |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2400 | 570 | 4.2 |\n| WHATWG URL | 5600 | 1100 | 5.1 |\n| Boost.URL | 4100 | 920 | 4.4 |\n| rust-url | 7900 | 1500 | 5.2 |\n| curl | 12000 | 2500 | 4.7 |\n| (d) Userbait |  |  |  |\n| (b) Top 100 Name ada WHATWG URL Boost.URL rust-url curl | instr./URL<br>2400<br>8200<br>4500<br>10000<br>19000 | Cycles/URL<br>550<br>1600<br>1000<br>2000<br>4200 | instr./cycle<br>4.5<br>5.1<br>4.5<br>5.0<br>4.5 |\n| (c) Linux files |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2400 | 570 | 4.2 |\n| WHATWG URL | 5600 | 1100 | 5.1 |\n| Boost.URL | 4100 | 920 | 4.4 |\n| rust-url | 7900 | 1500 | 5.2 |\n| curl | 12000 | 2500 | 4.7 |\n| (d) Userbait |  |  |  |\n| Name | instr./URL | Cycles/URL | instr./cycle |\n| ada | 2200 | 600 | 3.7 |\n| WHATWG URL | 6700 | 1400 | 4.7 |\n| Boost.URL | 4200 | 1000 | 4.1 |\n| rust-url | 10,000 | 2300 | 4.5 |\n| curl | 16,000 | 3900 | 4.1 |",
+    "blockRange": [
+      131,
+      131
+    ],
+    "page": 12,
+    "table": {
+      "rows": 30,
+      "cols": 4
+    }
+  },
+  {
+    "id": "c0033",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.1 JavaScript runtime environments"
+    ],
+    "text": "It takes an estimated 1.4 s, so between three and four times less time than the equivalent function in Node 18.\n\nNode.js 20 is more than twice as fast as Deno in our experiments: it is consistent with the fact that Node.js 20 relies on the ada C++ library whereas Deno relies on rust-url, a significantly slower software library (see Figure 8).",
+    "blockRange": [
+      132,
+      133
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0034",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "### 5.2 JavaScript server",
+    "blockRange": [
+      134,
+      134
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0035",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "5.2 JavaScript server"
+    ],
+    "text": "To better assess the real-world performance impact of our URL parser, we wrote an http server (Figure 10). The server supports two different paths:\n\n• simple returns the string contained in the body of the query;\n\n• href parses the string as a URL and returns its normalized form.",
+    "blockRange": [
+      135,
+      137
+    ],
+    "page": 12
+  },
+  {
+    "id": "c0036",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "## (A)\t(B)",
+    "blockRange": [
+      138,
+      138
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0037",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "(A)\t(B)"
+    ],
+    "text": "FIGURE9 Millions of URLs processed per second in JavaScript runtime environments.\n\nF I G U R E 10 Node.js http server.",
+    "blockRange": [
+      139,
+      140
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0038",
+    "type": "table",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "(A)\t(B)"
+    ],
+    "text": "**TABLE5 http performance for Apple M2 system.**\n\n| Node version | Request/second (simple) | Request/second (href) |\n| --- | --- | --- |\n| 20.1 | 61k | 59k |\n| 18.15 | 60k We run the server locally using Node.js and benchmark its performance with the autocannon http benchmark- | 54k |",
+    "blockRange": [
+      141,
+      141
+    ],
+    "page": 13,
+    "table": {
+      "rows": 3,
+      "cols": 3
+    }
+  },
+  {
+    "id": "c0039",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "(A)\t(B)"
+    ],
+    "text": "ing tool¶¶: multiple requests are issued during 10 seconds, using 10 threads. We use a test query the JSON document {“url”:“[https://www.google.com/hello-world?query=search#value](https://www.google.com/hello-world?query=search#value)”}. We present the results from the Apple system in Table 5. The margin of error on the average number of requests per second is small (1%) during our tests. Our results suggest that Node.js 20.1 might be slightly faster than Node.js 18.15 on trivial requests (simple) by up to 2%. How- ever, we find that Node.js 20.1 is faster by 1 ≈ 10% compared to Node.js 18.15 for the requests that involve the URL parsing (href): it suggests that URL parsing could be a performance bottleneck in Node.js 18.15—prior to the inte- gration of our URL parsing library. We find interesting that when using Node.js 20, there is little difference between the simple and the href benchmarks (≈ 3%) which suggests that URL parsing may no longer be a performance bottleneck.\n\n¶¶ [https://github.com/mcollina/autocannon.](https://github.com/mcollina/autocannon)",
+    "blockRange": [
+      142,
+      143
+    ],
+    "page": 13
+  },
+  {
+    "id": "c0040",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "(A)\t(B)"
+    ],
+    "text": "### 6 CONCLUSION",
+    "blockRange": [
+      144,
+      144
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0041",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "(A)\t(B)",
+      "6 CONCLUSION"
+    ],
+    "text": "We developed and released a new URL parser that provides full compliance with the WHATWG URL specification. It replaced the legacy Node.js parser, multiplying the performance of URL parsing in Node.js. We believe that our good results can be explained in large part by the following strategies: (1) reduce the number of memory allocations to a min- imum, using a single buffer if possible, (2) implement fast functions to check for common fast paths, (3) replace strings with simpler types such as integers whenever possible. Our work suggests that there is still much room for performance improvements in the software used to build web applications.\n\nWe provide various language bindings for our C++ URL parsing library,## including C, Rust, Python, Go. Our Rust binding has a performance similar to the C++ library, and it is several times faster than the popular rust-url library. Future work could examine how to improve the performance of URL parsing in other important systems (e.g., Deno), possibly by using our software library and its bindings.\n\nFuture work could consider more advanced techniques. For example, we could design single-instruction-multiple-data (SIMD) algorithms able to benefit from the powerful new instruction sets (e.g., AVX-512, SVE2). We expect that significant gains in URL parsing are still possible. There are other important components of modern web applications that could be optimized.\n\nAUTHOR CONTRIBUTIONS\n\nYagiz Nizipli: Conceptualization; investigation; software; Node.js integration; experimentation; writing-review and edit- ing. Daniel Lemire: Conceptualization; software; validation; experimentation; data analysis; writing-original draft; writing-review and editing.",
+    "blockRange": [
+      145,
+      149
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0042",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "## ACKNOWLEDGMENTS",
+    "blockRange": [
+      150,
+      150
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0043",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "ACKNOWLEDGMENTS"
+    ],
+    "text": "We thank A. Henningsen, M. Teixeira, R. Nagy, S. Klabnik, N. Nuon, S. Vohr, M. Atlow, and D. Chatterjee for their software contributions. We thank A. van Kesteren for answering our technical questions on the URL standard. We thank that Node.js team for their feedback.",
+    "blockRange": [
+      151,
+      151
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0044",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "## FUNDING INFORMATION",
+    "blockRange": [
+      152,
+      152
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0045",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "FUNDING INFORMATION"
+    ],
+    "text": "This work was supported by Natural Sciences and Engineering Research Council of Canada, Grant Number: RGPIN-2017-03910.",
+    "blockRange": [
+      153,
+      153
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0046",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "## DATA AVAILABILITY STATEMENT",
+    "blockRange": [
+      154,
+      154
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0047",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "DATA AVAILABILITY STATEMENT"
+    ],
+    "text": "All our data and software is freely available online. The C++ benchmarking software is available online at https://github.com/ada-url/ada. We make the URL datasets available online at https://github.com/ada-url/url-various-datasets. We wrote and published a URL-parsing JavaScript benchmark which is available online at https://github.com/ada-url/js_url_benchmark. We collected performance data and processed it using Python scripts: both the raw data and the scripts are available online at https://github.com/ada-url/ada_analysis. We also published an http server for benchmarking purposes [at https://github.com/ada-url/http-benchmark.](https://github.com/ada-url/http-benchmark)",
+    "blockRange": [
+      155,
+      155
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0048",
+    "type": "heading",
+    "breadcrumb": [
+      "Parsing millions of URLs per second"
+    ],
+    "text": "## REFERENCES",
+    "blockRange": [
+      156,
+      156
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0049",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "REFERENCES"
+    ],
+    "text": "1. Berners-Lee T, Fielding R, Masinter L. Uniform resource identifier (URI): Generic syntax; 2005. Internet Engineering Task Force, Request [for Comments: 3986. https://tools.ietf.org/html/rfc3986](https://tools.ietf.org/html/rfc3986)\n2. The web hypertext application technology working group. URL Standard[. 2012. https://url.spec.whatwg.org/.](https://url.spec.whatwg.org/)\n3. Ajmani DK, Koishybayev I, Kapravelos A. yoU aRe a Liar://A Unified Framework for Cross-Testing URL Parsers. 2022 IEEE Security and Privacy Workshops (SPW). IEEE; 2022:51-58.\n4. Reynolds J, Bates A, Bailey M. Equivocal URLs: Understanding the Fragmented Space of URL Parser Implementations. European Symposium on Research in Computer Security. Springer; 2022:166-185.\n5. Lemire D. Number parsing at a gigabyte per second. Software: Practice and Experience. 2021;51(8):1700-1727. doi:10.1002/spe.2984\n6. Park H, Cha M, Moon SM. Concurrent JavaScript parsing for faster loading of Web apps. ACM Transactions on Architecture and Code Optimization (TACO). 2016;13(4):1-24.",
+    "blockRange": [
+      157,
+      162
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0050",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "REFERENCES",
+      "6. Park H, Cha M, Moon SM. Concurrent JavaScript parsing for faster loading of Web apps. ACM Transactions on Architecture and Code Optimization (TACO). 2016;13(4):1-24."
+    ],
+    "text": "\\## [https://github.com/ada-url.](https://github.com/ada-url)",
+    "blockRange": [
+      163,
+      163
+    ],
+    "page": 14
+  },
+  {
+    "id": "c0051",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "REFERENCES"
+    ],
+    "text": "7. Van Engelen RA. Constructing Finite State Automata for High-Performance {XML} Web Services. Proceedings of the International Conference on Internet Computing. CSREA Press; 2004:975-981.\n8. Kostoulas MG, Matsa M, Mendelsohn N, Perkins E, Heifets A, Mercaldi M. XML screamer: An integrated approach to high perfor- mance XML parsing, validation and deserialization. Proceedings of the 15th International Conference on World Wide Web WWW ’06. ACM; 2006:93-102.\n9. Cameron RD, Herdy KS, Lin D. High performance XML parsing using parallel bit stream technology. Proceedings of the 2008 Conference of the Center for Advanced Studies on Collaborative Research: Meeting of Minds CASCON ’08. ACM; 2008:17:222-17:235.\n10. Langdale G, Lemire D. Parsing gigabytes of JSON per second. The VLDB Journal. 2019;28(6):941-960.\n11. Muła W, Lemire D. Faster Base64 encoding and decoding using AVX2 instructions. ACM Transactions on the Web (TWEB). 2018;12(3):1-26.\n12. Muła W, Lemire D. Base64 encoding and decoding at almost the speed of a memory copy. Software: Practice and Experience. 2020;50(2):89-97.\n13. Faltstrom P, Hoffman P, Costello AM. Internationalizing Domain Names in Applications (IDNA). Internet Engineering Task Force, Request [for Comments: 3490; 2005 https://tools.ietf.org/html/rfc3490](https://tools.ietf.org/html/rfc3490)\n14. Costello AM, Punycode: A Bootstring encoding of Unicode for Internationalized Domain Names in Applications (IDNA). 2003. Internet Engineering Task Force, Request for Comments: 3492. https://tools.ietf.org/html/rfc3492.\n15. Schmidt DC. GPERF: A Perfect Hash Function Generator USA. Cambridge University Press; 2000:461-491.\n16. Lemire D, Muła W. Transcoding billions of Unicode characters per second with SIMD instructions. Software: Practice and Experience. 2022;52(2):555-575.\n17. Keiser J, Lemire D. Validating UTF-8 in less than one instruction per byte. Software: Practice and Experience. 2021;51(5):950-964.",
+    "blockRange": [
+      164,
+      174
+    ],
+    "page": 15
+  },
+  {
+    "id": "c0052",
+    "type": "text",
+    "breadcrumb": [
+      "Parsing millions of URLs per second",
+      "REFERENCES",
+      "17. Keiser J, Lemire D. Validating UTF-8 in less than one instruction per byte. Software: Practice and Experience. 2021;51(5):950-964."
+    ],
+    "text": "How to cite this article: Nizipli Y, Lemire D. Parsing millions of URLs per second. Softw: Pract Exper. 2024;54(5):744-758. doi: 10.1002/spe.3296",
+    "blockRange": [
+      175,
+      175
+    ],
+    "page": 15
+  }
+]
