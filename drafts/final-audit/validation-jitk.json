@@ -6,7 +6,7 @@
   "docx_info": {
     "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
     "title_words": 11,
-    "abstract_words": 231,
+    "abstract_words": 218,
     "abstract_paragraphs": 1,
     "keywords": [
       "JSON parsing",
@@ -32,7 +32,9 @@
       1,
       2,
       3,
-      4
+      4,
+      5,
+      6
     ],
     "tables": [
       1,
@@ -40,11 +42,21 @@
       3,
       4
     ],
-    "source_lines": 8,
+    "source_lines": 10,
     "captions": [
       {
         "text": "Figure 1. Three execution boundaries and five measurement phases.",
         "length": 65,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 2. Measurement and provenance protocol: warmup, paired rounds, and validation.",
+        "length": 85,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 3. Inference procedure: ratio of medians, paired bootstrap, and claim rule.",
+        "length": 82,
         "formula_hits": []
       },
       {
@@ -63,7 +75,7 @@
         "formula_hits": []
       },
       {
-        "text": "Figure 2. Access-pattern boundaries (phases A–C): speedup ratio on both sites.",
+        "text": "Figure 4. Access-pattern boundaries (phases A–C): speedup ratio on both sites.",
         "length": 78,
         "formula_hits": []
       },
@@ -73,17 +85,17 @@
         "formula_hits": []
       },
       {
-        "text": "Figure 3. Repository boundary: speedup ratio and 95% confidence intervals.",
+        "text": "Figure 5. Repository boundary: speedup ratio and 95% confidence intervals.",
         "length": 74,
         "formula_hits": []
       },
       {
-        "text": "Figure 4. HTTP endpoint: speedup ratio and 95% confidence intervals by run and site.",
+        "text": "Figure 6. HTTP endpoint: speedup ratio and 95% confidence intervals by run and site.",
         "length": 84,
         "formula_hits": []
       }
     ],
-    "caption_count": 8,
+    "caption_count": 10,
     "caption_max_length": 87,
     "captions_formula_free": true,
     "formula_violations": [],
@@ -117,7 +129,7 @@
       2
     ],
     "two_column_sections": 6,
-    "inline_shapes": 5,
+    "inline_shapes": 7,
     "images": [
       {
         "width_in": 0.92,
@@ -139,12 +151,30 @@
       },
       {
         "width_in": 2.95,
-        "height_in": 3.04,
+        "height_in": 2.46,
         "pixels": [
-          1735,
-          1787
+          1800,
+          1500
         ],
-        "effective_dpi": 588.1
+        "effective_dpi": 610.2
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 2.62,
+        "pixels": [
+          1800,
+          1596
+        ],
+        "effective_dpi": 610.2
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 2.26,
+        "pixels": [
+          2002,
+          1532
+        ],
+        "effective_dpi": 678.6
       },
       {
         "width_in": 2.95,
@@ -165,7 +195,7 @@
         "effective_dpi": 632.9
       }
     ],
-    "min_effective_dpi": 588.1,
+    "min_effective_dpi": 607.8,
     "reference_count": 42,
     "references_2022_plus": 42,
     "references_2021_plus": 42,
@@ -223,7 +253,7 @@
   },
   "pdf_info": {
     "pages": 8,
-    "words": 4735,
+    "words": 4518,
     "has_all_references": true,
     "has_all_figures": true,
     "has_all_tables": true,

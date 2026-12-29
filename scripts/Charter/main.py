@@ -171,7 +171,7 @@ def jitk_style_axes(ax, *, grid_axis: str = "y") -> None:
 def jitk_chart1(raw: Path, out: Path, dpi: int, formats: list[str]) -> None:
     """Compact two-panel phase A-C chart for the JITK two-column body."""
     rows = read_csv(raw / "diagnostic-phase-speedup" / "data.csv")
-    fig, axes = plt.subplots(2, 1, figsize=(3.0, 2.85), sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 1, figsize=(3.0, 2.42), sharex=True, sharey=True)
     width = 0.26
     xs = list(range(len(DOC_ORDER)))
     for ax, site in zip(axes, ("dev_device", "saq_server")):
@@ -201,12 +201,12 @@ def jitk_chart1(raw: Path, out: Path, dpi: int, formats: list[str]) -> None:
     axes[1].set_xlabel("Document", fontsize=7.5, labelpad=1)
     axes[0].set_ylabel("Speedup ratio (log scale)", fontsize=7.5, labelpad=2)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=6.2,
-               frameon=False, handlelength=1.1, handletextpad=0.4,
-               columnspacing=0.9, bbox_to_anchor=(0.5, 0.0))
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=6.0,
+               frameon=False, handlelength=1.0, handletextpad=0.35,
+               columnspacing=0.7, bbox_to_anchor=(0.5, 0.0))
     fig.suptitle("Access-pattern boundaries (phases A\u2013C)", fontsize=8.5,
                  y=0.99)
-    fig.tight_layout(rect=(0, 0.08, 1, 0.96))
+    fig.tight_layout(rect=(0, 0.055, 1, 0.96))
     save(fig, out, "chart1-diagnostic-phase-speedup", dpi, formats)
 
 

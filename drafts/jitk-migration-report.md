@@ -23,22 +23,29 @@ Keputusan pemilik (26 Desember 2026): **Opsi A** untuk referensi JITK dan
 - **Opsi 2 — varian JITK ringkas terpisah.** Naskah AVITEC penuh dipertahankan
   sebagai arsip (17 halaman, 19/19 check PASS). Varian JITK
   `drafts/article-jitk.md` dipadatkan menjadi **8 halaman A4** (6–8 halaman
-  termasuk gambar, tabel, dan pustaka) dengan **4.735 kata** (≥3.500 kata).
-- **Penambahan chart hasil (29 Desember 2026).** Tiga chart hasil AVITEC
-  (fase A–C, fase D, fase E) ditambahkan ke varian JITK sebagai Figure 2–4,
-  diregenerasi khusus untuk lebar kolom JITK dan bebas notasi rumus; naskah
-  AVITEC beserta chart aslinya tidak diubah.
+  termasuk gambar, tabel, dan pustaka) dengan **4.518 kata** (≥3.500 kata).
+- **Pemulihan gambar (29 Desember 2026).** Menindaklanjuti catatan dosen
+  pembimbing bahwa Figure 2 dan chart evaluasi hilang, varian JITK kini memuat
+  enam gambar sesuai urutan AVITEC: Figure 1 diagram batas eksekusi, Figure 2
+  flowchart protokol pengukuran, Figure 3 flowchart alur inferensi, serta
+  Figure 4–6 chart hasil fase A–C, fase D, dan fase E. Dua flowchart dibuat
+  ringkas dan bebas rumus dari generator SVG deterministik baru
+  (`scripts/Grapher/build_jitk_diagrams.py`); tiga chart diregenerasi khusus
+  profil `jitk` dari CSV. Naskah AVITEC beserta chart aslinya tidak diubah.
 
 ## 2. Pipeline dan output
 
 ```powershell
 cd article
+python scripts/Grapher/build_jitk_diagrams.py
 python scripts/Charter/main.py --profile jitk --dpi 600 --format png,svg
 python scripts/Builder/build_docx_jitk.py
 pwsh -File scripts/Builder/export_pdf.ps1 `
   -Docx drafts/article-jitk.docx `
   -Pdf drafts/article-jitk.pdf
 python scripts/FinalAudit/verify_jitk_manuscript.py
+# salinan kirim Word/Mendeley (opsional, membaca file Downloads tanpa mengubahnya)
+python scripts/Builder/build_jitk_mendeley_copy.py
 ```
 
 Output:
@@ -46,13 +53,15 @@ Output:
 - `drafts/article-jitk.md` — sumber naskah JITK ringkas.
 - `drafts/article-jitk.docx` — naskah JITK dua kolom dari template resmi.
 - `drafts/article-jitk.pdf` — hasil ekspor Word COM (8 halaman).
+- `drafts/article-jitk-mendeley.docx` — salinan kirim dengan citation control
+  dan bibliography field Mendeley dari file Downloads, tetap 8 halaman.
 - `drafts/final-audit/validation-jitk.json` — laporan verifikasi (22 check,
   tanpa check gagal).
 
 Builder JITK menyalin template lalu mengisi: judul 14 pt bold, penulis dan
 afiliasi, lisensi CC BY-NC 4.0 dan banner jurnal (dari template), abstrak
-231 kata, 5 kata kunci, heading wajib, 4 gambar dan 4 tabel dengan caption
-`Figure N.`/`Table N.` maksimal 96 karakter tanpa notasi rumus serta 8 baris
+218 kata, 5 kata kunci, heading wajib, 6 gambar dan 4 tabel dengan caption
+`Figure N.`/`Table N.` maksimal 96 karakter tanpa notasi rumus serta 10 baris
 `Source: (Research Results, 2026)`, satu persamaan display bernomor (1) berupa
 objek OMML Cambria Math 14 pt, bagian penutup, dan 42 referensi IEEE. Seluruh
 paragraf dan caption bebas rumus; rumus hanya hadir di equation.
@@ -77,26 +86,31 @@ memanggil Word COM.
 
 ## 3. Struktur varian JITK ringkas
 
-Varian ringkas mempertahankan abstrak 231 kata, seluruh 42 referensi, urutan
+Varian ringkas mempertahankan abstrak 218 kata, seluruh 42 referensi, urutan
 bagian wajib, dan semua angka/klaim kunci sebagai naskah AVITEC. Yang berbeda
 hanya pemadatan dan pemilihan tampilan:
 
-- **Prose**: body prose 2.406 kata (dari 6.693 kata naskah AVITEC), tetap
-  memuat 42 sitasi dan seluruh angka hasil utama; semua rumus/notasi matematis
-  di paragraf diganti uraian kata, dan satu-satunya rumus berada di equation
-  bernomor (1).
-- **Gambar**: Figure 1 = diagram tiga batas eksekusi dan lima fase (lebar
-  penuh); Figure 2–4 = chart hasil fase A–C, fase D, dan fase E. Ketiga chart
-  diregenerasi deterministik dari CSV `scripts/Charter/raw/` dengan profil
-  `jitk` ke `drafts/charts/jitk/` (lebar kolom 2,95 inci, label bebas notasi
-  rumus, 600 dpi), sehingga chart AVITEC di `drafts/charts/` tetap utuh.
+- **Prose**: total PDF 4.518 kata (≥3.500 kata), tetap memuat 42 sitasi dan
+  seluruh angka hasil utama; semua rumus/notasi matematis di paragraf diganti
+  uraian kata, dan satu-satunya rumus berada di equation bernomor (1).
+- **Gambar**: Figure 1 = diagram tiga batas eksekusi dan lima fase (lebar penuh
+  6,0 inci); Figure 2 = flowchart protokol pengukuran dan provenance (warmup,
+  15 paired rounds, parity gate, raw exhibit, bootstrap berpasangan) dan
+  Figure 3 = flowchart alur inferensi (ratio of medians, paired bootstrap,
+  claim rule), keduanya flowchart ringkas bebas rumus berlebar kolom 2,95 inci
+  yang diregenerasi deterministik oleh `scripts/Grapher/build_jitk_diagrams.py`
+  ke `drafts/charts/jitk/fig2-measurement-protocol.{svg,png}` (1800×1500) dan
+  `fig3-decision-flow.{svg,png}` (1800×1596); Figure 4–6 = chart hasil fase
+  A–C, fase D, dan fase E yang diregenerasi dari CSV `scripts/Charter/raw/`
+  dengan profil `jitk` ke `drafts/charts/jitk/` (lebar kolom 2,95 inci, label
+  bebas notasi rumus, 600 dpi). Sumber AVITEC dan chart aslinya tetap utuh.
 - **Tabel**: Table 1–4 = fase A (full materialization), fase B (partial
   projection), fase C (selective traversal), dan fase D (repository); masing-
   masing sel memuat speedup ratio dan 95% CI, dengan header `speedup [CI]`.
   Caption tabel memakai uraian kata, maksimal 96 karakter, tanpa notasi rumus
   (misalnya `Phase A (full materialization): speedup ratio and 95% CI by
   document and site.`). Tabel fase E AVITEC dilepas; tiga run fase E tetap
-  dilaporkan lengkap di teks dan Figure 4 (speedup ratio dan 95% CI, termasuk
+  dilaporkan lengkap di teks dan Figure 6 (speedup ratio dan 95% CI, termasuk
   catatan rasio pooled-request legacy sebagai deskriptif).
 - **Bagian penutup**: Declaration of AI Use, Author Contributions, Data and
   Supplementary Materials, Funding, Conflict of Interest Statement.
@@ -146,17 +160,18 @@ punya DOI).
 `verify_jitk_manuscript.py`: **22 check PASS, 0 FAIL**
 (`drafts/final-audit/validation-jitk.json`).
 
-- Template pristine utuh; judul 11 kata (≤14); abstrak 231 kata; 5 kata
+- Template pristine utuh; judul 11 kata (≤14); abstrak 218 kata; 5 kata
   kunci (≥5).
 - Urutan bagian wajib sesuai template.
-- `Figure 1–4`, `Table 1–4`, 8 baris Source, 1 objek OMML, body dua kolom.
+- `Figure 1–6`, `Table 1–4`, 10 baris Source, 1 objek OMML, body dua kolom.
 - Caption maksimal 87 karakter (≤96), seluruh caption bebas rumus, dan tidak
   ada pelanggaran rumus di paragraf atau tabel.
 - Equation display bernomor (1) berdiri sendiri, seluruh run matematikanya
   Cambria Math 14 pt (10 run), dengan tab kanan untuk nomor.
-- Resolusi efektif: Figure 1 1.279,8 dpi; Figure 2–4 587,5 / 607,8 / 632,9 dpi
-  (semua ≥300 dpi; logo CC template tidak dihitung).
-- PDF 8 halaman (6–8), 4.735 kata (≥3.500), memuat seluruh referensi
+- Resolusi efektif: Figure 1 1.279,8 dpi; Figure 2–3 610,2 dpi; Figure 4
+  678,6 dpi; Figure 5 607,8 dpi; Figure 6 632,9 dpi (semua ≥300 dpi; logo CC
+  template tidak dihitung).
+- PDF 8 halaman (6–8), 4.518 kata (≥3.500), memuat seluruh referensi
   [1]..[42], gambar, tabel, dan deklarasi AI.
 - Kesarjanaan referensi 42/42 = 100% (≥80%).
 
@@ -191,12 +206,19 @@ diduplikasi ke `article/data/rag`.
 - Tanggal Revised/Accepted/Published masih `—` dan akan diisi editor/OJS;
   Submitted diisi 26 Desember 2026.
 - Pengiriman ke OJS JITK dan nomor artikel belum dilakukan.
-- Varian JITK ringkas memuat chart fase A–C, D, dan E sebagai Figure 2–4;
-  tabel fase E AVITEC tidak dibuat ulang karena tiga run fase E sudah
-  dilaporkan lengkap di teks dan grafik. Bukti lengkap tetap di naskah AVITEC
-  arsip dan exhibit terarsip.
+- Varian JITK ringkas kini memuat seluruh gambar yang dikeluhkan dosen
+  pembimbing: Figure 2–3 flowchart protokol/inferensi dan Figure 4–6 chart
+  fase A–C, D, dan E; tabel fase E AVITEC tidak dibuat ulang karena tiga run
+  fase E sudah dilaporkan lengkap di teks dan Figure 6. Bukti lengkap tetap di
+  naskah AVITEC arsip dan exhibit terarsip.
+- Salinan kirim `drafts/article-jitk-mendeley.docx` dibuat dari build kanonik
+  ditambah citation control Mendeley (57 kontrol untuk 42 referensi) dan
+  bibliography field dari
+  `C:\Users\ASUS\Downloads\Rafi Indra Pramudhito Zuhayr_Jurnal_JITK_V12.docx`
+  (file Downloads hanya dibaca, tidak diubah). Hasil ekspor Word: 8 halaman,
+  7 inline shape (logo + 6 gambar), 4.518 kata, 42 referensi.
 - Tidak ada gambar/tabel hasil crop; semua gambar berupa objek gambar inline
-  Word (satu diagram lebar penuh dan tiga chart lebar kolom), semua tabel
-  berupa tabel Word asli, satu persamaan berupa objek OMML display bernomor (1)
-  Cambria Math 14 pt, dan paragraf serta caption bebas rumus dengan caption
-  maksimal 96 karakter.
+  Word (satu diagram lebar penuh, dua flowchart dan tiga chart lebar kolom),
+  semua tabel berupa tabel Word asli, satu persamaan berupa objek OMML display
+  bernomor (1) Cambria Math 14 pt, dan paragraf serta caption bebas rumus
+  dengan caption maksimal 96 karakter.

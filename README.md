@@ -75,24 +75,32 @@ Sumber diagram ada di `scripts/Grapher/diagram_src/`; ekspor menghasilkan
 ### Naskah format JITK
 
 ```powershell
+python scripts/Grapher/build_jitk_diagrams.py
 python scripts/Charter/main.py --profile jitk --dpi 600 --format png,svg
 python scripts/Builder/build_docx_jitk.py
 pwsh -File scripts/Builder/export_pdf.ps1 `
   -Docx article/drafts/article-jitk.docx `
   -Pdf article/drafts/article-jitk.pdf
 python scripts/FinalAudit/verify_jitk_manuscript.py
+# salinan kirim Word/Mendeley (opsional)
+python scripts/Builder/build_jitk_mendeley_copy.py
 ```
 
 Template JITK pristine ada di `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`;
 output `drafts/article-jitk.docx/.pdf` tidak menimpa arsip AVITEC maupun
 template. Varian ringkas bersumber dari `drafts/article-jitk.md` dan lolos
-`verify_jitk_manuscript.py` 22/22 check: 8 halaman A4, 4.735 kata, 4 gambar
-(Figure 1–4, termasuk tiga chart hasil JITK), 4 tabel, 8 baris Source, satu
-equation OMML display bernomor (1) Cambria Math 14 pt, paragraf dan caption
-bebas rumus dengan caption maksimal 96 karakter, serta 42 referensi seluruhnya
-bertahun 2022–2026. Chart JITK diregenerasi dari CSV `scripts/Charter/raw/` ke
-`drafts/charts/jitk/` sehingga arsip chart AVITEC tetap utuh. Detail ada di
-`drafts/jitk-migration-report.md`.
+`verify_jitk_manuscript.py` 22/22 check: 8 halaman A4, 4.518 kata, 6 gambar
+(Figure 1 diagram batas, Figure 2–3 flowchart protokol dan inferensi, Figure
+4–6 chart hasil fase A–C/D/E), 4 tabel, 10 baris Source, satu equation OMML
+display bernomor (1) Cambria Math 14 pt, paragraf dan caption bebas rumus
+dengan caption maksimal 96 karakter, serta 42 referensi seluruhnya bertahun
+2022–2026. Dua flowchart JITK digenerate deterministik oleh
+`scripts/Grapher/build_jitk_diagrams.py`; tiga chart JITK diregenerasi dari CSV
+`scripts/Charter/raw/` ke `drafts/charts/jitk/` sehingga arsip AVITEC tetap
+utuh. `scripts/Builder/build_jitk_mendeley_copy.py` menghasilkan salinan kirim
+`drafts/article-jitk-mendeley.docx` (8 halaman, 6 gambar, citation control dan
+bibliography field Mendeley) dari build kanonik tanpa mengubah file Downloads.
+Detail ada di `drafts/jitk-migration-report.md`.
 
 ### Slide alur berpikir
 

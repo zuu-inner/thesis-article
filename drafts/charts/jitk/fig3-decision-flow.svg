@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="266" viewBox="0 0 300 266">
+<rect width="300" height="266" fill="#FFFFFF"/>
+<rect x="6" y="4" width="288" height="30" rx="6" fill="#1F3864"/>
+<text x="150.0" y="17" font-family="Arial, Helvetica, sans-serif" font-size="11.0" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Inference and claim protocol</text>
+<text x="150.0" y="27.5" font-family="Arial, Helvetica, sans-serif" font-size="7.6" font-weight="normal" fill="#DDE6F4" text-anchor="middle">One cell · 15 paired rounds · no pooling</text>
+<rect x="18.0" y="40.0" width="264.0" height="24.0" rx="5" fill="#F7F9FC" stroke="#9DB2D1" stroke-width="1"/>
+<text x="150.0" y="55.08" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">One cell: 15 paired rounds</text>
+<line x1="150.0" y1="64.0" x2="150.0" y2="67.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="150.0,71.0 147.4,67.2 152.6,67.2" fill="#1F3864"/>
+<rect x="18.0" y="71.0" width="264.0" height="26.0" rx="5" fill="#F7F9FC" stroke="#9DB2D1" stroke-width="1"/>
+<text x="150.0" y="87.08" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">Compute ratio of medians (V8 baseline)</text>
+<line x1="150.0" y1="97.0" x2="150.0" y2="100.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="150.0,104.0 147.4,100.2 152.6,100.2" fill="#1F3864"/>
+<rect x="18.0" y="104.0" width="264.0" height="27.0" rx="5" fill="#F7F9FC" stroke="#9DB2D1" stroke-width="1"/>
+<text x="150.0" y="120.58" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">Paired bootstrap: 10,000 resamples, 95% interval</text>
+<line x1="150.0" y1="131.0" x2="150.0" y2="134.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="150.0,138.0 147.4,134.2 152.6,134.2" fill="#1F3864"/>
+<rect x="18.0" y="138.0" width="264.0" height="28.0" rx="5" fill="#FFF4D6" stroke="#C99700" stroke-width="1"/>
+<text x="150.0" y="155" font-family="Arial, Helvetica, sans-serif" font-size="8.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">Where does the 95% interval lie relative to 1?</text>
+<line x1="150.0" y1="166" x2="150.0" y2="172" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="50.6" y1="172" x2="249.3" y2="172" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="50.6" y1="172.0" x2="50.6" y2="176.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="50.6,180.0 48.0,176.2 53.2,176.2" fill="#1F3864"/>
+<line x1="150.0" y1="172.0" x2="150.0" y2="176.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="150.0,180.0 147.4,176.2 152.6,176.2" fill="#1F3864"/>
+<line x1="249.3" y1="172.0" x2="249.3" y2="176.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="249.3,180.0 246.8,176.2 251.9,176.2" fill="#1F3864"/>
+<rect x="6.0" y="180.0" width="89.3" height="42.0" rx="5" fill="#ECF1F7" stroke="#9DB2D1" stroke-width="1"/>
+<text x="50.65" y="192.5" font-family="Arial, Helvetica, sans-serif" font-size="8.7" font-weight="bold" fill="#1F3864" text-anchor="middle">Above 1</text>
+<text x="50.65" y="204.5" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">ZE faster at this</text>
+<text x="50.65" y="214.3" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">boundary</text>
+<rect x="105.3" y="180.0" width="89.3" height="42.0" rx="5" fill="#ECF1F7" stroke="#9DB2D1" stroke-width="1"/>
+<text x="150.0" y="192.5" font-family="Arial, Helvetica, sans-serif" font-size="8.7" font-weight="bold" fill="#1F1F1F" text-anchor="middle">Below 1</text>
+<text x="150.0" y="204.5" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">V8 faster at this</text>
+<text x="150.0" y="214.3" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">boundary</text>
+<rect x="204.7" y="180.0" width="89.3" height="42.0" rx="5" fill="#FFF4D6" stroke="#C99700" stroke-width="1"/>
+<text x="249.35" y="192.5" font-family="Arial, Helvetica, sans-serif" font-size="8.7" font-weight="bold" fill="#C99700" text-anchor="middle">Includes 1</text>
+<text x="249.35" y="204.5" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">Not distinguishable</text>
+<text x="249.35" y="214.3" font-family="Arial, Helvetica, sans-serif" font-size="7.8" font-weight="normal" fill="#1F1F1F" text-anchor="middle">at this precision</text>
+<line x1="50.6" y1="222" x2="50.6" y2="228" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="150.0" y1="222" x2="150.0" y2="228" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="249.3" y1="222" x2="249.3" y2="228" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="50.6" y1="228" x2="249.3" y2="228" stroke="#1F3864" stroke-width="1.4"/>
+<line x1="150.0" y1="228.0" x2="150.0" y2="231.2" stroke="#1F3864" stroke-width="1.5"/>
+<polygon points="150.0,235.0 147.4,231.2 152.6,231.2" fill="#1F3864"/>
+<rect x="18.0" y="235.0" width="264.0" height="24.0" rx="5" fill="#1F3864" stroke="#1F3864" stroke-width="1"/>
+<text x="150.0" y="251" font-family="Arial, Helvetica, sans-serif" font-size="9.0" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Record one claim per cell; no pooling</text>
+</svg>
