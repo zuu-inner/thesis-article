@@ -75,6 +75,7 @@ Sumber diagram ada di `scripts/Grapher/diagram_src/`; ekspor menghasilkan
 ### Naskah format JITK
 
 ```powershell
+python scripts/Charter/main.py --profile jitk --dpi 600 --format png,svg
 python scripts/Builder/build_docx_jitk.py
 pwsh -File scripts/Builder/export_pdf.ps1 `
   -Docx article/drafts/article-jitk.docx `
@@ -85,10 +86,13 @@ python scripts/FinalAudit/verify_jitk_manuscript.py
 Template JITK pristine ada di `Template_Jurnal_JITK_Nusa_Mandiri_V12.docx`;
 output `drafts/article-jitk.docx/.pdf` tidak menimpa arsip AVITEC maupun
 template. Varian ringkas bersumber dari `drafts/article-jitk.md` dan lolos
-`verify_jitk_manuscript.py` 22/22 check: 8 halaman A4, 4.791 kata, 1 gambar,
-4 tabel, satu equation OMML display bernomor (1) Cambria Math 14 pt, paragraf
-dan caption bebas rumus dengan caption maksimal 96 karakter, serta 42 referensi
-seluruhnya bertahun 2022–2026. Detail ada di `drafts/jitk-migration-report.md`.
+`verify_jitk_manuscript.py` 22/22 check: 8 halaman A4, 4.735 kata, 4 gambar
+(Figure 1–4, termasuk tiga chart hasil JITK), 4 tabel, 8 baris Source, satu
+equation OMML display bernomor (1) Cambria Math 14 pt, paragraf dan caption
+bebas rumus dengan caption maksimal 96 karakter, serta 42 referensi seluruhnya
+bertahun 2022–2026. Chart JITK diregenerasi dari CSV `scripts/Charter/raw/` ke
+`drafts/charts/jitk/` sehingga arsip chart AVITEC tetap utuh. Detail ada di
+`drafts/jitk-migration-report.md`.
 
 ### Slide alur berpikir
 

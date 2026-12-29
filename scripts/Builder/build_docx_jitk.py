@@ -61,6 +61,8 @@ SOURCE_LINE = "Source: (Research Results, 2026)"
 EQUATION_MARKER_PREFIX = "%%EQ|"
 EQUATION_EXPRESSION = "S = median(T_V8,i)/median(T_ZE,i), i = 1, ..., 15"
 EQUATION_FONT_SIZE_HALF_POINTS = 28  # 14 pt as required by the JITK template
+COLUMN_FIGURE_MARKER_PREFIX = "%%FIGCOL|"
+COLUMN_FIGURE_WIDTH_IN = 2.95  # fits the template's 3.08 in two-column body
 
 SUPP_SECTIONS = [
     ("Declaration of Generative AI and AI-assisted Technologies", "DECLARATION OF AI USE"),
@@ -439,19 +441,23 @@ def add_reference_paragraph(doc, text: str) -> None:
 
 # -------------------------------------------------------------------- figures
 def add_figure_block(doc, specs: SectionSpecs, path: str, caption: str,
-                     wrap: bool = True) -> None:
+                     wrap: bool = True, column: bool = False) -> None:
     if wrap:
         add_section_break(doc, specs.two())
     absolute_path = Path(path)
     if not absolute_path.is_absolute():
         absolute_path = ROOT / path
     width, height = png_size(absolute_path)
-    width_inches = 6.0
-    if width_inches * height / width > 7.2:
-        width_inches = 7.2 * width / height
+    if column:
+        width_inches = COLUMN_FIGURE_WIDTH_IN
+    else:
+        width_inches = 6.0
+        if width_inches * height / width > 7.2:
+            width_inches = 7.2 * width / height
     image_paragraph = doc.add_paragraph()
     format_paragraph(image_paragraph, WD_ALIGN_PARAGRAPH.CENTER,
-                     space_before=4, space_after=2, keep_with_next=True)
+                     space_before=2 if column else 4,
+                     space_after=1 if column else 2, keep_with_next=True)
     image_paragraph.add_run().add_picture(str(absolute_path), width=Inches(width_inches))
     source_paragraph = doc.add_paragraph()
     format_paragraph(source_paragraph, WD_ALIGN_PARAGRAPH.LEFT,
@@ -460,7 +466,7 @@ def add_figure_block(doc, specs: SectionSpecs, path: str, caption: str,
     style_run(source_run, size=9)
     caption_paragraph = doc.add_paragraph()
     format_paragraph(caption_paragraph, WD_ALIGN_PARAGRAPH.CENTER,
-                     space_before=0, space_after=4)
+                     space_before=0, space_after=2 if column else 4)
     add_rich_text(caption_paragraph, caption, size=9)
     if wrap:
         add_section_break(doc, specs.single())
@@ -598,30 +604,47 @@ def add_table_block(doc, specs: SectionSpecs, caption: str,
 
 # --------------------------------------------------------------------- body
 def parse_jitk_draft(md_text: str) -> tuple[dict[str, str], list[tuple[str, Any]]]:
-    """Parse the shared draft dialect and lift ``%%EQ|`` lines into blocks."""
+    """Parse the shared draft dialect and lift ``%%EQ|``/``%%FIGCOL|`` lines."""
     equations: list[str] = []
+    column_figures: list[tuple[str, str]] = []
     rewritten: list[str] = []
     for line in md_text.replace("\r\n", "\n").split("\n"):
         if line.startswith(EQUATION_MARKER_PREFIX):
             marker = f"@@JITK_EQUATION_{len(equations)}@@"
             equations.append(line[len(EQUATION_MARKER_PREFIX):].strip())
             rewritten.extend(["", marker, ""])
+        elif line.startswith(COLUMN_FIGURE_MARKER_PREFIX):
+            marker = f"@@JITK_FIGCOL_{len(column_figures)}@@"
+            _, path, caption = line.split("|", 2)
+            column_figures.append((path.strip(), caption.strip()))
+            rewritten.extend(["", marker, ""])
         else:
             rewritten.append(line)
     meta, raw_blocks = parse_draft("\n".join(rewritten))
     blocks: list[tuple[str, Any]] = []
     resolved = 0
+    resolved_figures = 0
     for kind, payload in raw_blocks:
         if kind == "para":
-            match = re.fullmatch(r"@@JITK_EQUATION_(\d+)@@", payload.strip())
+            text = payload.strip()
+            match = re.fullmatch(r"@@JITK_EQUATION_(\d+)@@", text)
             if match:
                 blocks.append(("equation", equations[int(match.group(1))]))
                 resolved += 1
+                continue
+            match = re.fullmatch(r"@@JITK_FIGCOL_(\d+)@@", text)
+            if match:
+                blocks.append(("figcol", column_figures[int(match.group(1))]))
+                resolved_figures += 1
                 continue
         blocks.append((kind, payload))
     if resolved != len(equations):
         raise ValueError(
             f"unresolved JITK equation markers: {len(equations) - resolved}")
+    if resolved_figures != len(column_figures):
+        raise ValueError(
+            f"unresolved JITK column-figure markers: "
+            f"{len(column_figures) - resolved_figures}")
     return meta, blocks
 
 
@@ -673,6 +696,9 @@ def build_body(doc, specs: SectionSpecs, blocks: list[tuple[str, Any]]) -> None:
             add_heading(doc, payload, 3)
         elif kind == "para":
             add_body_paragraph(doc, payload)
+        elif kind == "figcol":
+            add_figure_block(doc, specs, payload[0], payload[1],
+                             wrap=False, column=True)
         elif kind in ("figure", "tcap", "table", "tnote"):
             # Group adjacent wide blocks into one single-column section so
             # consecutive figures/tables do not each force a column-balancing
@@ -799,7 +825,7 @@ def build_document(template: Path, source: Path, output: Path) -> dict[str, Any]
     return {
         "title_words": len(meta.get("TITLE", "").split()),
         "abstract_words": len(meta.get("ABSTRACT", "").split()),
-        "figures": sum(1 for kind, _ in blocks if kind == "figure"),
+        "figures": sum(1 for kind, _ in blocks if kind in ("figure", "figcol")),
         "tables": sum(1 for kind, _ in blocks if kind == "table"),
         "equations": sum(1 for kind, _ in blocks if kind == "equation"),
         "sections_2col": True,

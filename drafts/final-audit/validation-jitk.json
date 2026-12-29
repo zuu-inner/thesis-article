@@ -1,12 +1,12 @@
 {
-  "generated": "2026-12-27",
+  "generated": "2026-12-29",
   "docx": "article\\drafts\\article-jitk.docx",
   "pdf": "article\\drafts\\article-jitk.pdf",
   "template_sha256": "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199",
   "docx_info": {
     "title": "On-Demand JSON Parsing in Node.js Servers via WebAssembly: A Multi-Boundary Evaluation",
     "title_words": 11,
-    "abstract_words": 250,
+    "abstract_words": 231,
     "abstract_paragraphs": 1,
     "keywords": [
       "JSON parsing",
@@ -29,7 +29,10 @@
     ],
     "required_sections_ok": true,
     "figures": [
-      1
+      1,
+      2,
+      3,
+      4
     ],
     "tables": [
       1,
@@ -37,7 +40,7 @@
       3,
       4
     ],
-    "source_lines": 5,
+    "source_lines": 8,
     "captions": [
       {
         "text": "Figure 1. Three execution boundaries and five measurement phases.",
@@ -60,12 +63,27 @@
         "formula_hits": []
       },
       {
+        "text": "Figure 2. Access-pattern boundaries (phases A–C): speedup ratio on both sites.",
+        "length": 78,
+        "formula_hits": []
+      },
+      {
         "text": "Table 4. Phase D (repository): speedup ratio and 95% CI by store path and site.",
         "length": 79,
         "formula_hits": []
+      },
+      {
+        "text": "Figure 3. Repository boundary: speedup ratio and 95% confidence intervals.",
+        "length": 74,
+        "formula_hits": []
+      },
+      {
+        "text": "Figure 4. HTTP endpoint: speedup ratio and 95% confidence intervals by run and site.",
+        "length": 84,
+        "formula_hits": []
       }
     ],
-    "caption_count": 5,
+    "caption_count": 8,
     "caption_max_length": 87,
     "captions_formula_free": true,
     "formula_violations": [],
@@ -99,7 +117,7 @@
       2
     ],
     "two_column_sections": 6,
-    "inline_shapes": 2,
+    "inline_shapes": 5,
     "images": [
       {
         "width_in": 0.92,
@@ -118,9 +136,36 @@
           4321
         ],
         "effective_dpi": 1279.8
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 3.04,
+        "pixels": [
+          1735,
+          1787
+        ],
+        "effective_dpi": 588.1
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 1.62,
+        "pixels": [
+          1793,
+          983
+        ],
+        "effective_dpi": 607.8
+      },
+      {
+        "width_in": 2.95,
+        "height_in": 1.32,
+        "pixels": [
+          1867,
+          833
+        ],
+        "effective_dpi": 632.9
       }
     ],
-    "min_effective_dpi": 1279.8,
+    "min_effective_dpi": 588.1,
     "reference_count": 42,
     "references_2022_plus": 42,
     "references_2021_plus": 42,
@@ -178,7 +223,7 @@
   },
   "pdf_info": {
     "pages": 8,
-    "words": 4791,
+    "words": 4735,
     "has_all_references": true,
     "has_all_figures": true,
     "has_all_tables": true,

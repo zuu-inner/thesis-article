@@ -29,7 +29,7 @@ REPORT = ART / "drafts" / "final-audit" / "validation-jitk.json"
 EXPECTED_TEMPLATE_SHA256 = (
     "c3fdcfae22fc9f4ed38eabfbbddc7b1bde961a0a647a224f1d7ef9ac863ff199"
 )
-FIGURE_COUNT = 1
+FIGURE_COUNT = 4
 TABLE_COUNT = 4
 EXPECTED_SOURCE_LINES = FIGURE_COUNT + TABLE_COUNT
 MIN_PDF_WORDS = 3500
